@@ -1,0 +1,14 @@
+pluginManagement {
+	includeBuild('../..')
+	repositories {
+		// The yt-re named-jar library comes from mavenLocal until it is on JitPack; tiny-remapper from Fabric.
+		mavenLocal {
+			content { includeGroup 'com.github.Crafter-Y.yt-re' }
+		}
+		mavenCentral()
+		maven { url = 'https://maven.fabricmc.net/' }
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'basic'

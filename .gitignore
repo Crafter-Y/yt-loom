@@ -15,3 +15,6 @@ local.properties
 
 # APKs never go into the repository
 *.apk
+
+# JVM heap dumps
+*.hprof

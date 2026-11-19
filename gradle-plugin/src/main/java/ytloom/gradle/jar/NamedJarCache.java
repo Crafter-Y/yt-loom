@@ -30,14 +30,25 @@ public final class NamedJarCache {
 
 	private final Path cacheRoot;
 	private final Consumer<String> log;
+	private final Builder builder;
+
+	/** The APK to named jar step; yt-re's library in production, replaceable in tests. */
+	interface Builder {
+		void build(Path apk, Path mergedMappings, Path outputJar) throws IOException;
+	}
 
 	public NamedJarCache(Path cacheRoot) {
 		this(cacheRoot, message -> { });
 	}
 
 	public NamedJarCache(Path cacheRoot, Consumer<String> log) {
+		this(cacheRoot, log, (apk, mappings, out) -> NamedJar.build(apk, mappings, "official", "named", out));
+	}
+
+	NamedJarCache(Path cacheRoot, Consumer<String> log, Builder builder) {
 		this.cacheRoot = cacheRoot;
 		this.log = log;
+		this.builder = builder;
 	}
 
 	public Path get(String version, String apkMd5, Path apk, Path mergedMappings) {
@@ -55,7 +66,10 @@ public final class NamedJarCache {
 			try {
 				log.accept("Building named jar for YouTube " + version + " (once per APK and mappings build)");
 				try {
-					NamedJar.build(apk, mergedMappings, "official", "named", raw);
+					builder.build(apk, mergedMappings, raw);
+				} catch (OutOfMemoryError e) {
+					throw new IllegalStateException("Ran out of memory building the named jar of " + apk
+							+ "; give the Gradle daemon more heap, e.g. org.gradle.jvmargs=-Xmx2G in gradle.properties", e);
 				} catch (IOException | RuntimeException e) {
 					throw new IllegalStateException("yt-re's named-jar library failed for " + apk + ": " + e.getMessage(), e);
 				}

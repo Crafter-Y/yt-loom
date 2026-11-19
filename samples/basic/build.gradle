@@ -1,0 +1,10 @@
+plugins {
+	id 'yt-loom'
+}
+
+ytLoom {
+	// Real yt-re checkout: APKs at its root, release assets from ./gradlew buildReleaseAssets.
+	apkDir = file('path/to/yt-re')
+	versions = ['20.21.37']
+	mappingsSource = file('path/to/yt-re')
+}

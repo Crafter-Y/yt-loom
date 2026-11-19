@@ -112,6 +112,15 @@ class NamedJarCacheTest {
 	}
 
 	@Test
+	void outOfMemoryNamesTheHeapSetting() throws Exception {
+		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"), m -> { }, (apk, mappings, out) -> {
+			throw new OutOfMemoryError("Java heap space");
+		});
+		IllegalStateException e = assertThrows(IllegalStateException.class, () -> cache.get("1.0.0", MD5, apk(), merged()));
+		assertTrue(e.getMessage().contains("org.gradle.jvmargs=-Xmx2G"), e.getMessage());
+	}
+
+	@Test
 	void newMappingsNewEntry() throws Exception {
 		Path apk = apk();
 		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"));
