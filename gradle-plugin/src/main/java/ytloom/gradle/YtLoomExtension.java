@@ -1,0 +1,59 @@
+package ytloom.gradle;
+
+import org.gradle.api.GradleException;
+import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.provider.ListProperty;
+import org.gradle.api.provider.Property;
+
+import java.util.List;
+
+/** The {@code ytLoom { }} block. */
+public abstract class YtLoomExtension {
+	/** Folder holding {@code youtube-<version>.apk} for every configured version. */
+	public abstract DirectoryProperty getApkDir();
+
+	/** YouTube versions the project supports. */
+	public abstract ListProperty<String> getVersions();
+
+	/** Version whose named jar is on the compile classpath; defaults to the newest configured version. */
+	public abstract Property<String> getCompileVersion();
+
+	/** Optional pinned mappings build, e.g. {@code 20.21.37+build.12}. */
+	public abstract Property<String> getMappings();
+
+	/** Optional local yt-re checkout or release-assets folder, used instead of GitHub releases. */
+	public abstract DirectoryProperty getMappingsSource();
+
+	/** GitHub repository ({@code owner/name}) whose releases carry the mappings. */
+	public abstract Property<String> getMappingsRepository();
+
+	public YtLoomExtension() {
+		getCompileVersion().convention(getVersions().map(versions -> versions.isEmpty() ? null : YoutubeVersion.newest(versions)));
+		getMappingsRepository().convention("Crafter-Y/yt-re");
+	}
+
+	public static void validate(YtLoomExtension extension) {
+		List<String> versions = extension.getVersions().getOrElse(List.of());
+		if (versions.isEmpty()) {
+			throw new GradleException("ytLoom.versions is empty; list the YouTube versions to support, e.g. versions = [\"20.21.37\"]");
+		}
+		for (String version : versions) {
+			try {
+				YoutubeVersion.parse(version);
+			} catch (IllegalArgumentException e) {
+				throw new GradleException("ytLoom.versions: " + e.getMessage());
+			}
+		}
+		String compileVersion = extension.getCompileVersion().get();
+		if (!versions.contains(compileVersion)) {
+			throw new GradleException("ytLoom.compileVersion " + compileVersion + " is not one of the configured versions: "
+					+ String.join(", ", versions));
+		}
+		if (extension.getMappings().isPresent()) {
+			String mappings = extension.getMappings().get();
+			if (!mappings.matches("\\d+(\\.\\d+)*\\+build\\.\\d+")) {
+				throw new GradleException("ytLoom.mappings must look like <version>+build.<N> (e.g. 20.21.37+build.12), got: " + mappings);
+			}
+		}
+	}
+}

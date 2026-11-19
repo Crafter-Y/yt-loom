@@ -1,0 +1,20 @@
+subprojects {
+	group = 'ytloom'
+	version = rootProject.version
+
+	plugins.withType(JavaPlugin).configureEach {
+		java {
+			toolchain {
+				languageVersion = JavaLanguageVersion.of(17)
+			}
+		}
+
+		tasks.withType(JavaCompile).configureEach {
+			options.encoding = 'UTF-8'
+		}
+
+		tasks.withType(Test).configureEach {
+			useJUnitPlatform()
+		}
+	}
+}

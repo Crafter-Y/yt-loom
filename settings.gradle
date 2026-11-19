@@ -1,0 +1,18 @@
+rootProject.name = 'yt-loom'
+
+dependencyResolutionManagement {
+	repositories {
+		// The yt-re named-jar library is published locally until it is on JitPack.
+		mavenLocal {
+			content { includeGroup 'com.github.Crafter-Y.yt-re' }
+		}
+		mavenCentral()
+		google()
+		maven {
+			name = 'FabricMC'
+			url = 'https://maven.fabricmc.net/'
+		}
+	}
+}
+
+include 'gradle-plugin'
