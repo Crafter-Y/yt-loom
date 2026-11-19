@@ -1,0 +1,10 @@
+{
+    "schemaVersion": 1,
+    "mappings": "1.0.0+build.3",
+    "compileVersion": "1.0.0",
+    "package": "com.google.android.youtube",
+    "versions": {
+        "0.9.0": { "apkMd5": "00000000000000000000000000000090" },
+        "1.0.0": { "apkMd5": "00000000000000000000000000000100" }
+    }
+}

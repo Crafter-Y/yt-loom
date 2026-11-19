@@ -4,6 +4,7 @@ import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
+import ytloom.gradle.mappings.MappingsBuild;
 
 import java.util.List;
 
@@ -51,7 +52,7 @@ public abstract class YtLoomExtension {
 		}
 		if (extension.getMappings().isPresent()) {
 			String mappings = extension.getMappings().get();
-			if (!mappings.matches("\\d+(\\.\\d+)*\\+build\\.\\d+")) {
+			if (!MappingsBuild.isValid(mappings)) {
 				throw new GradleException("ytLoom.mappings must look like <version>+build.<N> (e.g. 20.21.37+build.12), got: " + mappings);
 			}
 		}
