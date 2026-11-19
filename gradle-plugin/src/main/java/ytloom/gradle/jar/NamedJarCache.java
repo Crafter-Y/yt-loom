@@ -61,8 +61,11 @@ public final class NamedJarCache {
 			Files.createDirectories(entry);
 			deleteStaleTemps(entry);
 			String id = UUID.randomUUID().toString().replace("-", "");
-			Path raw = entry.resolve(fileName + "." + id + ".raw.tmp");
-			Path tmp = entry.resolve(fileName + "." + id + ".tmp");
+			// One folder per build: the library keeps its intermediate jars next to its output, and a killed build's
+			// leftovers then go as one stale folder.
+			Path work = Files.createDirectory(entry.resolve(id + ".tmp"));
+			Path raw = work.resolve("raw.jar");
+			Path tmp = work.resolve(fileName);
 			try {
 				log.accept("Building named jar for YouTube " + version + " (once per APK and mappings build)");
 				try {
@@ -92,8 +95,7 @@ public final class NamedJarCache {
 				}
 				return target;
 			} finally {
-				Files.deleteIfExists(raw);
-				Files.deleteIfExists(tmp);
+				deleteRecursively(work);
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not build the named jar " + target, e);
@@ -125,10 +127,19 @@ public final class NamedJarCache {
 			for (Path file : (Iterable<Path>) files::iterator) {
 				if (!file.getFileName().toString().endsWith(".tmp")) continue;
 				try {
-					if (now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS) Files.deleteIfExists(file);
+					if (now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS) deleteRecursively(file);
 				} catch (IOException ignored) {
 					// Held by another process; leave it.
 				}
+			}
+		}
+	}
+
+	private static void deleteRecursively(Path path) throws IOException {
+		if (!Files.exists(path)) return;
+		try (Stream<Path> walk = Files.walk(path)) {
+			for (Path p : (Iterable<Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) {
+				Files.deleteIfExists(p);
 			}
 		}
 	}

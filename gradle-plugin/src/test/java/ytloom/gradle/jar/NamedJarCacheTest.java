@@ -112,6 +112,30 @@ class NamedJarCacheTest {
 	}
 
 	@Test
+	void libraryIntermediatesStayOutOfTheEntry() throws Exception {
+		// yt-re's NamedJar keeps intermediate jars next to its output; a cancelled build must not strand them in the entry.
+		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"), m -> { }, (apk, mappings, out) -> {
+			Files.createFile(out.resolveSibling("dex2jar-123.jar"));
+			ytre.namedjar.NamedJar.build(apk, mappings, "official", "named", out);
+		});
+		Path jar = cache.get("1.0.0", MD5, apk(), merged());
+		try (var files = Files.list(jar.getParent())) {
+			assertEquals(List.of("youtube-1.0.0-named.jar"), files.map(p -> p.getFileName().toString()).toList());
+		}
+	}
+
+	@Test
+	void deletesStaleTempFolders() throws Exception {
+		Path entry = tmp.resolve("cache/1.0.0").resolve(MD5 + "-" + NamedJarCache.mappingsHash(merged()));
+		Path stale = Files.createDirectories(entry.resolve("abc.tmp"));
+		Files.createFile(stale.resolve("dex2jar-1.jar"));
+		Files.setLastModifiedTime(stale, FileTime.fromMillis(System.currentTimeMillis() - 2 * 3600_000L));
+
+		new NamedJarCache(tmp.resolve("cache")).get("1.0.0", MD5, apk(), merged());
+		assertFalse(Files.exists(stale), "a killed build's temp folder is kept");
+	}
+
+	@Test
 	void outOfMemoryNamesTheHeapSetting() throws Exception {
 		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"), m -> { }, (apk, mappings, out) -> {
 			throw new OutOfMemoryError("Java heap space");

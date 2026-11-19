@@ -39,7 +39,11 @@ public final class Md5Cache {
 				}
 				String md5 = compute(absolute);
 				properties.setProperty(key, stamp + ":" + md5);
-				store(properties);
+				try {
+					store(properties);
+				} catch (IOException e) {
+					// Only a cache: another build may hold the file (Windows); the sum is still right, hash again next time.
+				}
 				return md5;
 			}
 		} catch (IOException e) {

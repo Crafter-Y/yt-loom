@@ -146,6 +146,39 @@ class PluginFunctionalTest {
 	}
 
 	@Test
+	void lockOfAnotherVersionIsReResolved() throws Exception {
+		FunctionalProject p = FunctionalProject.create("stale-lock");
+		p.writeRelease("1.0.0+build.3", "");
+		// Left over from when the project compiled against 0.9.0.
+		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=0.9.0+build.7\n");
+		String api = githubApi(List.of("1.0.0+build.3", "0.9.0+build.7"));
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
+				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
+				"ytLoom.githubApi=" + api);
+		p.buildFile(remoteBlock());
+
+		BuildResult result = p.runner("compileJava").build();
+		assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
+		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+	}
+
+	@Test
+	void refreshMappingsRepairsLockOfMissingRelease() throws Exception {
+		FunctionalProject p = FunctionalProject.create("dead-lock");
+		p.writeRelease("1.0.0+build.3", "");
+		// The locked release was deleted; setup must not fetch it when refreshMappings is what was asked for.
+		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.9\n");
+		String api = githubApi(List.of("1.0.0+build.3"));
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
+				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
+				"ytLoom.githubApi=" + api);
+		p.buildFile(remoteBlock());
+
+		p.runner("refreshMappings").build();
+		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+	}
+
+	@Test
 	void compilesAgainstAndroid() {
 		FunctionalProject p = FunctionalProject.create("android");
 		p.writeRelease("1.0.0+build.3", "");

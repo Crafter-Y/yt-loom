@@ -1,0 +1,50 @@
+package ytloom.gradle;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.Closeable;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LocalModuleRepositoryTest {
+	@TempDir
+	Path tmp;
+
+	@Test
+	void installsJarAndPom() throws Exception {
+		Path jar = Files.write(tmp.resolve("named.jar"), new byte[]{1, 2, 3});
+		String notation = new LocalModuleRepository(tmp.resolve("repo")).install(jar, "1.0.0", "abc");
+		assertEquals("yt-loom:youtube-named:1.0.0+abc", notation);
+		Path dir = tmp.resolve("repo/yt-loom/youtube-named/1.0.0+abc");
+		assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(dir.resolve("youtube-named-1.0.0+abc.jar")));
+		assertTrue(Files.readString(dir.resolve("youtube-named-1.0.0+abc.pom")).contains("<version>1.0.0+abc</version>"));
+	}
+
+	@Test
+	void losingAnInstallRaceToAnOpenJarSucceeds() throws Exception {
+		Path jar = Files.write(tmp.resolve("named.jar"), new byte[]{1, 2, 3});
+		Path repo = tmp.resolve("repo");
+		AtomicReference<Closeable> held = new AtomicReference<>();
+		// Another build (IDE sync) installs first, and its javac keeps the jar open (ZipFile opens it like this, without delete sharing).
+		LocalModuleRepository racing = new LocalModuleRepository(repo, () -> {
+			new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
+			try {
+				held.set(new java.io.RandomAccessFile(repo.resolve("yt-loom/youtube-named/1.0.0+abc/youtube-named-1.0.0+abc.jar").toFile(), "r"));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+		try {
+			assertEquals("yt-loom:youtube-named:1.0.0+abc", racing.install(jar, "1.0.0", "abc"));
+		} finally {
+			if (held.get() != null) held.get().close();
+		}
+		try (var files = Files.list(repo.resolve("yt-loom/youtube-named/1.0.0+abc"))) {
+			assertEquals(2, files.count(), "only the jar and the pom; no temp files left");
+		}
+	}
+}

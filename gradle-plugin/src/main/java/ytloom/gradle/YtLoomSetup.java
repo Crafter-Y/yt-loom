@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Configuration-time setup, as Loom does it: resolve the mappings release, verify every APK, build (or reuse) the
@@ -54,7 +55,16 @@ public final class YtLoomSetup {
 			build = pinned != null ? pinned : local.availableBuild();
 		} else {
 			source = new IvyMappingsSource(project, mappingsBaseUrl(project, extension));
-			build = pinned != null ? pinned : MappingsLock.read(lockFile).orElseGet(() -> {
+			// The lock only holds while it names the compile version, and refreshMappings must be able to repair a lock
+			// whose release is gone: setup runs before any task, so it re-resolves itself in both cases.
+			Optional<MappingsBuild> locked = refreshRequested(project) ? Optional.empty()
+					: MappingsLock.read(lockFile).filter(lockedBuild -> {
+						if (lockedBuild.version().equals(compileVersion)) return true;
+						project.getLogger().lifecycle("yt-loom: " + lockFile.getFileName() + " pins " + lockedBuild
+								+ ", but the compile version is " + compileVersion + "; resolving again");
+						return false;
+					});
+			build = pinned != null ? pinned : locked.orElseGet(() -> {
 				MappingsBuild latest = latestResolver(project).latest(extension.getMappingsRepository().get(), compileVersion);
 				MappingsLock.write(lockFile, latest);
 				project.getLogger().lifecycle("yt-loom: resolved mappings " + latest + ", recorded in " + lockFile.getFileName());
@@ -96,6 +106,11 @@ public final class YtLoomSetup {
 
 		return new ResolvedMappings(compileVersion, build, files.merged(), files.named(),
 				Map.copyOf(files.intermediaryByVersion()), Map.copyOf(apks), namedJar, androidJar);
+	}
+
+	private static boolean refreshRequested(Project project) {
+		return project.getGradle().getStartParameter().getTaskNames().stream()
+				.anyMatch(name -> name.equals("refreshMappings") || name.endsWith(":refreshMappings"));
 	}
 
 	static URI mappingsBaseUrl(Project project, YtLoomExtension extension) {

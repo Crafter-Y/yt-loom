@@ -80,4 +80,14 @@ class ApkVerifierTest {
 		Files.setLastModifiedTime(file, time);
 		assertEquals(first, new Md5Cache(tmp.resolve("cache")).md5(file));
 	}
+
+	@Test
+	void md5CacheThatCannotBeWrittenStillHashes() throws Exception {
+		Path file = tmp.resolve("x.apk");
+		Files.write(file, new byte[]{1, 2, 3});
+		// A non-empty directory where the cache file belongs: storing must fail, as when another build holds the file.
+		Path blocked = Files.createDirectories(tmp.resolve("cache").resolve("apk-md5.properties"));
+		Files.createFile(blocked.resolve("x"));
+		assertEquals(Md5Cache.compute(file), new Md5Cache(tmp.resolve("cache")).md5(file));
+	}
 }
