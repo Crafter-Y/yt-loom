@@ -28,9 +28,16 @@ public abstract class YtLoomExtension {
 	/** GitHub repository ({@code owner/name}) whose releases carry the mappings. */
 	public abstract Property<String> getMappingsRepository();
 
+	/** Android platform whose {@code android.jar} goes on {@code compileOnly}; default 35. */
+	public abstract Property<Integer> getCompileSdk();
+
+	/** Set by the plugin after evaluation; consumed by later tasks. Not for build scripts to set. */
+	public abstract Property<ResolvedMappings> getResolved();
+
 	public YtLoomExtension() {
 		getCompileVersion().convention(getVersions().map(versions -> versions.isEmpty() ? null : YoutubeVersion.newest(versions)));
 		getMappingsRepository().convention("Crafter-Y/yt-re");
+		getCompileSdk().convention(35);
 	}
 
 	public static void validate(YtLoomExtension extension) {

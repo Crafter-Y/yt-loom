@@ -10,6 +10,22 @@ public class YtLoomPlugin implements Plugin<Project> {
 	public void apply(Project project) {
 		project.getPluginManager().apply(JavaPlugin.class);
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
-		project.afterEvaluate(p -> YtLoomExtension.validate(extension));
+
+		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {
+			task.getRepository().set(extension.getMappingsRepository());
+			task.getCompileVersion().set(extension.getCompileVersion());
+			task.getPinnedMappings().set(extension.getMappings());
+			task.getLocalSource().set(extension.getMappingsSource().map(dir -> true).orElse(false));
+			task.getApi().set(project.getProviders().gradleProperty("ytLoom.githubApi")
+					.orElse(LatestBuildResolver.DEFAULT_API.toString()));
+			task.getToken().set(project.getProviders().gradleProperty("ytLoom.githubToken"));
+			task.getLockFile().set(project.getLayout().getProjectDirectory().file(MappingsLock.FILE_NAME));
+		});
+
+		project.afterEvaluate(p -> {
+			YtLoomExtension.validate(extension);
+			extension.getResolved().set(YtLoomSetup.run(p, extension));
+			extension.getResolved().finalizeValue();
+		});
 	}
 }

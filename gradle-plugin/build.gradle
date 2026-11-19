@@ -2,6 +2,19 @@ plugins {
 	id 'java-gradle-plugin'
 }
 
+sourceSets {
+	functionalTest {
+		// Shares the fixture helpers (FixtureApk, TestClasses) of the unit tests.
+		compileClasspath += sourceSets.main.output + sourceSets.test.output
+		runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+	}
+}
+
+configurations {
+	functionalTestImplementation.extendsFrom testImplementation
+	functionalTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
 	implementation "com.google.code.gson:gson:${gson_version}"
 	implementation "com.github.Crafter-Y.yt-re:named-jar:${named_jar_version}"
@@ -20,4 +33,18 @@ gradlePlugin {
 			implementationClass = 'ytloom.gradle.YtLoomPlugin'
 		}
 	}
+	testSourceSets sourceSets.functionalTest
+}
+
+def functionalTest = tasks.register('functionalTest', Test) {
+	description = 'Runs TestKit builds against the plugin.'
+	group = 'verification'
+	testClassesDirs = sourceSets.functionalTest.output.classesDirs
+	classpath = sourceSets.functionalTest.runtimeClasspath
+	systemProperty 'functionalTest.dir', layout.buildDirectory.dir('functional').get().asFile.absolutePath
+	shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+	dependsOn functionalTest
 }
