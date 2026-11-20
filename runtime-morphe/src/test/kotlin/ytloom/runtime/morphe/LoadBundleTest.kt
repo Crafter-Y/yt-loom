@@ -13,7 +13,10 @@ import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
+import app.morphe.patcher.patch.Patch
+import app.morphe.patcher.patch.ResourcePatch
 import ytloom.api.CallbackInfo
 import ytloom.build.LoomBuildInput
 import ytloom.build.LoomDataBuilder
@@ -21,6 +24,7 @@ import ytloom.build.bundle.BackendSpec
 import ytloom.build.bundle.BundleInfo
 import ytloom.build.bundle.BundleWriter
 import ytloom.build.ext.ProjectPrefix
+import ytloom.build.res.Aapt2
 import ytloom.runtime.LoomPatchRuntime
 import ytloom.runtime.data.InjectEntry
 import ytloom.runtime.dex.EntryInjector
@@ -43,21 +47,33 @@ class LoadBundleTest {
             "@Mixin(Player.class)\npublic class HideAdsMixin {\n\tpublic HideAdsMixin(Player p) {}\n" +
             "\t@Inject(method = \"play\", at = @At(\"HEAD\"), cancellable = true) void onPlay(Video v, CallbackInfo ci) {}\n}\n"
 
-        fun bundle(prefix: ProjectPrefix): File {
+        const val TRANSFORM = "package com.example.test;\nimport ytloom.api.res.*;\n" +
+            "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n" +
+            "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n"
+
+        /** Builds a Morphe bundle of the fixture mixin (plus [extra] sources and [res] files) for the given prefix. */
+        fun bundle(prefix: ProjectPrefix, extra: Map<String, String> = mapOf(), res: Map<String, String> = mapOf()): File {
             val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
             val api = location(CallbackInfo::class.java)
             val classes = dir.resolve("classes")
-            InMemoryCompiler.compile(mapOf("com.example.test.HideAdsMixin" to MIXIN), listOf(api, world.namedJar()))
+            InMemoryCompiler.compile(mapOf("com.example.test.HideAdsMixin" to MIXIN) + extra, listOf(api, world.namedJar()))
                 .forEach { (name, bytes) ->
                     val file = classes.resolve("$name.class")
                     Files.createDirectories(file.parent)
                     Files.write(file, bytes)
                 }
+            val resDir = dir.resolve("res")
+            res.forEach { (path, text) ->
+                Files.createDirectories(resDir.resolve(path).parent)
+                Files.writeString(resDir.resolve(path), text)
+            }
+            if (res.isNotEmpty()) assumeTrue(world.androidJar() != null, "No Android SDK with platform 35 and build-tools found")
+            val aapt2 = if (res.isEmpty()) null else Aapt2.locate(world.androidJar())
             val data = dir.resolve("data")
             LoomDataBuilder.build(
                 LoomBuildInput(
                     prefix, "Hide ads", "Hides ads", world.versions(), FixtureWorld.COMPILE_VERSION, listOf(classes),
-                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), null, "", null, null,
+                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), resDir, "test_", aapt2, dir.resolve("res-cache"),
                 ),
                 data,
             )
@@ -130,5 +146,38 @@ class LoadBundleTest {
         assertEquals("inject\$0", ((first as Instruction3rc).reference as MethodReference).name)
         assertEquals(2, first.registerCount)
         assertEquals(play.implementation!!.registerCount + 1, reread.implementation!!.registerCount, "one local added for the callback")
+    }
+
+    private fun closure(patch: Patch<*>): Set<Patch<*>> = setOf(patch) + patch.dependencies.flatMap { closure(it) }
+
+    private fun resourcePatches(patch: Patch<*>) = closure(patch).filter { it is ResourcePatch }
+
+    private fun load(bundle: File) = loadPatchesFromJar(setOf(bundle)).single()
+
+    @Test
+    fun resourcePatchesOnlyWhenNeeded() {
+        val patch = load(bundle(ProjectPrefix.of("com.example", "plain")))
+
+        assertEquals(listOf<Patch<*>>(), resourcePatches(patch))
+    }
+
+    @Test
+    fun resourceCoreWhenResPresent() {
+        val patch = load(bundle(ProjectPrefix.of("com.example", "res"),
+            res = mapOf("values/strings.xml" to "<resources><string name=\"test_hello\">Hi</string></resources>")))
+
+        val resources = resourcePatches(patch)
+        assertEquals(1, resources.size)
+        assertTrue(resources.single() in patch.dependencies)
+    }
+
+    @Test
+    fun companionForTransforms() {
+        val patch = load(bundle(ProjectPrefix.of("com.example", "transform"), extra = mapOf("com.example.test.Rename" to TRANSFORM)))
+
+        val resources = resourcePatches(patch)
+        assertEquals(1, resources.size)
+        assertTrue(resources.single() in patch.dependencies)
+        assertTrue(resources.single().dependencies.any { it.name == null && it !is ResourcePatch }, "after the core patches")
     }
 }
