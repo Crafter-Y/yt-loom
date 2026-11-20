@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A two-version YouTube stand-in for tests: APKs of "1.0.0" (the compile version) and "1.1.0", the named jar of
@@ -46,6 +48,9 @@ import java.util.regex.Pattern;
  *   onEvent(Video)V             method_13     a      b
  * com/example/KeptName          (unmapped, same in both)
  * </pre>
+ *
+ * With an Android SDK (ANDROID_HOME or ANDROID_SDK_ROOT, platform 35 and build tools), both APKs also have a resource
+ * table: {@code string/app_name}, {@code string/greeting}, {@code drawable/existing}, and in 1.1.0 {@code string/only_new}.
  */
 public final class FixtureWorld {
 	public static final String COMPILE_VERSION = "1.0.0";
@@ -81,7 +86,12 @@ public final class FixtureWorld {
 			{"class_1", "field_1", "lastPlayed", "Lclass_2;", "a", "a"},
 	};
 
+	private static final String DRAWABLE = "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\""
+			+ " android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\">"
+			+ "<path android:fillColor=\"#FF000000\" android:pathData=\"M0,0h24v24h-24z\"/></vector>\n";
+
 	private final Path dir;
+	private final Path androidJar = findAndroidJar();
 	private final Map<String, Path> apks = new LinkedHashMap<>();
 	private final Map<String, String> apkMd5 = new LinkedHashMap<>();
 	private final Map<String, Path> snapshots = new LinkedHashMap<>();
@@ -108,13 +118,50 @@ public final class FixtureWorld {
 				"1.0.0", FixtureSources.OFFICIAL_1_0_0,
 				"1.1.0", FixtureSources.OFFICIAL_1_1_0);
 		for (String version : VERSIONS) {
-			Path apk = FixtureApk.create(dir.resolve("youtube-" + version + ".apk"),
-					InMemoryCompiler.compile(sources.get(version), List.of()));
+			Path out = dir.resolve("youtube-" + version + ".apk");
+			Map<String, byte[]> classes = InMemoryCompiler.compile(sources.get(version), List.of());
+			Path apk = androidJar == null ? FixtureApk.create(out, classes)
+					: FixtureApk.createWithResources(out, classes, resources(version), androidJar, aapt2(androidJar));
 			apks.put(version, apk);
 			apkMd5.put(version, md5(apk));
 			Path snapshot = dir.resolve("intermediary-" + version + ".tiny");
 			Files.writeString(snapshot, snapshotText(column(version)));
 			snapshots.put(version, snapshot);
+		}
+	}
+
+	private static Map<String, String> resources(String version) {
+		String strings = "<resources>\n\t<string name=\"app_name\">Fixture</string>\n\t<string name=\"greeting\">Hello</string>\n"
+				+ (version.equals("1.1.0") ? "\t<string name=\"only_new\">New</string>\n" : "") + "</resources>\n";
+		return Map.of("res/values/strings.xml", strings, "res/drawable/existing.xml", DRAWABLE);
+	}
+
+	/** {@code platforms/android-35/android.jar} of the local SDK, or null without an SDK that also has build tools. */
+	public Path androidJar() {
+		return androidJar;
+	}
+
+	private static Path findAndroidJar() {
+		for (String variable : List.of("ANDROID_HOME", "ANDROID_SDK_ROOT")) {
+			String sdk = System.getenv(variable);
+			if (sdk == null || sdk.isBlank()) continue;
+			Path jar = Path.of(sdk, "platforms", "android-35", "android.jar");
+			if (Files.isRegularFile(jar) && aapt2(jar) != null) return jar;
+		}
+		return null;
+	}
+
+	/** {@code aapt2} of the highest numbered build tools; previews and their order do not matter for fixtures. */
+	private static Path aapt2(Path androidJar) {
+		Path buildTools = androidJar.getParent().getParent().getParent().resolve("build-tools");
+		if (!Files.isDirectory(buildTools)) return null;
+		try (Stream<Path> dirs = Files.list(buildTools)) {
+			return dirs.sorted(Comparator.reverseOrder())
+					.flatMap(d -> Stream.of(d.resolve("aapt2.exe"), d.resolve("aapt2")))
+					.filter(Files::isRegularFile)
+					.findFirst().orElse(null);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 	}
 
