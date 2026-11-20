@@ -1,4 +1,4 @@
-package ytloom.gradle.testing;
+package ytloom.testing;
 
 import com.android.tools.r8.CompilationFailedException;
 import com.android.tools.r8.CompilationMode;

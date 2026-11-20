@@ -1,0 +1,65 @@
+package ytloom.testing;
+
+import java.util.Map;
+
+/**
+ * Java sources of the fixture world: YouTube "1.0.0" and "1.1.0" in official (obfuscated) names, and the named jar
+ * of 1.0.0 (already public, as part 1's publicizer leaves it). Names follow the table in {@link FixtureWorld}.
+ */
+public final class FixtureSources {
+	private FixtureSources() {
+	}
+
+	private static final String KEPT_NAME = "package com.example;\npublic class KeptName {\n\tpublic void keep() {}\n}\n";
+
+	public static final Map<String, String> NAMED = Map.of(
+			"com.example.Player", "package com.example;\n"
+					+ "public class Player {\n"
+					+ "\tpublic static Video lastPlayed;\n"
+					+ "\tpublic void play(Video video) { lastPlayed = video; }\n"
+					+ "\tpublic int secret() { return 3; }\n"
+					+ "\tpublic static Player create() { return new Player(); }\n"
+					+ "\tpublic int volume() { return 7; }\n"
+					+ "\tpublic void seek(long position, double speed) {}\n"
+					+ "\tpublic void nop() {}\n"
+					+ "\tpublic void legacy() {}\n"
+					+ "\tpublic void load(int id) {}\n"
+					+ "\tpublic void load(String url) {}\n"
+					+ "}\n",
+			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n}\n",
+			"com.example.Gone", "package com.example;\npublic class Gone {\n\tpublic void run() {}\n}\n",
+			"com.example.KeptName", KEPT_NAME);
+
+	public static final Map<String, String> OFFICIAL_1_0_0 = Map.of(
+			"a", "public class a {\n"
+					+ "\tpublic static b a;\n"
+					+ "\tpublic void a(b video) { a = video; }\n"
+					+ "\tprivate int b() { return 3; }\n"
+					+ "\tpublic static a c() { return new a(); }\n"
+					+ "\tpublic int d() { return 7; }\n"
+					+ "\tpublic void e(long position, double speed) {}\n"
+					+ "\tpublic void f() {}\n"
+					+ "\tpublic void g() {}\n"
+					+ "\tpublic void h(int id) {}\n"
+					+ "\tpublic void i(String url) {}\n"
+					+ "}\n",
+			"b", "public class b {\n\tpublic boolean a() { return false; }\n}\n",
+			"e", "public class e {\n\tpublic void a() {}\n}\n",
+			"com.example.KeptName", KEPT_NAME);
+
+	public static final Map<String, String> OFFICIAL_1_1_0 = Map.of(
+			"c", "public class c {\n"
+					+ "\tpublic static d a;\n"
+					+ "\tpublic void b(d video) { a = video; }\n"
+					+ "\tprivate int c() { return 3; }\n"
+					+ "\tpublic static c d() { return new c(); }\n"
+					+ "\tpublic int e() { return 7; }\n"
+					+ "\tpublic void f(long position, double speed) {}\n"
+					+ "\tpublic void g() {}\n"
+					+ "\tpublic void h(int id) {}\n"
+					+ "\tpublic void i(String url) {}\n"
+					+ "}\n",
+			"d", "public class d {\n\tpublic boolean a() { return false; }\n}\n",
+			"f", "public class f {\n\tpublic void a() {}\n}\n",
+			"com.example.KeptName", KEPT_NAME);
+}

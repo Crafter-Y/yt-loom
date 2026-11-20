@@ -3,7 +3,7 @@ package ytloom.gradle.jar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.Opcodes;
-import ytloom.gradle.testing.FixtureApk;
+import ytloom.testing.FixtureApk;
 import ytloom.gradle.testing.TestClasses;
 
 import java.net.URISyntaxException;

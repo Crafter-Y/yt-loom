@@ -1,0 +1,14 @@
+plugins {
+	id 'java-library'
+}
+
+// Repositories come from settings.gradle (google, mavenCentral, FabricMC).
+dependencies {
+	api "com.android.tools:r8:${r8_version}"
+	api "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
+	api "net.fabricmc:mapping-io:${mappingio_version}"
+
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

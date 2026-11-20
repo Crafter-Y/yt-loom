@@ -5,7 +5,7 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import ytloom.gradle.apk.Md5Cache;
-import ytloom.gradle.testing.FixtureApk;
+import ytloom.testing.FixtureApk;
 import ytloom.gradle.testing.TestClasses;
 
 import java.io.IOException;

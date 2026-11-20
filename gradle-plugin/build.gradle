@@ -20,6 +20,7 @@ dependencies {
 	implementation "com.github.Crafter-Y.yt-re:named-jar:${named_jar_version}"
 	implementation "org.ow2.asm:asm:${asm_version}"
 
+	testImplementation project(":test-fixtures")
 	testImplementation "com.android.tools:r8:${r8_version}"
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'
