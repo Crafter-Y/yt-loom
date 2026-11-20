@@ -7,7 +7,26 @@ tasks.withType(JavaCompile).configureEach {
 	options.release = 11
 }
 
+// LoomResources compiles against android.jar; extensions get the real classes from the device.
+def androidJar = {
+	def sdk = System.getenv('ANDROID_HOME')
+	def from = 'ANDROID_HOME'
+	if (!sdk) {
+		def props = new Properties()
+		def file = rootProject.file('local.properties')
+		if (file.isFile()) file.withReader { props.load(it) }
+		sdk = props.getProperty('sdk.dir')
+		from = 'local.properties sdk.dir'
+	}
+	if (!sdk) throw new GradleException('Android SDK not found: set ANDROID_HOME or sdk.dir in local.properties')
+	def jar = new File(sdk, 'platforms/android-35/android.jar')
+	if (!jar.isFile()) throw new GradleException("Android platform 35 not found at $jar (SDK from $from). Install it with: sdkmanager \"platforms;android-35\"")
+	jar
+}()
+
 dependencies {
+	compileOnly files(androidJar)
+
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
