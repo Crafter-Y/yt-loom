@@ -4,7 +4,6 @@ import net.fabricmc.mappingio.MappingReader;
 import net.fabricmc.mappingio.adapter.MappingSourceNsSwitch;
 import net.fabricmc.mappingio.tree.MappingTree;
 import net.fabricmc.mappingio.tree.MemoryMappingTree;
-import net.fabricmc.tinyremapper.IMappingProvider;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -116,26 +115,5 @@ public final class VersionMappings {
 
 	public String officialDesc(String namedDesc) {
 		return tree.mapDesc(namedDesc, named, official);
-	}
-
-	/** named → V official, for tiny-remapper. Only entries that exist in V. */
-	public IMappingProvider remapperMappings() {
-		return acceptor -> {
-			for (MappingTree.ClassMapping cls : tree.getClasses()) {
-				String namedOwner = cls.getDstName(named);
-				if (cls.getDstName(official) == null) continue;
-				acceptor.acceptClass(namedOwner, cls.getDstName(official));
-				for (MappingTree.MethodMapping m : cls.getMethods()) {
-					if (m.getDstName(official) == null || m.getDesc(named) == null) continue;
-					acceptor.acceptMethod(new IMappingProvider.Member(namedOwner, m.getDstName(named), m.getDesc(named)),
-							m.getDstName(official));
-				}
-				for (MappingTree.FieldMapping f : cls.getFields()) {
-					if (f.getDstName(official) == null || f.getDesc(named) == null) continue;
-					acceptor.acceptField(new IMappingProvider.Member(namedOwner, f.getDstName(named), f.getDesc(named)),
-							f.getDstName(official));
-				}
-			}
-		};
 	}
 }

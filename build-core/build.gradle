@@ -8,7 +8,6 @@ dependencies {
 	implementation "org.ow2.asm:asm:${asm_version}"
 	implementation "org.ow2.asm:asm-commons:${asm_version}"
 	implementation "org.ow2.asm:asm-tree:${asm_version}"
-	implementation "net.fabricmc:tiny-remapper:${tiny_remapper_version}"
 	implementation "net.fabricmc:mapping-io:${mappingio_version}"
 	implementation "com.android.tools:r8:${r8_version}"
 
