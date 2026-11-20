@@ -11,6 +11,7 @@ import ytloom.runtime.LoomPatchException;
 import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.ResourceIndex;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,13 +89,16 @@ public final class LoomResourceRuntime {
 		for (int i = 0; i < index.values().size(); i++) {
 			String path = index.values().get(i);
 			File target = adapter.file(path);
-			if (!target.exists()) ResourceContextImpl.write(target, Xml.EMPTY_RESOURCES.getBytes(StandardCharsets.UTF_8));
-			Document doc = adapter.openXml(path);
-			Element root = doc.getDocumentElement();
-			for (Element element : resourceElements(valueDocs.get(i))) {
-				root.appendChild(doc.importNode(element, true));
+			try {
+				Document doc = target.exists() ? Xml.parse(target) : Xml.parse(Xml.EMPTY_RESOURCES);
+				Element root = doc.getDocumentElement();
+				for (Element element : resourceElements(valueDocs.get(i))) {
+					root.appendChild(doc.importNode(element, true));
+				}
+				Xml.write(doc, target);
+			} catch (IOException e) {
+				throw new LoomPatchException("Could not merge " + path + " of bundle " + bundleName + " into the app", e);
 			}
-			adapter.saveXml(path, doc);
 		}
 	}
 
@@ -143,7 +147,11 @@ public final class LoomResourceRuntime {
 
 	private byte[] bundleBytes(String path) {
 		try (InputStream in = open(LoomDataCodec.resRoot(prefixId) + path)) {
-			return in.readAllBytes();
+			// Not InputStream.readAllBytes: Android has it only from API 33.
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			byte[] buffer = new byte[8192];
+			for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+			return out.toByteArray();
 		} catch (IOException e) {
 			throw new LoomPatchException("Could not read " + path + " of bundle " + bundleName, e);
 		}

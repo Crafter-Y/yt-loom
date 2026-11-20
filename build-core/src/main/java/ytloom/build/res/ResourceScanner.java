@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -26,6 +27,7 @@ public final class ResourceScanner {
 			"mipmap", "raw", "transition", "values", "xml");
 	/** Elements in values files that declare nothing. */
 	private static final Set<String> NOT_RESOURCES = Set.of("eat-comment", "skip");
+	private static final Set<String> SYSTEM_FILES = Set.of("thumbs.db", "desktop.ini");
 	private static final Pattern NAME = Pattern.compile("[a-z0-9_.]+");
 
 	private ResourceScanner() {
@@ -119,11 +121,16 @@ public final class ResourceScanner {
 		}
 	}
 
+	/** Entries of {@code dir}, without hidden files and the files Windows Explorer leaves behind. */
 	private static List<Path> sorted(Path dir) {
 		try (Stream<Path> entries = Files.list(dir)) {
-			return entries.sorted().toList();
+			return entries.filter(p -> !isSystemFile(p.getFileName().toString())).sorted().toList();
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	private static boolean isSystemFile(String name) {
+		return name.startsWith(".") || SYSTEM_FILES.contains(name.toLowerCase(Locale.ROOT));
 	}
 }

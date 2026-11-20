@@ -8,12 +8,14 @@ import ytloom.runtime.LoomPatchException;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** One transform's view of the decoded APK; XML files it opens are saved by {@link #saveAll} after {@code apply}. */
+/**
+ * One transform's view of the decoded APK. XML files it opens are parsed here and written by {@link #saveAll} only
+ * after {@code apply} returns, so a failing transform changes no XML file.
+ */
 final class ResourceContextImpl implements ResourceContext {
 	private final ResourceAdapter adapter;
 	private final String version;
@@ -50,17 +52,24 @@ final class ResourceContextImpl implements ResourceContext {
 	public XmlFile xml(String path) {
 		XmlFileImpl file = opened.get(path);
 		if (file == null) {
-			existing(path);
-			file = new XmlFileImpl(path, adapter.openXml(path), version);
+			try {
+				file = new XmlFileImpl(path, Xml.parse(existing(path)), version);
+			} catch (IOException e) {
+				throw new LoomPatchException(path + " is not valid XML in YouTube " + version + ": " + e.getMessage(), e);
+			}
 			opened.put(path, file);
 		}
 		return file;
 	}
 
-	/** Like {@link #xml}, creating the file as an empty {@code <resources>} first if it does not exist. */
+	/** Like {@link #xml}, starting from an empty {@code <resources>} if the file does not exist; written by {@link #saveAll}. */
 	XmlFileImpl xmlOrCreate(String path) {
 		if (!opened.containsKey(path) && !adapter.file(path).exists()) {
-			write(adapter.file(path), Xml.EMPTY_RESOURCES.getBytes(StandardCharsets.UTF_8));
+			try {
+				opened.put(path, new XmlFileImpl(path, Xml.parse(Xml.EMPTY_RESOURCES), version));
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
 		}
 		return (XmlFileImpl) xml(path);
 	}
@@ -83,7 +92,13 @@ final class ResourceContextImpl implements ResourceContext {
 	}
 
 	void saveAll() {
-		opened.forEach((path, file) -> adapter.saveXml(path, file.document()));
+		for (Map.Entry<String, XmlFileImpl> e : opened.entrySet()) {
+			try {
+				Xml.write(e.getValue().document(), adapter.file(e.getKey()));
+			} catch (IOException ex) {
+				throw new UncheckedIOException(ex);
+			}
+		}
 		opened.clear();
 	}
 

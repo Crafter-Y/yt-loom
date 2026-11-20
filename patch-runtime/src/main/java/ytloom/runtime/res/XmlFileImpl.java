@@ -50,7 +50,7 @@ final class XmlFileImpl implements XmlFile {
 	public XmlSelection findAll(String xpath) {
 		NodeList nodes;
 		try {
-			String expression = PREFIXED_ATTRIBUTE.matcher(xpath).replaceAll("@*[name()='$1:$2']");
+			String expression = rewritePrefixedAttributes(xpath);
 			nodes = (NodeList) XPathFactory.newInstance().newXPath().evaluate(expression, document, XPathConstants.NODESET);
 		} catch (XPathExpressionException e) {
 			throw new LoomPatchException(path + ": invalid XPath " + xpath + ": " + e.getMessage(), e);
@@ -61,6 +61,24 @@ final class XmlFileImpl implements XmlFile {
 			if (node instanceof Element) elements.add((Element) node);
 		}
 		return new XmlSelectionImpl(this, elements);
+	}
+
+	/** Applies {@link #PREFIXED_ATTRIBUTE} outside string literals, so values like {@code '@android:string/ok'} stay. */
+	static String rewritePrefixedAttributes(String xpath) {
+		StringBuilder out = new StringBuilder(xpath.length() + 16);
+		int start = 0;
+		for (int i = 0; i < xpath.length(); i++) {
+			char c = xpath.charAt(i);
+			if (c != '\'' && c != '"') continue;
+			int end = xpath.indexOf(c, i + 1);
+			if (end < 0) break;
+			out.append(PREFIXED_ATTRIBUTE.matcher(xpath.substring(start, i)).replaceAll("@*[name()='$1:$2']"));
+			out.append(xpath, i, end + 1);
+			start = end + 1;
+			i = end;
+		}
+		out.append(PREFIXED_ATTRIBUTE.matcher(xpath.substring(start)).replaceAll("@*[name()='$1:$2']"));
+		return out.toString();
 	}
 
 	@Override

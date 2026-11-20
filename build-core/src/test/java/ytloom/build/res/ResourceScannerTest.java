@@ -48,6 +48,19 @@ class ResourceScannerTest {
 	}
 
 	@Test
+	void ignoresSystemFiles(@TempDir Path res) throws IOException {
+		write(res, ".DS_Store", "x");
+		write(res, "drawable/.DS_Store", "x");
+		write(res, "values/Thumbs.db", "x");
+		write(res, "values/desktop.ini", "x");
+		write(res, "drawable/loom_icon.xml", "<vector/>");
+
+		ProjectResources scanned = ResourceScanner.scan(res);
+
+		assertEquals(List.of(new FileRes("drawable", "loom_icon", "res/drawable/loom_icon.xml")), scanned.files());
+	}
+
+	@Test
 	void unknownDirFails(@TempDir Path res) throws IOException {
 		write(res, "pictures/loom.png", "x");
 

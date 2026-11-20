@@ -214,6 +214,17 @@ class LoomDataBuilderTest {
 	}
 
 	@Test
+	void resourceAapt2RejectsFailsBuild() throws Exception {
+		Path res = resDir(Map.of("values/strings.xml", "<resources><string name=\"test_bad\">Don't</string></resources>"));
+
+		LoomBuildException e = assertThrows(LoomBuildException.class,
+				() -> build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN), res)));
+
+		assertTrue(e.getMessage().contains("strings.xml"), e.getMessage());
+		assertTrue(e.getMessage().contains("aapt2"), e.getMessage());
+	}
+
+	@Test
 	void unprefixedResourceWarns() throws Exception {
 		Path res = resDir(Map.of("values/strings.xml", "<resources><string name=\"hello\">Hi</string></resources>"));
 		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out");

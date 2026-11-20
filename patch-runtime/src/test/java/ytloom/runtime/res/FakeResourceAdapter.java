@@ -2,10 +2,6 @@ package ytloom.runtime.res;
 
 import org.w3c.dom.Document;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,11 +12,11 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/** A temp folder standing in for the decoded APK. Parses XML without namespace awareness, as ReVanced does. */
+/** A temp folder standing in for the decoded APK. */
 final class FakeResourceAdapter implements ResourceAdapter {
 	static final String LAYOUT = "<FrameLayout xmlns:android=\"http://schemas.android.com/apk/res/android\""
 			+ " android:id=\"@+id/player\" android:layout_height=\"100dp\">"
-			+ "<TextView android:id=\"@+id/title\"/></FrameLayout>";
+			+ "<TextView android:id=\"@+id/title\" android:hint=\"@android:string/ok\"/></FrameLayout>";
 
 	final Path root;
 
@@ -63,24 +59,6 @@ final class FakeResourceAdapter implements ResourceAdapter {
 	@Override
 	public File file(String path) {
 		return root.resolve(path).toFile();
-	}
-
-	@Override
-	public Document openXml(String path) {
-		try {
-			return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file(path));
-		} catch (Exception e) {
-			throw new IllegalStateException("Could not parse " + path, e);
-		}
-	}
-
-	@Override
-	public void saveXml(String path, Document doc) {
-		try {
-			TransformerFactory.newInstance().newTransformer().transform(new DOMSource(doc), new StreamResult(file(path)));
-		} catch (Exception e) {
-			throw new IllegalStateException("Could not write " + path, e);
-		}
 	}
 
 	@Override

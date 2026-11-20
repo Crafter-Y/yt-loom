@@ -16,6 +16,7 @@ dependencies {
 	testImplementation "com.android.tools:r8:${r8_version}"
 	testImplementation "de.femtopedia.dex2jar:dex-translator:${dex2jar_version}"
 	testImplementation project(':api')
+	testImplementation "org.ow2.asm:asm:${asm_version}"
 	testImplementation project(':test-fixtures')
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'

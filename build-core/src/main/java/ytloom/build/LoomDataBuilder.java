@@ -24,6 +24,7 @@ import ytloom.build.model.TransformDecl;
 import ytloom.build.plan.PatchPlan;
 import ytloom.build.plan.PatchPlanner;
 import ytloom.build.plan.PlannedPatch;
+import ytloom.build.res.Aapt2;
 import ytloom.build.res.ApkResources;
 import ytloom.build.res.ProjectResources;
 import ytloom.build.res.ResourceCheck;
@@ -114,6 +115,7 @@ public final class LoomDataBuilder {
 				apkResources.put(v, ApkResources.read(input.aapt2(), apk, input.resourceCacheDir().resolve(md5(apk) + ".txt")));
 			}
 			ResourceCheck.check(resources, apkResources, input.resourcePrefix(), general, warnings);
+			general.addAll(Aapt2.check(input.aapt2(), input.resDir(), resources));
 		}
 
 		Set<String> mixinNames = new TreeSet<>(versionsOfMixin.keySet());

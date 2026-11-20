@@ -172,6 +172,25 @@ class LoomResourceRuntimeTest {
 		assertEquals("Loom", text.getAttributeNS(ANDROID, "text"));
 	}
 
+	public static class MatchLiteral implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.xml("res/layout/main.xml").find("//TextView[@android:hint='@android:string/ok']").setAttribute("android:text", "single");
+			res.xml("res/layout/main.xml").find("//TextView[@android:hint=\"@android:string/ok\"]").setAttribute("android:tag", "double");
+		}
+	}
+
+	@Test
+	void xpathLiteralWithPrefixStaysLiteral(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(MatchLiteral.class)));
+
+		Element text = (Element) parseNamespaceAware(app.read("res/layout/main.xml")).getElementsByTagName("TextView").item(0);
+		assertEquals("single", text.getAttributeNS(ANDROID, "text"));
+		assertEquals("double", text.getAttributeNS(ANDROID, "tag"));
+	}
+
 	public static class AppendFragment implements ResourceTransformer {
 		@Override
 		public void apply(ResourceContext res) {
@@ -207,6 +226,47 @@ class LoomResourceRuntimeTest {
 
 		assertTrue(e.getMessage().contains(Throws.class.getName()) && e.getMessage().contains("1.1.0"), e.getMessage());
 		assertEquals("boom", e.getCause().getMessage());
+	}
+
+	public static class EditThenFail implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.strings("values").set("greeting", "half done");
+			res.xml("res/layout/main.xml").find("//ImageView");
+		}
+	}
+
+	@Test
+	void failedTransformLeavesNothingBehind(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		Map<String, String> before = app.snapshot();
+		LoomResourceRuntime runtime = transformsOnly(tmp.resolve("data"));
+
+		assertThrows(LoomPatchException.class, () -> runtime.runTransforms(app, "1.0.0", List.of(internal(EditThenFail.class))));
+
+		assertEquals(before, app.snapshot(), "no partial edits");
+		// A later patch editing the same file must not trip over a document left open.
+		runtime.runTransforms(app, "1.0.0", List.of(internal(SetGreeting.class)));
+		assertTrue(app.read("res/values/strings.xml").contains("It\\'s"));
+	}
+
+	public static class WriteOverOpened implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.strings("values").set("greeting", "stale");
+			res.writeFile("res/values/strings.xml", "<resources><string name=\"greeting\">fresh</string></resources>"
+					.getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
+	@Test
+	void writeFileReplacesAnOpenedDocument(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(WriteOverOpened.class)));
+
+		assertTrue(app.read("res/values/strings.xml").contains("fresh"));
+		transformsOnly(tmp.resolve("data2")).runTransforms(app, "1.0.0", List.of(internal(SetGreeting.class)));
 	}
 
 	public static class RemoveTitle implements ResourceTransformer {
