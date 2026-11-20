@@ -2,16 +2,23 @@ package ytloom.runtime.revanced
 
 import app.revanced.patcher.patch.Patch
 import app.revanced.patcher.patch.bytecodePatch
+import app.revanced.patcher.patch.resourcePatch
 import ytloom.runtime.LoomPatchRuntime
+import ytloom.runtime.res.LoomResourceRuntime
 
 /**
  * Builds the ReVanced patches of a yt-loom bundle from its catalog. The generated `LoomPatches` class calls [patch]
  * for each named patch; dependencies are created on the way and cached, so every patch of a bundle shares one core
  * patch by identity. In a bundle this class is relocated under the project package, so bundles never share it.
+ *
+ * Resource patches exist only when needed, since any resource patch makes the patcher decode all resources: a
+ * resource core when the bundle adds resources, and a `$res` companion per patch that runs resource transforms.
  */
 object LoomRevanced {
     private const val PACKAGE = "com.google.android.youtube"
     private const val CORE = "\u0000core"
+    private const val RESOURCES = "\u0000resources"
+    private const val COMPANION = "\$res"
 
     private val patches = HashMap<Pair<String, String>, Patch>()
     private val runtimes = HashMap<String, LoomPatchRuntime>()
@@ -20,13 +27,21 @@ object LoomRevanced {
     @Synchronized
     fun patch(prefixId: String, patchId: String): Patch {
         patches[prefixId to patchId]?.let { return it }
-        val created = if (patchId == CORE) core(prefixId) else catalogPatch(prefixId, patchId)
+        val created = when {
+            patchId == CORE -> core(prefixId)
+            patchId == RESOURCES -> resourceCore(prefixId)
+            patchId.endsWith(COMPANION) -> companion(prefixId, patchId.removeSuffix(COMPANION))
+            else -> catalogPatch(prefixId, patchId)
+        }
         patches[prefixId to patchId] = created
         return created
     }
 
     private fun runtime(prefixId: String) =
         runtimes.getOrPut(prefixId) { LoomPatchRuntime(LoomRevanced::class.java.classLoader, prefixId) }
+
+    private fun resourceRuntime(prefixId: String) =
+        LoomResourceRuntime(LoomRevanced::class.java.classLoader, prefixId, prefixId)
 
     /** Hidden: detects the version, adds that version's extension classes and widens access. */
     private fun core(prefixId: String): Patch {
@@ -44,14 +59,43 @@ object LoomRevanced {
         }
     }
 
+    /** Hidden: adds the bundle's resources, shared by all its patches. */
+    private fun resourceCore(prefixId: String): Patch {
+        val versions = runtime(prefixId).catalog().versions()
+        val core = patch(prefixId, CORE)
+        return resourcePatch {
+            dependsOn(core)
+            compatibleWith(PACKAGE(*versions.toTypedArray()))
+            apply {
+                resourceRuntime(prefixId).addResources(RevancedResourceAdapter(this), LoomPatchRuntime.lastDetected())
+            }
+        }
+    }
+
+    /** Hidden: runs the resource transforms of one patch. */
+    private fun companion(prefixId: String, patchId: String): Patch {
+        val entry = entry(prefixId, patchId)
+        val dependencies = listOf(patch(prefixId, CORE)) + resourceCoreIfAny(prefixId)
+        return resourcePatch {
+            dependsOn(*dependencies.toTypedArray())
+            compatibleWith(PACKAGE(*entry.versions().toTypedArray()))
+            apply {
+                val version = LoomPatchRuntime.lastDetected()
+                if (version in entry.versions()) {
+                    resourceRuntime(prefixId).runTransforms(RevancedResourceAdapter(this), version, entry.transforms())
+                }
+            }
+        }
+    }
+
     private fun catalogPatch(prefixId: String, patchId: String): Patch {
         val runtime = runtime(prefixId)
-        val entry = runtime.catalog().patches().firstOrNull { it.id() == patchId }
-            ?: throw IllegalArgumentException("Bundle $prefixId has no patch $patchId")
-        val core = patch(prefixId, CORE)
-        val dependencies = entry.dependsOn().map { patch(prefixId, it) }
+        val entry = entry(prefixId, patchId)
+        val dependencies = listOf(patch(prefixId, CORE)) + resourceCoreIfAny(prefixId) +
+            entry.dependsOn().map { patch(prefixId, it) } +
+            (if (entry.transforms().isEmpty()) listOf() else listOf(patch(prefixId, patchId + COMPANION)))
         return bytecodePatch(entry.name(), entry.description().ifEmpty { null }) {
-            dependsOn(core, *dependencies.toTypedArray())
+            dependsOn(*dependencies.toTypedArray())
             compatibleWith(PACKAGE(*entry.versions().toTypedArray()))
             apply {
                 val version = LoomPatchRuntime.detected(this)
@@ -59,4 +103,11 @@ object LoomRevanced {
             }
         }
     }
+
+    private fun entry(prefixId: String, patchId: String) =
+        runtime(prefixId).catalog().patches().firstOrNull { it.id() == patchId }
+            ?: throw IllegalArgumentException("Bundle $prefixId has no patch $patchId")
+
+    private fun resourceCoreIfAny(prefixId: String) =
+        if (runtime(prefixId).catalog().hasResources()) listOf(patch(prefixId, RESOURCES)) else listOf()
 }
