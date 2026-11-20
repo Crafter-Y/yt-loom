@@ -154,7 +154,7 @@ public final class TargetResolver {
 		boolean exact = mixin.publicCtorDescs().contains("(L" + namedOwner + ";)V");
 		if (isStatic) return noArg ? Optional.of(CtorKind.NO_ARG) : Optional.empty();
 		if (!multiTarget && exact) return Optional.of(CtorKind.TARGET);
-		if (object) return Optional.of(CtorKind.TARGET);
+		if (object) return Optional.of(CtorKind.TARGET_OBJECT);
 		if (noArg) return Optional.of(CtorKind.NO_ARG);
 		return Optional.empty();
 	}

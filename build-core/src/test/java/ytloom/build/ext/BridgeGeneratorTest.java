@@ -1,0 +1,165 @@
+package ytloom.build.ext;
+
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import ytloom.api.CallbackInfo;
+import ytloom.build.resolve.CtorKind;
+import ytloom.build.resolve.ResolvedInject;
+import ytloom.build.testing.Compiled;
+import ytloom.build.testing.World;
+
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipFile;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BridgeGeneratorTest {
+	static final ProjectPrefix PREFIX = ProjectPrefix.of("com.example", "test");
+
+	static final String MIXIN = "package t;\nimport ytloom.api.*;\nimport com.example.*;\n"
+			+ "@Mixin(Player.class)\npublic class M {\n"
+			+ "\tpublic static Object seen;\n\tpublic static Object lastThis;\n\tpublic static int created;\n"
+			+ "\tpublic M(Player p) { created++; }\n\tpublic M() { created++; }\n"
+			+ "\t@Inject(method = \"play\", at = @At(\"HEAD\")) HANDLER_ACCESS void onPlay(Video v, CallbackInfo ci) { seen = v; lastThis = this; }\n"
+			+ "\t@Inject(method = \"create\", at = @At(\"HEAD\")) void onCreate(CallbackInfoReturnable<Player> ci) { lastThis = this; }\n"
+			+ "}\n";
+
+	static ResolvedInject play(CtorKind ctor) {
+		return new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", "com/example/Player",
+				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, false, ctor);
+	}
+
+	static ResolvedInject create() {
+		return new ResolvedInject("t/M", "onCreate", "(Lytloom/api/CallbackInfoReturnable;)V", "com/example/Player",
+				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG);
+	}
+
+	/** Named fixture classes, the mixin and its bridge, with the mixin field added to Player. */
+	static ClassLoader load(boolean privateHandler, boolean open, List<ResolvedInject> injects, List<BridgeMethod> out) throws IOException {
+		Map<String, byte[]> classes = new HashMap<>();
+		try (ZipFile jar = new ZipFile(World.get().namedJar().toFile())) {
+			for (var e : java.util.Collections.list(jar.entries())) {
+				classes.put(e.getName().replace(".class", ""), jar.getInputStream(e).readAllBytes());
+			}
+		}
+		Map<String, byte[]> mixin = Compiled.classes(Map.of("t.M", MIXIN.replace("HANDLER_ACCESS", privateHandler ? "private" : "")),
+				World.get().namedJar());
+		byte[] m = mixin.get("t/M");
+		classes.put("t/M", open ? HandlerAccess.open(m) : m);
+		classes.put("t/M$LoomBridge", BridgeGenerator.generate("t/M", injects, PREFIX, out));
+		boolean anyStatic = injects.stream().anyMatch(ResolvedInject::isStatic);
+		boolean anyInstance = injects.stream().anyMatch(i -> !i.isStatic());
+		classes.put("com/example/Player", addField(classes.get("com/example/Player"), FieldNames.mixinField(PREFIX, "t/M"), anyStatic, anyInstance));
+		return new ClassLoader(BridgeGeneratorTest.class.getClassLoader()) {
+			@Override
+			protected Class<?> findClass(String name) throws ClassNotFoundException {
+				byte[] bytes = classes.get(name.replace('.', '/'));
+				if (bytes == null) throw new ClassNotFoundException(name);
+				return defineClass(name, bytes, 0, bytes.length);
+			}
+		};
+	}
+
+	/** Adds the mixin field as the patch would (public; static and/or instance). */
+	static byte[] addField(byte[] cls, String name, boolean asStatic, boolean asInstance) {
+		ClassWriter writer = new ClassWriter(0);
+		new ClassReader(cls).accept(new ClassVisitor(Opcodes.ASM9, writer) {
+			@Override
+			public void visitEnd() {
+				if (asInstance) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_VOLATILE, name, "Lt/M;", null, null).visitEnd();
+				if (asStatic) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_VOLATILE, name, "Lt/M;", null, null).visitEnd();
+				super.visitEnd();
+			}
+		}, 0);
+		return writer.toByteArray();
+	}
+
+	static Object call(ClassLoader loader, String method, Object... args) throws Exception {
+		Class<?> bridge = loader.loadClass("t.M$LoomBridge");
+		for (Method m : bridge.getMethods()) {
+			if (m.getName().equals(method)) return m.invoke(null, args);
+		}
+		throw new NoSuchMethodException(method);
+	}
+
+	static Object field(ClassLoader loader, String name) throws Exception {
+		return loader.loadClass("t.M").getField(name).get(null);
+	}
+
+	@Test
+	void bridgeRunsHandlerWithArgs() throws Exception {
+		List<BridgeMethod> out = new ArrayList<>();
+		ClassLoader loader = load(false, true, List.of(play(CtorKind.TARGET)), out);
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
+
+		CallbackInfo ci = (CallbackInfo) call(loader, "inject$0", player, video);
+		assertSame(video, field(loader, "seen"));
+		assertEquals("play", ci.getId());
+		assertFalse(ci.isCancellable());
+		assertEquals(List.of(new BridgeMethod("t/M$LoomBridge", "inject$0",
+				"(Lcom/example/Player;Lcom/example/Video;)Lytloom/api/CallbackInfo;", play(CtorKind.TARGET))), out);
+	}
+
+	@Test
+	void instanceReusedPerTarget() throws Exception {
+		ClassLoader loader = load(false, true, List.of(play(CtorKind.TARGET)), new ArrayList<>());
+		Class<?> playerClass = loader.loadClass("com.example.Player");
+		Object one = playerClass.getConstructor().newInstance();
+		Object two = playerClass.getConstructor().newInstance();
+		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
+
+		call(loader, "inject$0", one, video);
+		Object first = field(loader, "lastThis");
+		call(loader, "inject$0", one, video);
+		assertSame(first, field(loader, "lastThis"));
+		call(loader, "inject$0", two, video);
+		assertNotSame(first, field(loader, "lastThis"));
+		assertEquals(2, field(loader, "created"));
+	}
+
+	@Test
+	void staticTargetUsesNoArgSingleton() throws Exception {
+		List<BridgeMethod> out = new ArrayList<>();
+		ClassLoader loader = load(false, true, List.of(create()), out);
+		assertEquals("()Lytloom/api/CallbackInfoReturnable;", out.get(0).namedDesc());
+		Object ci = call(loader, "inject$0");
+		assertTrue(ci instanceof ytloom.api.CallbackInfoReturnable);
+		Object first = field(loader, "lastThis");
+		call(loader, "inject$0");
+		assertSame(first, field(loader, "lastThis"));
+		assertEquals(1, field(loader, "created"));
+	}
+
+	@Test
+	void privateHandlerWorks() throws Exception {
+		Object[] args = new Object[2];
+		ClassLoader closed = load(true, false, List.of(play(CtorKind.TARGET)), new ArrayList<>());
+		args[0] = closed.loadClass("com.example.Player").getConstructor().newInstance();
+		args[1] = closed.loadClass("com.example.Video").getConstructor().newInstance();
+		InvocationTargetException e = assertThrows(InvocationTargetException.class, () -> call(closed, "inject$0", args));
+		assertInstanceOf(IllegalAccessError.class, e.getCause());
+
+		ClassLoader opened = load(true, true, List.of(play(CtorKind.TARGET)), new ArrayList<>());
+		Object video = opened.loadClass("com.example.Video").getConstructor().newInstance();
+		call(opened, "inject$0", opened.loadClass("com.example.Player").getConstructor().newInstance(), video);
+		assertSame(video, field(opened, "seen"));
+	}
+
+	@Test
+	void prefixAndFieldNames() {
+		ProjectPrefix prefix = ProjectPrefix.of("com.example", "hide-ads");
+		assertEquals("com_example_hide_ads", prefix.id());
+		assertEquals("ytloom/p/com_example_hide_ads", prefix.pkg());
+		assertEquals("$loom$com_example_hide_ads$a_b_M_Inner", FieldNames.mixinField(prefix, "a/b/M$Inner"));
+	}
+}
