@@ -2,6 +2,7 @@ package ytloom.runtime.res;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
@@ -92,6 +93,7 @@ public final class LoomResourceRuntime {
 			try {
 				Document doc = target.exists() ? Xml.parse(target) : Xml.parse(Xml.EMPTY_RESOURCES);
 				Element root = doc.getDocumentElement();
+				copyNamespaceDeclarations(valueDocs.get(i).getDocumentElement(), root);
 				for (Element element : resourceElements(valueDocs.get(i))) {
 					root.appendChild(doc.importNode(element, true));
 				}
@@ -161,6 +163,16 @@ public final class LoomResourceRuntime {
 		InputStream in = resources.getResourceAsStream(resource);
 		if (in == null) throw new IOException(resource + " is missing");
 		return in;
+	}
+
+	/** Prefixes such as {@code xliff:} used by merged elements must stay bound in the app's file. */
+	private static void copyNamespaceDeclarations(Element from, Element to) {
+		NamedNodeMap attributes = from.getAttributes();
+		for (int i = 0; i < attributes.getLength(); i++) {
+			Node attribute = attributes.item(i);
+			String name = attribute.getNodeName();
+			if (name.startsWith("xmlns:") && !to.hasAttribute(name)) to.setAttribute(name, attribute.getNodeValue());
+		}
 	}
 
 	private static List<Element> resourceElements(Document doc) {

@@ -28,6 +28,13 @@ class AndroidStringsTest {
 	}
 
 	@Test
+	void unescapeCollapsesWhitespaceOutsideQuotes() {
+		assertEquals("a b", AndroidStrings.unescape("  a \n  b "));
+		assertEquals("  a  ", AndroidStrings.unescape("\"  a  \""));
+		assertEquals("\"  a  \"", AndroidStrings.escape("  a  "));
+	}
+
+	@Test
 	void unescapeDropsQuotesAndReadsUnicode() {
 		assertEquals("Don't  stop é", AndroidStrings.unescape("\"Don't  stop\" \\u00e9"));
 	}

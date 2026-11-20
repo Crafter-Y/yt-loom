@@ -32,6 +32,8 @@ final class StringsImpl implements Strings {
 		}
 		while (element.getFirstChild() != null) element.removeChild(element.getFirstChild());
 		element.setTextContent(AndroidStrings.escape(value));
+		// aapt2 rejects text with several non-positional format specifiers ("%s and %d") unless it is not a format.
+		if (value.indexOf('%') >= 0) element.setAttribute("formatted", "false");
 	}
 
 	@Override

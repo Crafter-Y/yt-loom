@@ -72,6 +72,20 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
+	void mergeKeepsNamespacePrefixes(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of("res/values/strings.xml",
+				"<resources xmlns:xliff=\"urn:oasis:names:tc:xliff:document:1.2\">"
+						+ "<string name=\"loom_count\">Count <xliff:g id=\"n\">%d</xliff:g></string></resources>"));
+
+		runtime.addResources(app, "1.0.0");
+
+		Element root = parseNamespaceAware(app.read("res/values/strings.xml"));
+		Element g = (Element) root.getElementsByTagNameNS("urn:oasis:names:tc:xliff:document:1.2", "g").item(0);
+		assertEquals("n", g.getAttribute("id"));
+	}
+
+	@Test
 	void createsMissingQualifierDir(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of(
