@@ -21,11 +21,13 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Reads {@code @Mixin}, {@code @Inject} and {@code @Patch} from compiled classes (folders or jars) with ASM. */
+/** Reads {@code @Mixin}, {@code @Inject}, {@code @Patch} and {@code @ResourceTransform} from compiled classes (folders or jars) with ASM. */
 public final class ModelReader {
 	static final String MIXIN = "Lytloom/api/Mixin;";
 	static final String INJECT = "Lytloom/api/Inject;";
 	static final String PATCH = "Lytloom/api/Patch;";
+	static final String TRANSFORM = "Lytloom/api/res/ResourceTransform;";
+	static final String TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	private ModelReader() {
 	}
@@ -33,6 +35,7 @@ public final class ModelReader {
 	public static ProjectModel read(List<Path> classRoots) {
 		List<MixinDecl> mixins = new ArrayList<>();
 		List<PatchDecl> patches = new ArrayList<>();
+		List<TransformDecl> transforms = new ArrayList<>();
 		Set<String> classes = new TreeSet<>();
 		for (Path root : classRoots) {
 			forEachClass(root, bytes -> {
@@ -41,11 +44,13 @@ public final class ModelReader {
 				classes.add(collector.name);
 				if (collector.mixin != null) mixins.add(collector.mixinDecl());
 				if (collector.patch != null) patches.add(collector.patchDecl());
+				if (collector.transform) transforms.add(collector.transformDecl());
 			});
 		}
 		mixins.sort(Comparator.comparing(MixinDecl::className));
 		patches.sort(Comparator.comparing(PatchDecl::className));
-		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), Set.copyOf(classes));
+		transforms.sort(Comparator.comparing(TransformDecl::className));
+		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), Set.copyOf(classes), List.copyOf(transforms));
 	}
 
 	public interface ClassConsumer {
@@ -141,6 +146,8 @@ public final class ModelReader {
 		String name;
 		Values mixin;
 		Values patch;
+		boolean transform;
+		boolean implementsTransformer;
 		final List<InjectDecl> injects = new ArrayList<>();
 		final Set<String> publicCtors = new LinkedHashSet<>();
 
@@ -151,12 +158,14 @@ public final class ModelReader {
 		@Override
 		public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
 			this.name = name;
+			implementsTransformer = interfaces != null && List.of(interfaces).contains(TRANSFORMER);
 		}
 
 		@Override
 		public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
 			if (descriptor.equals(MIXIN)) return mixin = new Values();
 			if (descriptor.equals(PATCH)) return patch = new Values();
+			if (descriptor.equals(TRANSFORM)) transform = true;
 			return null;
 		}
 
@@ -182,6 +191,10 @@ public final class ModelReader {
 		MixinDecl mixinDecl() {
 			return new MixinDecl(name, List.copyOf(mixin.classes), List.copyOf(mixin.strings), List.copyOf(mixin.versions),
 					List.copyOf(injects), Set.copyOf(publicCtors));
+		}
+
+		TransformDecl transformDecl() {
+			return new TransformDecl(name, implementsTransformer, publicCtors.contains("()V"));
 		}
 
 		PatchDecl patchDecl() {

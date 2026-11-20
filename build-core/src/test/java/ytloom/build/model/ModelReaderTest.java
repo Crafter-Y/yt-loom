@@ -50,4 +50,21 @@ class ModelReaderTest {
 		PatchDecl patch = model.patches().get(0);
 		assertEquals(new PatchDecl("m/P", "Hide", "d", List.of("m/Helper"), List.of("m/P")), patch);
 	}
+
+	@Test
+	void readsTransform() {
+		Path dir = Compiled.toDir(Path.of("build/model-test/transform"), Map.of(
+				"t.Rename", "package t;\n"
+						+ "import ytloom.api.res.*;\n"
+						+ "@ResourceTransform\n"
+						+ "public class Rename implements ResourceTransformer {\n"
+						+ "\tpublic void apply(ResourceContext res) {}\n"
+						+ "}\n",
+				"t.Broken", "package t;\n@ytloom.api.res.ResourceTransform\npublic class Broken {\n\tBroken(int x) {}\n}\n"));
+
+		ProjectModel model = ModelReader.read(List.of(dir));
+
+		assertEquals(List.of(new TransformDecl("t/Broken", false, false), new TransformDecl("t/Rename", true, true)),
+				model.transforms());
+	}
 }
