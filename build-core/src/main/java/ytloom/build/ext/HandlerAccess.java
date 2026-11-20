@@ -7,6 +7,8 @@ import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import java.util.Arrays;
+
 /** Makes private {@code @Inject} handlers package-private in the shipped copy, so the bridge can call them. */
 public final class HandlerAccess {
 	private static final String INJECT = "Lytloom/api/Inject;";
@@ -30,7 +32,7 @@ public final class HandlerAccess {
 	}
 
 	private static boolean hasInject(MethodNode method) {
-		for (var list : java.util.Arrays.asList(method.invisibleAnnotations, method.visibleAnnotations)) {
+		for (var list : Arrays.asList(method.invisibleAnnotations, method.visibleAnnotations)) {
 			if (list == null) continue;
 			for (AnnotationNode a : list) {
 				if (a.desc.equals(INJECT)) return true;

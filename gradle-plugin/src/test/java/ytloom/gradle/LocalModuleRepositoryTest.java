@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.Closeable;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,7 +34,7 @@ class LocalModuleRepositoryTest {
 		LocalModuleRepository racing = new LocalModuleRepository(repo, () -> {
 			new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
 			try {
-				held.set(new java.io.RandomAccessFile(repo.resolve("yt-loom/youtube-named/1.0.0+abc/youtube-named-1.0.0+abc.jar").toFile(), "r"));
+				held.set(new RandomAccessFile(repo.resolve("yt-loom/youtube-named/1.0.0+abc/youtube-named-1.0.0+abc.jar").toFile(), "r"));
 			} catch (Exception e) {
 				throw new AssertionError(e);
 			}

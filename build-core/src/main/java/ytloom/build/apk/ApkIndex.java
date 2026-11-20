@@ -7,10 +7,13 @@ import com.android.tools.smali.dexlib2.iface.Field;
 import com.android.tools.smali.dexlib2.iface.Method;
 import org.objectweb.asm.Type;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,11 +39,11 @@ public final class ApkIndex {
 	public static ApkIndex read(Path apk) {
 		Map<String, ClassInfo> classes = new HashMap<>();
 		try (ZipFile zip = new ZipFile(apk.toFile())) {
-			for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
+			for (ZipEntry entry : Collections.list(zip.entries())) {
 				if (!entry.getName().matches("classes\\d*\\.dex")) continue;
 				DexBackedDexFile dex;
 				// fromInputStream exists in both dexlib2 3.0.9 and Morphe's fork; the byte[] constructor does not.
-				try (var in = new java.io.BufferedInputStream(zip.getInputStream(entry))) {
+				try (var in = new BufferedInputStream(zip.getInputStream(entry))) {
 					dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), in);
 				}
 				for (DexBackedClassDef def : dex.getClasses()) {
@@ -117,7 +120,7 @@ public final class ApkIndex {
 	private static Set<String> objectMethods() {
 		Set<String> keys = new HashSet<>();
 		for (java.lang.reflect.Method m : Object.class.getDeclaredMethods()) {
-			if (!java.lang.reflect.Modifier.isPrivate(m.getModifiers())) keys.add(m.getName() + Type.getMethodDescriptor(m));
+			if (!Modifier.isPrivate(m.getModifiers())) keys.add(m.getName() + Type.getMethodDescriptor(m));
 		}
 		keys.add("<init>()V");
 		return Set.copyOf(keys);

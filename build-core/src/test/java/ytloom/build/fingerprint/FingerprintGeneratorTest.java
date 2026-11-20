@@ -8,6 +8,7 @@ import ytloom.build.testing.World;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,7 +22,7 @@ class FingerprintGeneratorTest {
 		Map<String, ApkIndex> byVersion = new TreeMap<>(Map.of("1.0.0", apk("1.0.0"), "1.1.0", apk("1.1.0")));
 		Map<String, List<String>> fingerprints = FingerprintGenerator.generate(byVersion);
 		assertEquals(3, fingerprints.get("1.0.0").size());
-		assertEquals(List.copyOf(new java.util.TreeSet<>(fingerprints.get("1.0.0"))), fingerprints.get("1.0.0"), "sorted");
+		assertEquals(List.copyOf(new TreeSet<>(fingerprints.get("1.0.0"))), fingerprints.get("1.0.0"), "sorted");
 		for (String sig : fingerprints.get("1.1.0")) {
 			assertFalse(FingerprintGenerator.signatures(byVersion.get("1.0.0")).contains(sig), sig);
 			assertTrue(FingerprintGenerator.signatures(byVersion.get("1.1.0")).contains(sig), sig);

@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -146,7 +147,7 @@ public final class FixtureWorld {
 			Files.createDirectories(out);
 			for (String version : VERSIONS) {
 				Files.copy(snapshots.get(version), out.resolve("intermediary-" + version + ".tiny"),
-						java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+						StandardCopyOption.REPLACE_EXISTING);
 			}
 			Files.writeString(out.resolve("yt-mappings-" + mappingsBuild + "-v2.tiny"), namedV2Text());
 			Files.writeString(out.resolve("yt-mappings-" + mappingsBuild + "-mergedv2.tiny"), mergedV2Text());

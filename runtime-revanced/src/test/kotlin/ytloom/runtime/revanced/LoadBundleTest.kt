@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import ytloom.api.CallbackInfo
 import ytloom.build.LoomBuildInput
 import ytloom.build.LoomDataBuilder
 import ytloom.build.bundle.BackendSpec
@@ -32,7 +33,7 @@ class LoadBundleTest {
         /** Builds a ReVanced bundle of the fixture mixin for the given prefix. */
         fun bundle(prefix: ProjectPrefix): File {
             val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
-            val api = location(ytloom.api.CallbackInfo::class.java)
+            val api = location(CallbackInfo::class.java)
             val classes = dir.resolve("classes")
             InMemoryCompiler.compile(mapOf("com.example.test.HideAdsMixin" to MIXIN), listOf(api, world.namedJar()))
                 .forEach { (name, bytes) ->

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import ytloom.api.CallbackInfo
 import ytloom.build.LoomBuildInput
 import ytloom.build.LoomDataBuilder
 import ytloom.build.bundle.BackendSpec
@@ -25,7 +26,9 @@ import ytloom.runtime.data.InjectEntry
 import ytloom.runtime.dex.EntryInjector
 import ytloom.testing.FixtureWorld
 import ytloom.testing.InMemoryCompiler
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
@@ -42,7 +45,7 @@ class LoadBundleTest {
 
         fun bundle(prefix: ProjectPrefix): File {
             val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
-            val api = location(ytloom.api.CallbackInfo::class.java)
+            val api = location(CallbackInfo::class.java)
             val classes = dir.resolve("classes")
             InMemoryCompiler.compile(mapOf("com.example.test.HideAdsMixin" to MIXIN), listOf(api, world.namedJar()))
                 .forEach { (name, bytes) ->
@@ -93,7 +96,7 @@ class LoadBundleTest {
     @Test
     fun extensionReadsWithMorpheDexlib() {
         val prefix = ProjectPrefix.of("com.example", "read")
-        val loader = java.net.URLClassLoader(arrayOf(bundle(prefix).toURI().toURL()), null)
+        val loader = URLClassLoader(arrayOf(bundle(prefix).toURI().toURL()), null)
         val types = LoomPatchRuntime(loader, prefix.id()).extensionClasses("1.1.0").map { it.type }
         assertTrue("Lcom/example/test/HideAdsMixin\$LoomBridge;" in types, types.toString())
     }
@@ -106,7 +109,7 @@ class LoadBundleTest {
             DexBackedDexFile::class.java.protectionDomain.codeSource.location.toString(),
         )
         val dex = ZipFile(world.apks().getValue("1.0.0").toFile()).use { it.getInputStream(it.getEntry("classes.dex")).readAllBytes() }
-        val player = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), java.io.ByteArrayInputStream(dex)).classes.single { it.type == "La;" }
+        val player = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), ByteArrayInputStream(dex)).classes.single { it.type == "La;" }
         val play = player.methods.single { it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Lb;") }
         val inject = InjectEntry(
             "p", "La;", "a", "(Lb;)V", false, true, "Lt/M\$LoomBridge;", "inject\$0",
@@ -120,7 +123,7 @@ class LoadBundleTest {
         val file = Files.createTempFile(Files.createDirectories(Path.of("build/load-bundle-test")), "morphe", ".dex")
         pool.writeTo(FileDataStore(file.toFile()))
 
-        val reread = DexBackedDexFile.fromInputStream(Opcodes.forApi(26), java.io.ByteArrayInputStream(Files.readAllBytes(file))).classes.single()
+        val reread = DexBackedDexFile.fromInputStream(Opcodes.forApi(26), ByteArrayInputStream(Files.readAllBytes(file))).classes.single()
             .methods.single { it.name == "a" && it.parameterTypes.size == 1 }
         val first = reread.implementation!!.instructions.first()
         assertEquals(Opcode.INVOKE_STATIC_RANGE, first.opcode)

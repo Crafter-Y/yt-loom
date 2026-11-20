@@ -1,6 +1,7 @@
 package ytloom.build.model;
 
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Opcodes;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 
@@ -40,7 +41,7 @@ class ModelReaderTest {
 		InjectDecl inject = mixin.injects().get(0);
 		assertEquals("onPlay", inject.handlerName());
 		assertEquals("(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", inject.handlerDesc());
-		assertTrue((inject.handlerAccess() & org.objectweb.asm.Opcodes.ACC_PRIVATE) != 0);
+		assertTrue((inject.handlerAccess() & Opcodes.ACC_PRIVATE) != 0);
 		assertEquals("play", inject.method());
 		assertEquals("HEAD", inject.at());
 		assertTrue(inject.cancellable());

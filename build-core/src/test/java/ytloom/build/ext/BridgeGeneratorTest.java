@@ -6,6 +6,7 @@ import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import ytloom.api.CallbackInfo;
+import ytloom.api.CallbackInfoReturnable;
 import ytloom.build.resolve.CtorKind;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.testing.Compiled;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +49,7 @@ class BridgeGeneratorTest {
 	static ClassLoader load(boolean privateHandler, boolean open, List<ResolvedInject> injects, List<BridgeMethod> out) throws IOException {
 		Map<String, byte[]> classes = new HashMap<>();
 		try (ZipFile jar = new ZipFile(World.get().namedJar().toFile())) {
-			for (var e : java.util.Collections.list(jar.entries())) {
+			for (var e : Collections.list(jar.entries())) {
 				classes.put(e.getName().replace(".class", ""), jar.getInputStream(e).readAllBytes());
 			}
 		}
@@ -133,7 +135,7 @@ class BridgeGeneratorTest {
 		ClassLoader loader = load(false, true, List.of(create()), out);
 		assertEquals("()Lytloom/api/CallbackInfoReturnable;", out.get(0).namedDesc());
 		Object ci = call(loader, "inject$0");
-		assertTrue(ci instanceof ytloom.api.CallbackInfoReturnable);
+		assertTrue(ci instanceof CallbackInfoReturnable);
 		Object first = field(loader, "lastThis");
 		call(loader, "inject$0");
 		assertSame(first, field(loader, "lastThis"));

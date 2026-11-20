@@ -12,6 +12,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import ytloom.runtime.data.InjectEntry;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -64,8 +66,8 @@ class EntryInjectorTest {
 	}
 
 	static DexRoundTrip trip(InjectEntry... entries) throws Exception {
-		Map<String, List<InjectEntry>> map = new java.util.HashMap<>();
-		for (InjectEntry e : entries) map.computeIfAbsent(e.name(), k -> new java.util.ArrayList<>()).add(e);
+		Map<String, List<InjectEntry>> map = new HashMap<>();
+		for (InjectEntry e : entries) map.computeIfAbsent(e.name(), k -> new ArrayList<>()).add(e);
 		return DexRoundTrip.run(TARGET, map);
 	}
 

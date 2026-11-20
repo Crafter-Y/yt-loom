@@ -8,6 +8,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,7 +35,7 @@ class RelocatorTest {
 		assertEquals(Set.of("t/Uses", "ytloom/p/x/lib/com/google/gson/Gson"), out.keySet());
 		ClassNode uses = new ClassNode();
 		new ClassReader(out.get("t/Uses")).accept(uses, 0);
-		assertEquals(java.util.List.of("Lytloom/p/x/api/CallbackInfo;", "Lytloom/p/x/lib/com/google/gson/Gson;"),
+		assertEquals(List.of("Lytloom/p/x/api/CallbackInfo;", "Lytloom/p/x/lib/com/google/gson/Gson;"),
 				uses.fields.stream().map((FieldNode f) -> f.desc).toList());
 		ClassNode gson = new ClassNode();
 		new ClassReader(out.get("ytloom/p/x/lib/com/google/gson/Gson")).accept(gson, 0);

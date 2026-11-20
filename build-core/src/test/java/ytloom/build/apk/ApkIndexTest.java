@@ -3,6 +3,8 @@ package ytloom.build.apk;
 import org.junit.jupiter.api.Test;
 import ytloom.build.testing.World;
 
+import java.lang.reflect.Modifier;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ApkIndexTest {
@@ -34,7 +36,7 @@ class ApkIndexTest {
 		ApkIndex index = index("1.0.0");
 		ClassInfo player = index.cls("a").orElseThrow();
 		assertEquals("java/lang/Object", player.superName());
-		assertTrue(java.lang.reflect.Modifier.isPrivate(player.methods().get("b()I").access()));
+		assertTrue(Modifier.isPrivate(player.methods().get("b()I").access()));
 		assertTrue(player.fields().containsKey("a:Lb;"));
 		assertTrue(index.cls("com/example/KeptName").isPresent());
 		assertTrue(index.cls("f").isEmpty());

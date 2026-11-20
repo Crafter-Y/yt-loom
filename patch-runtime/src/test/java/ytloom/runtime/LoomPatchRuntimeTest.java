@@ -27,6 +27,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -119,7 +120,7 @@ class LoomPatchRuntimeTest {
 	void applyPatchAddsFieldOnce() throws Exception {
 		FakeAdapter adapter = apk("1.1.0");
 		runtime(FINGERPRINTS, List.of()).applyPatch(adapter, "1.1.0", "hide");
-		List<Field> added = new java.util.ArrayList<>();
+		List<Field> added = new ArrayList<>();
 		for (Field f : adapter.findClass("Lc;").getFields()) if (f.getName().equals("$loom$p$t_M")) added.add(f);
 		assertEquals(1, added.size());
 		int flags = added.get(0).getAccessFlags();

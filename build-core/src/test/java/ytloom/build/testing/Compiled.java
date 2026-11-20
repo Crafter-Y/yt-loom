@@ -9,6 +9,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -36,7 +37,7 @@ public final class Compiled {
 		try {
 			if (Files.exists(dir)) {
 				try (var walk = Files.walk(dir)) {
-					walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+					walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
 				}
 			}
 			for (Map.Entry<String, byte[]> e : classes(sources, extraClasspath).entrySet()) {

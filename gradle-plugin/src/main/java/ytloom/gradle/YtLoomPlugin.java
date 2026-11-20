@@ -14,6 +14,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Puts a named YouTube jar on the compile classpath; see docs/01-gradle-plugin.md. */
@@ -78,7 +79,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 			String runtimeModule, Path cacheRoot, TaskProvider<BuildLoomDataTask> data, Provider<String> prefixId) {
 		project.getTasks().register(name, GenerateBundleTask.class, task -> {
 			task.setDescription("Writes the ." + backend.extension() + " patch bundle for " + backend.name().charAt(0)
-					+ backend.name().substring(1).toLowerCase(java.util.Locale.ROOT) + ".");
+					+ backend.name().substring(1).toLowerCase(Locale.ROOT) + ".");
 			task.getDataDir().set(data.flatMap(BuildLoomDataTask::getOutputDir));
 			task.getRuntimeJars().from(project.provider(() -> List.of(
 					EmbeddedJars.extract(cacheRoot, EmbeddedJars.PATCH_RUNTIME).toFile(),

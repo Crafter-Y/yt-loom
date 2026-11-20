@@ -17,6 +17,7 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -29,7 +30,7 @@ class LoomDataBuilderTest {
 	static LoomBuildInput input(String mixinSource) {
 		FixtureWorld w = World.get();
 		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++),
-				java.util.Map.of("com.example.test.HideAdsMixin", mixinSource), w.namedJar());
+				Map.of("com.example.test.HideAdsMixin", mixinSource), w.namedJar());
 		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
 				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks());
 	}

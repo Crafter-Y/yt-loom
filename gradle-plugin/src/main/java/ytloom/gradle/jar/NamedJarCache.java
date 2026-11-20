@@ -4,6 +4,7 @@ import ytre.namedjar.NamedJar;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -13,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -106,7 +108,7 @@ public final class NamedJarCache {
 	public static String mappingsHash(Path mergedMappings) {
 		try (InputStream in = new DigestInputStream(Files.newInputStream(mergedMappings), sha256())) {
 			MessageDigest digest = ((DigestInputStream) in).getMessageDigest();
-			in.transferTo(java.io.OutputStream.nullOutputStream());
+			in.transferTo(OutputStream.nullOutputStream());
 			return HexFormat.of().formatHex(digest.digest()).substring(0, 16);
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not hash " + mergedMappings, e);
@@ -138,7 +140,7 @@ public final class NamedJarCache {
 	private static void deleteRecursively(Path path) throws IOException {
 		if (!Files.exists(path)) return;
 		try (Stream<Path> walk = Files.walk(path)) {
-			for (Path p : (Iterable<Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) {
+			for (Path p : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
 				Files.deleteIfExists(p);
 			}
 		}

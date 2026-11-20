@@ -8,6 +8,7 @@ import com.android.tools.smali.dexlib2.iface.Method;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.zip.ZipFile;
 
@@ -31,7 +32,7 @@ class FixtureWorldTest {
 
 	@Test
 	void matchesTable() throws Exception {
-		assertEquals(java.util.List.of("1.0.0", "1.1.0"), WORLD.versions());
+		assertEquals(List.of("1.0.0", "1.1.0"), WORLD.versions());
 		assertTrue(hasMethod(cls("1.0.0", "La;").orElseThrow(), "a", "(Lb;)V"));
 		assertTrue(hasMethod(cls("1.1.0", "Lc;").orElseThrow(), "b", "(Ld;)V"));
 		assertTrue(cls("1.0.0", "Lcom/example/KeptName;").isPresent());
