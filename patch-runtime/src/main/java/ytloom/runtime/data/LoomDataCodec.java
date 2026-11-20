@@ -1,0 +1,251 @@
+package ytloom.runtime.data;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Plain-text form of the bundle data: one record per line, tab-separated fields, the first field naming the record.
+ * {@code \\}, {@code \t}, {@code \n} and {@code \r} are escaped; {@code \0} stands for null. Lists are written as a
+ * count followed by the elements.
+ */
+public final class LoomDataCodec {
+	private LoomDataCodec() {
+	}
+
+	public static String catalogPath(String prefixId) {
+		return "loom/" + prefixId + "/catalog.txt";
+	}
+
+	public static String versionPath(String prefixId, String version) {
+		return "loom/" + prefixId + "/" + version + "/version.txt";
+	}
+
+	public static String extensionDexPath(String prefixId, String version) {
+		return "loom/" + prefixId + "/" + version + "/extension.dex";
+	}
+
+	// Catalog: "catalog prefixId", "versions n v…", "patch id name description n deps… m versions…"
+
+	public static void writeCatalog(Catalog catalog, Writer out) throws IOException {
+		List<String> versions = new ArrayList<>(List.of("versions"));
+		addList(versions, catalog.versions());
+		line(out, List.of("catalog", catalog.prefixId()));
+		line(out, versions);
+		for (PatchEntry p : catalog.patches()) {
+			List<String> fields = new ArrayList<>(List.of("patch", p.id()));
+			fields.add(p.name());
+			fields.add(p.description());
+			addList(fields, p.dependsOn());
+			addList(fields, p.versions());
+			line(out, fields);
+		}
+		out.flush();
+	}
+
+	public static Catalog readCatalog(Reader in) throws IOException {
+		String prefixId = null;
+		List<String> versions = List.of();
+		List<PatchEntry> patches = new ArrayList<>();
+		for (Record r : read(in)) {
+			switch (r.kind()) {
+				case "catalog":
+					prefixId = r.next();
+					break;
+				case "versions":
+					versions = r.list();
+					break;
+				case "patch":
+					patches.add(new PatchEntry(r.next(), r.next(), r.next(), r.list(), r.list()));
+					break;
+				default:
+					throw r.unknown();
+			}
+		}
+		if (prefixId == null) throw new IOException("catalog record missing");
+		return new Catalog(prefixId, versions, patches);
+	}
+
+	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
+	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType"
+
+	public static void writeVersion(VersionData data, Writer out) throws IOException {
+		line(out, List.of("version", data.version()));
+		for (String sig : data.fingerprint()) line(out, List.of("fingerprint", sig));
+		for (AccessEntry a : data.access()) {
+			line(out, nullable("access", a.kind().name(), a.owner(), a.name(), a.desc(), flag(a.nonFinal())));
+		}
+		for (FieldEntry f : data.fields()) {
+			line(out, List.of("field", f.patchId(), f.owner(), f.name(), f.type(), flag(f.isStatic())));
+		}
+		for (InjectEntry i : data.injects()) {
+			line(out, List.of("inject", i.patchId(), i.owner(), i.name(), i.desc(), flag(i.isStatic()), flag(i.cancellable()),
+					i.bridgeOwner(), i.bridgeName(), i.bridgeDesc(), i.callbackType()));
+		}
+		out.flush();
+	}
+
+	public static VersionData readVersion(Reader in) throws IOException {
+		String version = null;
+		List<String> fingerprint = new ArrayList<>();
+		List<AccessEntry> access = new ArrayList<>();
+		List<FieldEntry> fields = new ArrayList<>();
+		List<InjectEntry> injects = new ArrayList<>();
+		for (Record r : read(in)) {
+			switch (r.kind()) {
+				case "version":
+					version = r.next();
+					break;
+				case "fingerprint":
+					fingerprint.add(r.next());
+					break;
+				case "access":
+					access.add(new AccessEntry(r.kindValue(), r.next(), r.next(), r.next(), r.flag()));
+					break;
+				case "field":
+					fields.add(new FieldEntry(r.next(), r.next(), r.next(), r.next(), r.flag()));
+					break;
+				case "inject":
+					injects.add(new InjectEntry(r.next(), r.next(), r.next(), r.next(), r.flag(), r.flag(),
+							r.next(), r.next(), r.next(), r.next()));
+					break;
+				default:
+					throw r.unknown();
+			}
+		}
+		if (version == null) throw new IOException("version record missing");
+		return new VersionData(version, fingerprint, access, fields, injects);
+	}
+
+	private static List<String> nullable(String... fields) {
+		List<String> list = new ArrayList<>();
+		for (String f : fields) list.add(f);
+		return list;
+	}
+
+	private static String flag(boolean value) {
+		return value ? "1" : "0";
+	}
+
+	private static void addList(List<String> fields, List<String> values) {
+		fields.add(Integer.toString(values.size()));
+		fields.addAll(values);
+	}
+
+	private static void line(Writer out, List<String> fields) throws IOException {
+		for (int i = 0; i < fields.size(); i++) {
+			if (i > 0) out.write('\t');
+			out.write(escape(fields.get(i)));
+		}
+		out.write('\n');
+	}
+
+	static String escape(String value) {
+		if (value == null) return "\\0";
+		StringBuilder out = new StringBuilder(value.length());
+		for (char c : value.toCharArray()) {
+			switch (c) {
+				case '\\': out.append("\\\\"); break;
+				case '\t': out.append("\\t"); break;
+				case '\n': out.append("\\n"); break;
+				case '\r': out.append("\\r"); break;
+				default: out.append(c);
+			}
+		}
+		return out.toString();
+	}
+
+	static String unescape(String value, int line) throws IOException {
+		if (value.equals("\\0")) return null;
+		StringBuilder out = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			if (c != '\\') {
+				out.append(c);
+				continue;
+			}
+			if (++i == value.length()) throw new IOException("line " + line + ": dangling escape");
+			char e = value.charAt(i);
+			switch (e) {
+				case '\\': out.append('\\'); break;
+				case 't': out.append('\t'); break;
+				case 'n': out.append('\n'); break;
+				case 'r': out.append('\r'); break;
+				default: throw new IOException("line " + line + ": unknown escape \\" + e);
+			}
+		}
+		return out.toString();
+	}
+
+	private static List<Record> read(Reader in) throws IOException {
+		BufferedReader reader = in instanceof BufferedReader ? (BufferedReader) in : new BufferedReader(in);
+		List<Record> records = new ArrayList<>();
+		String text;
+		int number = 0;
+		while ((text = reader.readLine()) != null) {
+			number++;
+			if (text.isEmpty()) continue;
+			String[] raw = text.split("\t", -1);
+			List<String> fields = new ArrayList<>(raw.length);
+			for (String f : raw) fields.add(unescape(f, number));
+			records.add(new Record(number, fields));
+		}
+		return records;
+	}
+
+	private static final class Record {
+		private final int line;
+		private final List<String> fields;
+		private int index = 1;
+
+		Record(int line, List<String> fields) {
+			this.line = line;
+			this.fields = fields;
+		}
+
+		String kind() {
+			return fields.get(0);
+		}
+
+		String next() throws IOException {
+			if (index >= fields.size()) throw new IOException("line " + line + ": too few fields for " + kind());
+			return fields.get(index++);
+		}
+
+		boolean flag() throws IOException {
+			String value = next();
+			if (value.equals("1")) return true;
+			if (value.equals("0")) return false;
+			throw new IOException("line " + line + ": expected 0 or 1, got " + value);
+		}
+
+		AccessEntry.Kind kindValue() throws IOException {
+			String value = next();
+			try {
+				return AccessEntry.Kind.valueOf(value);
+			} catch (IllegalArgumentException e) {
+				throw new IOException("line " + line + ": unknown access kind " + value);
+			}
+		}
+
+		List<String> list() throws IOException {
+			String count = next();
+			int n;
+			try {
+				n = Integer.parseInt(count);
+			} catch (NumberFormatException e) {
+				throw new IOException("line " + line + ": expected a count, got " + count);
+			}
+			List<String> values = new ArrayList<>(n);
+			for (int i = 0; i < n; i++) values.add(next());
+			return values;
+		}
+
+		IOException unknown() {
+			return new IOException("line " + line + ": unknown record kind " + kind());
+		}
+	}
+}

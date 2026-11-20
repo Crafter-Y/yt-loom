@@ -18,3 +18,4 @@ dependencyResolutionManagement {
 include 'gradle-plugin'
 include 'api'
 include 'test-fixtures'
+include 'patch-runtime'

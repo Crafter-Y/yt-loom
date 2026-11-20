@@ -1,0 +1,17 @@
+plugins {
+	id 'java-library'
+}
+
+// Runs inside the patchers (CLI and Android manager); they provide dexlib2.
+tasks.withType(JavaCompile).configureEach {
+	options.release = 11
+}
+
+dependencies {
+	compileOnly "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
+
+	testImplementation "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

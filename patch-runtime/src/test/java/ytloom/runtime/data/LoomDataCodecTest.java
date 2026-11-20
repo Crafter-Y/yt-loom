@@ -1,0 +1,53 @@
+package ytloom.runtime.data;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LoomDataCodecTest {
+	@Test
+	void catalogRoundTrip() throws IOException {
+		Catalog catalog = new Catalog("com_example_x", List.of("1.0.0", "1.1.0"), List.of(
+				new PatchEntry("x", "Hide ads", "Tab\there,\nnewline and back\\slash", List.of("shared-0"), List.of("1.0.0", "1.1.0")),
+				new PatchEntry("shared-0", null, "", List.of(), List.of("1.1.0"))));
+		StringWriter out = new StringWriter();
+		LoomDataCodec.writeCatalog(catalog, out);
+		assertEquals(catalog, LoomDataCodec.readCatalog(new StringReader(out.toString())));
+		assertNull(LoomDataCodec.readCatalog(new StringReader(out.toString())).patches().get(1).name());
+	}
+
+	@Test
+	void versionRoundTrip() throws IOException {
+		VersionData data = new VersionData("1.1.0",
+				List.of("Lc;->b(Ld;)V", "Lf;->a()V"),
+				List.of(new AccessEntry(AccessEntry.Kind.CLASS, "Lc;", null, null, true),
+						new AccessEntry(AccessEntry.Kind.METHOD, "Lc;", "c", "()I", false),
+						new AccessEntry(AccessEntry.Kind.FIELD, "Lc;", "a", "Ld;", false)),
+				List.of(new FieldEntry("x", "Lc;", "$loom$p$M", "Lcom/example/M;", false)),
+				List.of(new InjectEntry("x", "Lc;", "b", "(Ld;)V", false, true,
+						"Lcom/example/M$LoomBridge;", "inject$0", "(Lc;Ld;)Lytloom/p/x/api/CallbackInfo;",
+						"Lytloom/p/x/api/CallbackInfo;")));
+		StringWriter out = new StringWriter();
+		LoomDataCodec.writeVersion(data, out);
+		assertEquals(data, LoomDataCodec.readVersion(new StringReader(out.toString())));
+	}
+
+	@Test
+	void unknownKindNamesLine() {
+		IOException e = assertThrows(IOException.class, () -> LoomDataCodec.readVersion(
+				new StringReader("version\t1.0.0\nfingerprint\tLa;->a()V\nbogus\tx\n")));
+		assertTrue(e.getMessage().contains("line 3"), e.getMessage());
+	}
+
+	@Test
+	void resourcePaths() {
+		assertEquals("loom/p/catalog.txt", LoomDataCodec.catalogPath("p"));
+		assertEquals("loom/p/1.0.0/version.txt", LoomDataCodec.versionPath("p", "1.0.0"));
+		assertEquals("loom/p/1.0.0/extension.dex", LoomDataCodec.extensionDexPath("p", "1.0.0"));
+	}
+}
