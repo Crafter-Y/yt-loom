@@ -38,11 +38,11 @@ public final class ApkIndex {
 		try (ZipFile zip = new ZipFile(apk.toFile())) {
 			for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
 				if (!entry.getName().matches("classes\\d*\\.dex")) continue;
-				byte[] bytes;
-				try (var in = zip.getInputStream(entry)) {
-					bytes = in.readAllBytes();
+				DexBackedDexFile dex;
+				// fromInputStream exists in both dexlib2 3.0.9 and Morphe's fork; the byte[] constructor does not.
+				try (var in = new java.io.BufferedInputStream(zip.getInputStream(entry))) {
+					dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), in);
 				}
-				DexBackedDexFile dex = new DexBackedDexFile(Opcodes.getDefault(), bytes);
 				for (DexBackedClassDef def : dex.getClasses()) {
 					ClassInfo info = toInfo(def);
 					classes.putIfAbsent(info.name(), info);

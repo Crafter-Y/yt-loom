@@ -15,6 +15,7 @@ import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.VersionData;
 import ytloom.runtime.dex.EntryInjector;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -85,8 +86,9 @@ public final class LoomPatchRuntime {
 	public synchronized List<ClassDef> extensionClasses(String version) {
 		List<ClassDef> classes = extensions.get(version);
 		if (classes == null) {
-			try (InputStream in = extensionDex(version)) {
-				classes = new ArrayList<>(new DexBackedDexFile(Opcodes.forApi(26), in.readAllBytes()).getClasses());
+			// fromInputStream exists in both dexlib2 3.0.9 and Morphe's fork; the byte[] constructor does not.
+			try (InputStream in = new BufferedInputStream(extensionDex(version))) {
+				classes = new ArrayList<>(DexBackedDexFile.fromInputStream(Opcodes.forApi(26), in).getClasses());
 			} catch (IOException e) {
 				throw new LoomPatchException("Could not read the extension for YouTube " + version, e);
 			}

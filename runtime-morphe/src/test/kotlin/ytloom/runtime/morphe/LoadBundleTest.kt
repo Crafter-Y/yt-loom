@@ -1,0 +1,131 @@
+package ytloom.runtime.morphe
+
+import app.morphe.patcher.patch.loadPatchesFromJar
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
+import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.writer.io.FileDataStore
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import ytloom.build.LoomBuildInput
+import ytloom.build.LoomDataBuilder
+import ytloom.build.bundle.BackendSpec
+import ytloom.build.bundle.BundleInfo
+import ytloom.build.bundle.BundleWriter
+import ytloom.build.ext.ProjectPrefix
+import ytloom.runtime.LoomPatchRuntime
+import ytloom.runtime.data.InjectEntry
+import ytloom.runtime.dex.EntryInjector
+import ytloom.testing.FixtureWorld
+import ytloom.testing.InMemoryCompiler
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.ZipFile
+
+class LoadBundleTest {
+    companion object {
+        val world: FixtureWorld = FixtureWorld.create(Path.of("build/fixture-world"))
+
+        fun location(cls: Class<*>): Path = Path.of(cls.protectionDomain.codeSource.location.toURI())
+
+        const val MIXIN = "package com.example.test;\nimport ytloom.api.*;\nimport com.example.*;\n" +
+            "@Mixin(Player.class)\npublic class HideAdsMixin {\n\tpublic HideAdsMixin(Player p) {}\n" +
+            "\t@Inject(method = \"play\", at = @At(\"HEAD\"), cancellable = true) void onPlay(Video v, CallbackInfo ci) {}\n}\n"
+
+        fun bundle(prefix: ProjectPrefix): File {
+            val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
+            val api = location(ytloom.api.CallbackInfo::class.java)
+            val classes = dir.resolve("classes")
+            InMemoryCompiler.compile(mapOf("com.example.test.HideAdsMixin" to MIXIN), listOf(api, world.namedJar()))
+                .forEach { (name, bytes) ->
+                    val file = classes.resolve("$name.class")
+                    Files.createDirectories(file.parent)
+                    Files.write(file, bytes)
+                }
+            val data = dir.resolve("data")
+            LoomDataBuilder.build(
+                LoomBuildInput(
+                    prefix, "Hide ads", "Hides ads", world.versions(), FixtureWorld.COMPILE_VERSION, listOf(classes),
+                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(),
+                ),
+                data,
+            )
+            val out = dir.resolve("bundle.mpp")
+            BundleWriter.write(
+                BackendSpec.MORPHE, prefix, data,
+                listOf(location(LoomPatchRuntime::class.java), location(LoomMorphe::class.java)),
+                BundleInfo("test", "", "1.0", "", "", "", "", "GPL-3.0-only", "1.14.0"), out,
+            )
+            return out.toFile()
+        }
+    }
+
+    @Test
+    fun loadsNamedPatch() {
+        val patch = loadPatchesFromJar(setOf(bundle(ProjectPrefix.of("com.example", "test")))).single()
+        assertEquals("Hide ads", patch.name)
+        assertEquals("Hides ads", patch.description)
+        assertTrue(patch.dependencies.any { it.name == null }, "depends on the hidden core patch")
+        val compatibility = patch.compatibility!!.single()
+        assertEquals("com.google.android.youtube", compatibility.packageName)
+        assertEquals(listOf("1.0.0", "1.1.0"), compatibility.targets.map { it.version })
+    }
+
+    @Test
+    fun twoBundlesLoadTogether() {
+        val a = bundle(ProjectPrefix("a", "ytloom/p/a"))
+        val b = bundle(ProjectPrefix("b", "ytloom/p/b"))
+        val loaded = loadPatchesFromJar(setOf(a, b))
+        assertEquals(2, loaded.size)
+        val coreA = loaded.byPatchesFile.getValue(a).single().dependencies.single { it.name == null }
+        val coreB = loaded.byPatchesFile.getValue(b).single().dependencies.single { it.name == null }
+        assertNotSame(coreA, coreB)
+    }
+
+    @Test
+    fun extensionReadsWithMorpheDexlib() {
+        val prefix = ProjectPrefix.of("com.example", "read")
+        val loader = java.net.URLClassLoader(arrayOf(bundle(prefix).toURI().toURL()), null)
+        val types = LoomPatchRuntime(loader, prefix.id()).extensionClasses("1.1.0").map { it.type }
+        assertTrue("Lcom/example/test/HideAdsMixin\$LoomBridge;" in types, types.toString())
+    }
+
+    @Test
+    fun entryInjectionWithMorpheDexlib() {
+        // Only Morphe's dexlib2 fork is on this test classpath (see build.gradle).
+        assertTrue(
+            DexBackedDexFile::class.java.protectionDomain.codeSource.location.toString().contains("MorpheApp"),
+            DexBackedDexFile::class.java.protectionDomain.codeSource.location.toString(),
+        )
+        val dex = ZipFile(world.apks().getValue("1.0.0").toFile()).use { it.getInputStream(it.getEntry("classes.dex")).readAllBytes() }
+        val player = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), java.io.ByteArrayInputStream(dex)).classes.single { it.type == "La;" }
+        val play = player.methods.single { it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Lb;") }
+        val inject = InjectEntry(
+            "p", "La;", "a", "(Lb;)V", false, true, "Lt/M\$LoomBridge;", "inject\$0",
+            "(La;Lb;)Lytloom/p/p/api/CallbackInfo;", "Lytloom/p/p/api/CallbackInfo;",
+        )
+        val injected = EntryInjector.inject(play, inject)
+
+        val pool = DexPool(Opcodes.forApi(26))
+        pool.internClass(ImmutableClassDef(player.type, player.accessFlags, player.superclass, player.interfaces, null, null,
+            player.fields, player.methods.map { if (it.name == "a" && it.parameterTypes.size == 1) injected else ImmutableMethod.of(it) }))
+        val file = Files.createTempFile(Files.createDirectories(Path.of("build/load-bundle-test")), "morphe", ".dex")
+        pool.writeTo(FileDataStore(file.toFile()))
+
+        val reread = DexBackedDexFile.fromInputStream(Opcodes.forApi(26), java.io.ByteArrayInputStream(Files.readAllBytes(file))).classes.single()
+            .methods.single { it.name == "a" && it.parameterTypes.size == 1 }
+        val first = reread.implementation!!.instructions.first()
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, first.opcode)
+        assertEquals("inject\$0", ((first as Instruction3rc).reference as MethodReference).name)
+        assertEquals(2, first.registerCount)
+        assertEquals(play.implementation!!.registerCount + 1, reread.implementation!!.registerCount, "one local added for the callback")
+    }
+}

@@ -1,0 +1,33 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+	id 'org.jetbrains.kotlin.jvm' version '2.3.10'
+}
+
+// Runs inside Morphe (CLI and manager), which provides the patcher, Kotlin and its dexlib2 fork.
+tasks.named('compileKotlin') {
+	compilerOptions.jvmTarget = JvmTarget.JVM_11
+}
+tasks.named('compileJava') {
+	options.release = 11
+}
+
+dependencies {
+	compileOnly "app.morphe:morphe-patcher:${morphe_patcher_version}"
+	compileOnly "com.github.MorpheApp.smali:smali-dexlib2:${morphe_dexlib2_version}"
+	compileOnly project(':patch-runtime')
+
+	testImplementation "app.morphe:morphe-patcher:${morphe_patcher_version}"
+	testImplementation project(':patch-runtime')
+	testImplementation project(':build-core')
+	testImplementation project(':test-fixtures')
+	testImplementation project(':api')
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Morphe ships its own dexlib2 fork (same packages); tests run with only that one, as on a device.
+configurations.named('testRuntimeClasspath') {
+	exclude group: 'com.android.tools.smali'
+}
