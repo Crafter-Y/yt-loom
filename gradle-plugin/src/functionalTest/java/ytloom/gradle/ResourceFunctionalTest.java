@@ -85,7 +85,7 @@ class ResourceFunctionalTest {
 
 		Path bundle = p.dir.resolve("build/libs/consumer-1.0.rvp");
 		List<String> entries = MixinFunctionalTest.entries(bundle);
-		assertTrue(entries.contains("com/example/test/Rename.class"), entries.toString());
+		assertTrue(entries.contains("ytloom/p/consumer/t/com/example/test/Rename.class"), entries.toString());
 		assertTrue(entries.contains("ytloom/p/consumer/api/res/ResourceContext.class"), entries.toString());
 		try (JarFile jar = new JarFile(bundle.toFile())) {
 			byte[] dex = jar.getInputStream(jar.getJarEntry("loom/consumer/1.0.0/extension.dex")).readAllBytes();

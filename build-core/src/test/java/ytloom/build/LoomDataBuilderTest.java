@@ -4,6 +4,7 @@ import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.res.Aapt2;
 import ytloom.build.testing.Compiled;
@@ -184,8 +185,11 @@ class LoomDataBuilderTest {
 	void transformNotInExtension() throws Exception {
 		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN, "com.example.test.Rename", TRANSFORM), null));
 
-		assertEquals(List.of("com/example/test/Rename"), catalog(out).patches().get(0).transforms());
-		assertTrue(Files.isRegularFile(out.resolve("transforms/com/example/test/Rename.class")));
+		// Relocated under the project package, so two bundles with the same transform class never clash.
+		String relocated = PREFIX.pkg() + "/t/com/example/test/Rename";
+		assertEquals(List.of(relocated), catalog(out).patches().get(0).transforms());
+		assertTrue(Files.isRegularFile(out.resolve("transforms/" + relocated + ".class")));
+		assertEquals(relocated, new ClassReader(Files.readAllBytes(out.resolve("transforms/" + relocated + ".class"))).getClassName());
 		for (String v : List.of("1.0.0", "1.1.0")) {
 			Set<String> classes = dexClasses(out, v);
 			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin;"), classes.toString());

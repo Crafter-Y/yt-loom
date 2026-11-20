@@ -12,6 +12,7 @@ import ytloom.build.ext.BridgeMethod;
 import ytloom.build.ext.ExtensionRemapper;
 import ytloom.build.ext.FieldNames;
 import ytloom.build.ext.HandlerAccess;
+import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.ext.ReferenceChecker;
 import ytloom.build.ext.Relocator;
 import ytloom.build.fingerprint.FingerprintGenerator;
@@ -165,12 +166,15 @@ public final class LoomDataBuilder {
 				versions.addAll(versionsOfMixin.get(mixin));
 			}
 			List<String> listed = hasInjects ? input.versions().stream().filter(versions::contains).toList() : input.versions();
-			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, p.transforms()));
+			List<String> transforms = p.transforms().stream().map(t -> transformName(input.prefix(), t)).toList();
+			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, transforms));
 		}
 		String prefixId = input.prefix().id();
 		write(outDir, prefixId, new Catalog(prefixId, input.versions(), patches, !resources.isEmpty()), outputs);
 		writeResources(outDir, prefixId, input.resDir(), resources);
-		writeTransforms(outDir, transformClasses);
+		Map<String, String> transformRelocation = new LinkedHashMap<>();
+		model.transforms().forEach(t -> transformRelocation.put(t.className(), transformName(input.prefix(), t.className())));
+		writeTransforms(outDir, Relocator.relocate(transformClasses, transformRelocation));
 		return warnings;
 	}
 
@@ -198,6 +202,14 @@ public final class LoomDataBuilder {
 		Path target = root.resolve(path);
 		Files.createDirectories(target.getParent());
 		Files.copy(resDir.resolve(path.substring("res/".length())), target);
+	}
+
+	/**
+	 * A transform's name in the bundle: under the project package, as all patch code, so two bundles with the same
+	 * transform class never clash. Its nested classes move with it.
+	 */
+	private static String transformName(ProjectPrefix prefix, String transform) {
+		return prefix.pkg() + "/t/" + transform;
 	}
 
 	/** Transform class files, for the bundle's patch code. */
