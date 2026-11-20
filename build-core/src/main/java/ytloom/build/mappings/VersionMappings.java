@@ -98,6 +98,18 @@ public final class VersionMappings {
 		return name != null ? name : officialName;
 	}
 
+	/** V's official name of a method declared on {@code namedOwner}, if the mappings have one. */
+	public Optional<String> officialMethodName(String namedOwner, String namedName, String namedDesc) {
+		MappingTree.MethodMapping m = tree.getMethod(namedOwner, namedName, namedDesc, named);
+		return Optional.ofNullable(m == null ? null : m.getDstName(official));
+	}
+
+	/** V's official name of a field declared on {@code namedOwner}, if the mappings have one. */
+	public Optional<String> officialFieldName(String namedOwner, String namedName, String namedDesc) {
+		MappingTree.FieldMapping f = tree.getField(namedOwner, namedName, namedDesc, named);
+		return Optional.ofNullable(f == null ? null : f.getDstName(official));
+	}
+
 	public String namedDesc(String officialDesc) {
 		return tree.mapDesc(officialDesc, official, named);
 	}
