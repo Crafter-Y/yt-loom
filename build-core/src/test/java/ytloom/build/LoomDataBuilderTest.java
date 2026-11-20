@@ -1,0 +1,125 @@
+package ytloom.build;
+
+import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
+import com.android.tools.smali.dexlib2.iface.ClassDef;
+import org.junit.jupiter.api.Test;
+import ytloom.build.ext.ProjectPrefix;
+import ytloom.build.testing.Compiled;
+import ytloom.build.testing.World;
+import ytloom.runtime.data.Catalog;
+import ytloom.runtime.data.InjectEntry;
+import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.VersionData;
+import ytloom.testing.FixtureWorld;
+
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LoomDataBuilderTest {
+	static final ProjectPrefix PREFIX = ProjectPrefix.of("com.example", "test");
+	static int counter;
+
+	static LoomBuildInput input(String mixinSource) {
+		FixtureWorld w = World.get();
+		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++),
+				java.util.Map.of("com.example.test.HideAdsMixin", mixinSource), w.namedJar());
+		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
+				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks());
+	}
+
+	static final String MIXIN = "package com.example.test;\nimport ytloom.api.*;\nimport com.example.*;\n"
+			+ "@Mixin(Player.class)\npublic class HideAdsMixin {\n\tpublic HideAdsMixin(Player p) {}\n"
+			+ "\t@Inject(method = \"play\", at = @At(\"HEAD\"), cancellable = true) private void onPlay(Video v, CallbackInfo ci) { if (v.isAd()) ci.cancel(); }\n}\n";
+
+	static Path build(LoomBuildInput input) throws Exception {
+		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out");
+		LoomDataBuilder.build(input, out);
+		return out;
+	}
+
+	static Catalog catalog(Path out) throws Exception {
+		try (Reader r = Files.newBufferedReader(out.resolve(LoomDataCodec.catalogPath(PREFIX.id())))) {
+			return LoomDataCodec.readCatalog(r);
+		}
+	}
+
+	static VersionData version(Path out, String v) throws Exception {
+		try (Reader r = Files.newBufferedReader(out.resolve(LoomDataCodec.versionPath(PREFIX.id(), v)))) {
+			return LoomDataCodec.readVersion(r);
+		}
+	}
+
+	static Set<String> dexClasses(Path out, String v) throws Exception {
+		byte[] dex = Files.readAllBytes(out.resolve(LoomDataCodec.extensionDexPath(PREFIX.id(), v)));
+		return new DexBackedDexFile(Opcodes.forApi(26), dex).getClasses().stream().map(ClassDef::getType).collect(Collectors.toSet());
+	}
+
+	@Test
+	void buildsBothVersions() throws Exception {
+		Path out = build(input(MIXIN));
+		Catalog catalog = catalog(out);
+		assertEquals(PREFIX.id(), catalog.prefixId());
+		assertEquals(List.of("1.0.0", "1.1.0"), catalog.versions());
+		assertEquals(1, catalog.patches().size());
+		assertEquals("hide-ads", catalog.patches().get(0).name());
+		assertEquals("Hides ads", catalog.patches().get(0).description());
+		assertEquals(List.of("1.0.0", "1.1.0"), catalog.patches().get(0).versions());
+
+		String api = "L" + PREFIX.pkg() + "/api/CallbackInfo;";
+		InjectEntry i100 = version(out, "1.0.0").injects().get(0);
+		InjectEntry i110 = version(out, "1.1.0").injects().get(0);
+		assertEquals(List.of("La;", "a", "(Lb;)V"), List.of(i100.owner(), i100.name(), i100.desc()));
+		assertEquals(List.of("Lc;", "b", "(Ld;)V"), List.of(i110.owner(), i110.name(), i110.desc()));
+		assertEquals("Lcom/example/test/HideAdsMixin$LoomBridge;", i110.bridgeOwner());
+		assertEquals("(Lc;Ld;)" + api, i110.bridgeDesc());
+		assertEquals(api, i110.callbackType());
+		assertTrue(i110.cancellable());
+		assertEquals("hide-ads", i110.patchId());
+		assertEquals("Lc;", version(out, "1.1.0").fields().get(0).owner());
+		assertEquals("Lcom/example/test/HideAdsMixin;", version(out, "1.1.0").fields().get(0).type());
+
+		for (String v : List.of("1.0.0", "1.1.0")) {
+			Set<String> classes = dexClasses(out, v);
+			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin$LoomBridge;"), classes.toString());
+			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin;"), classes.toString());
+			assertTrue(classes.contains(api), classes.toString());
+			assertFalse(classes.contains("Lytloom/api/CallbackInfo;"), "api must be relocated");
+			assertFalse(classes.stream().anyMatch(c -> c.endsWith("/api/Mixin;")), "annotations are not shipped");
+		}
+	}
+
+	@Test
+	void fingerprintsDistinct() throws Exception {
+		Path out = build(input(MIXIN));
+		assertNotEquals(version(out, "1.0.0").fingerprint(), version(out, "1.1.0").fingerprint());
+		assertEquals(3, version(out, "1.1.0").fingerprint().size());
+	}
+
+	@Test
+	void problemsGroupedPerVersion() {
+		String mixin = "package com.example.test;\nimport ytloom.api.*;\nimport com.example.*;\n"
+				+ "@Mixin(targets = \"class_9\")\npublic class HideAdsMixin {\n\tpublic HideAdsMixin() {}\n"
+				+ "\t@Inject(method = \"method_11\", at = @At(\"HEAD\")) void onRun(CallbackInfo ci) {}\n"
+				+ "\tvoid old(Player p) { p.legacy(); }\n}\n";
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> build(input(mixin)));
+		String message = e.getMessage();
+		assertTrue(message.contains("In 1.0.0:") && message.contains("In 1.1.0:"), message);
+		assertTrue(message.indexOf("class_9") < message.indexOf("In 1.1.0:"), message);
+		assertTrue(message.indexOf("legacy") > message.indexOf("In 1.1.0:"), message);
+	}
+
+	@Test
+	void patchVersionsFollowInjects() throws Exception {
+		Path out = build(input(MIXIN.replace("@Mixin(Player.class)", "@Mixin(value = Player.class, versions = \"1.1.0\")")));
+		assertEquals(List.of("1.1.0"), catalog(out).patches().get(0).versions());
+		assertEquals(List.of(), version(out, "1.0.0").injects());
+		assertEquals(1, version(out, "1.1.0").injects().size());
+	}
+}

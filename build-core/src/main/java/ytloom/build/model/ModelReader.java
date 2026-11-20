@@ -48,7 +48,7 @@ public final class ModelReader {
 		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), Set.copyOf(classes));
 	}
 
-	interface ClassConsumer {
+	public interface ClassConsumer {
 		void accept(byte[] bytes) throws IOException;
 	}
 
@@ -58,12 +58,12 @@ public final class ModelReader {
 			if (Files.isDirectory(root)) {
 				List<Path> files;
 				try (Stream<Path> walk = Files.walk(root)) {
-					files = walk.filter(p -> p.toString().endsWith(".class")).sorted().toList();
+					files = walk.filter(p -> p.toString().endsWith(".class") && !p.getFileName().toString().equals("module-info.class")).sorted().toList();
 				}
 				for (Path file : files) consumer.accept(Files.readAllBytes(file));
 			} else if (Files.isRegularFile(root)) {
 				try (ZipFile zip = new ZipFile(root.toFile())) {
-					List<? extends ZipEntry> entries = zip.stream().filter(e -> e.getName().endsWith(".class"))
+					List<? extends ZipEntry> entries = zip.stream().filter(e -> e.getName().endsWith(".class") && !e.getName().startsWith("META-INF/") && !e.getName().endsWith("module-info.class"))
 							.sorted(Comparator.comparing(ZipEntry::getName)).toList();
 					for (ZipEntry entry : entries) {
 						try (var in = zip.getInputStream(entry)) {
