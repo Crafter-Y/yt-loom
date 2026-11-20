@@ -10,7 +10,6 @@ import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
 import ytloom.build.bundle.BackendSpec;
 import ytloom.build.ext.ProjectPrefix;
-import ytloom.build.res.Aapt2;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -72,7 +71,8 @@ public class YtLoomPlugin implements Plugin<Project> {
 			Directory resDir = project.getLayout().getProjectDirectory().dir("src/main/res");
 			task.getResDir().set(project.provider(() -> resDir.getAsFile().isDirectory() ? resDir : null));
 			task.getResourcePrefix().set(extension.getResourcePrefix());
-			task.getAapt2().fileProvider(resolved.map(r -> resDir.getAsFile().isDirectory() ? Aapt2.locate(r.androidJar()).toFile() : null));
+			task.getAapt2().fileProvider(resolved.map(r -> resDir.getAsFile().isDirectory()
+					? AndroidSdk.aapt2(project, r.androidJar(), cacheRoot).toFile() : null));
 			task.getResourceCacheDir().set(new File(project.getGradle().getGradleUserHomeDir(), "caches/yt-loom/resources"));
 			task.getOutputDir().set(project.getLayout().getBuildDirectory().dir("yt-loom/data"));
 			task.getWarningsFile().set(project.getLayout().getBuildDirectory().file("yt-loom/warnings.txt"));

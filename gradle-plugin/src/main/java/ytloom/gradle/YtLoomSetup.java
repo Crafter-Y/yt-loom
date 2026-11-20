@@ -44,6 +44,7 @@ public final class YtLoomSetup {
 			content.forRepositories(maven);
 			content.filter(filter -> filter.includeGroup(LocalModuleRepository.GROUP));
 		});
+		AndroidSdk.registerRepositories(project);
 
 		// 1-2. Which build, from where.
 		MappingsSource source;
@@ -104,7 +105,7 @@ public final class YtLoomSetup {
 		project.getDependencies().add("compileOnly", repository.installModule(LocalModuleRepository.GROUP, "api",
 				EmbeddedJars.pluginVersion(), EmbeddedJars.extract(cacheRoot, EmbeddedJars.API)));
 
-		// 7. Android platform classes.
+		// 7. Android platform classes: the SDK's android.jar, or android-all from Maven Central without an SDK.
 		Path androidJar = AndroidSdk.androidJar(project, extension.getCompileSdk().get());
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));
 
