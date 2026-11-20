@@ -30,9 +30,10 @@ import java.util.zip.ZipFile;
  * Remaps the extension's classes from named to one version's official names.
  *
  * <p>Only what our classes reference is resolved: classes through the mappings, members by walking the owner's named
- * hierarchy (our classes, then the named jar) up to the first class whose mappings name the member. tiny-remapper was
- * the first choice, but it propagates names across the whole named jar and refuses real YouTube mappings over
- * hierarchy conflicts in classes the extension never touches.
+ * hierarchy (our classes, then the named jar) up to the first class whose mappings name the member. tiny-remapper
+ * propagates one version's names over the whole compile version's hierarchy, and that fails wherever the hierarchy
+ * changed between versions, also in classes the extension never touches: a class 20.21.37 has implements two
+ * interfaces whose methods 20.40.45, which dropped that class, gives one name.
  */
 public final class ExtensionRemapper {
 	private ExtensionRemapper() {
