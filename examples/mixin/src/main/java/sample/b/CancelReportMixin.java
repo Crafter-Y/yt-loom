@@ -1,14 +1,15 @@
 package sample.b;
 
+import youtube.AdSignalsPlaybackStateReporter;
 import ytloom.api.At;
 import ytloom.api.CallbackInfo;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
 /** Cancels setVideoId, so the state holder below is never called. */
-@Mixin(targets = "AdSignalsPlaybackStateReporter")
+@Mixin(AdSignalsPlaybackStateReporter.class)
 public class CancelReportMixin {
-	public CancelReportMixin(Object target) {
+	public CancelReportMixin(AdSignalsPlaybackStateReporter target) {
 	}
 
 	@Inject(method = "setVideoId", at = @At("HEAD"), cancellable = true)
