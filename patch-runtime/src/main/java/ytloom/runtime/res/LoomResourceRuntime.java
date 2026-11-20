@@ -1,0 +1,234 @@
+package ytloom.runtime.res;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.xml.sax.Attributes;
+import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
+import ytloom.api.res.ResourceTransformer;
+import ytloom.runtime.LoomPatchException;
+import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.ResourceIndex;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Patcher-independent resource patching of one bundle: adds the bundle's resources (add only) and runs resource
+ * transforms, on a {@link ResourceAdapter} per patcher.
+ */
+public final class LoomResourceRuntime {
+	/** Elements in values files that declare nothing. */
+	private static final Set<String> NOT_RESOURCES = new HashSet<>(Arrays.asList("eat-comment", "skip", "public"));
+
+	private final ClassLoader resources;
+	private final String prefixId;
+	private final String bundleName;
+
+	/** @param resources serves the bundle's data and its transform classes */
+	public LoomResourceRuntime(ClassLoader resources, String prefixId, String bundleName) {
+		this.resources = resources;
+		this.prefixId = prefixId;
+		this.bundleName = bundleName;
+	}
+
+	/** One resource the bundle adds. */
+	private static final class Declared {
+		final String type;
+		final String name;
+		final String path;
+
+		Declared(String type, String name, String path) {
+			this.type = type;
+			this.name = name;
+			this.path = path;
+		}
+	}
+
+	/**
+	 * Copies the bundle's files and merges its values. Everything is checked first, so nothing is written when a
+	 * resource already exists in the app.
+	 */
+	public void addResources(ResourceAdapter adapter, String version) {
+		ResourceIndex index = index();
+		List<Declared> declared = new ArrayList<>();
+		for (String path : index.files()) declared.add(new Declared(fileType(path), fileName(path), path));
+		List<Document> valueDocs = new ArrayList<>();
+		for (String path : index.values()) {
+			Document doc = bundleXml(path);
+			valueDocs.add(doc);
+			for (Element element : resourceElements(doc)) {
+				declared.add(new Declared(valueType(element.getTagName(), element.getAttribute("type")),
+						element.getAttribute("name"), path));
+			}
+		}
+
+		Set<String> existing = existingResources(adapter);
+		for (Declared d : declared) {
+			if (existing.contains(d.type + "/" + d.name)) {
+				throw new LoomPatchException("Patch bundle " + bundleName + " cannot add resource " + d.type + "/" + d.name
+						+ " (" + d.path + "): the app already has it. YouTube " + version + " does not have it, so another"
+						+ " patch bundle or patch added it. Resource names must be unique; start them with the project's"
+						+ " resource prefix.");
+			}
+		}
+
+		for (String path : index.files()) ResourceContextImpl.write(adapter.file(path), bundleBytes(path));
+		for (int i = 0; i < index.values().size(); i++) {
+			String path = index.values().get(i);
+			File target = adapter.file(path);
+			if (!target.exists()) ResourceContextImpl.write(target, Xml.EMPTY_RESOURCES.getBytes(StandardCharsets.UTF_8));
+			Document doc = adapter.openXml(path);
+			Element root = doc.getDocumentElement();
+			for (Element element : resourceElements(valueDocs.get(i))) {
+				root.appendChild(doc.importNode(element, true));
+			}
+			adapter.saveXml(path, doc);
+		}
+	}
+
+	/**
+	 * Runs each transform with a fresh context and saves the XML files it opened.
+	 *
+	 * @param transformClasses internal names
+	 */
+	public void runTransforms(ResourceAdapter adapter, String version, List<String> transformClasses) {
+		for (String internalName : transformClasses) {
+			String className = internalName.replace('/', '.');
+			ResourceContextImpl context = new ResourceContextImpl(adapter, version);
+			try {
+				Class<?> cls = Class.forName(className, true, resources);
+				ResourceTransformer transformer = (ResourceTransformer) cls.getConstructor().newInstance();
+				transformer.apply(context);
+			} catch (InvocationTargetException e) {
+				throw failed(className, version, e.getCause());
+			} catch (Exception | LinkageError e) {
+				throw failed(className, version, e);
+			}
+			context.saveAll();
+		}
+	}
+
+	private static LoomPatchException failed(String className, String version, Throwable cause) {
+		return new LoomPatchException("Resource transform " + className + " failed for YouTube " + version + ": " + cause,
+				cause);
+	}
+
+	private ResourceIndex index() {
+		try (Reader reader = new InputStreamReader(open(LoomDataCodec.resourceIndexPath(prefixId)), StandardCharsets.UTF_8)) {
+			return LoomDataCodec.readResourceIndex(reader);
+		} catch (IOException e) {
+			throw new LoomPatchException("Could not read the resource index of bundle " + bundleName, e);
+		}
+	}
+
+	private Document bundleXml(String path) {
+		try (InputStream in = open(LoomDataCodec.resRoot(prefixId) + path)) {
+			return Xml.parse(in);
+		} catch (IOException e) {
+			throw new LoomPatchException("Could not read " + path + " of bundle " + bundleName, e);
+		}
+	}
+
+	private byte[] bundleBytes(String path) {
+		try (InputStream in = open(LoomDataCodec.resRoot(prefixId) + path)) {
+			return in.readAllBytes();
+		} catch (IOException e) {
+			throw new LoomPatchException("Could not read " + path + " of bundle " + bundleName, e);
+		}
+	}
+
+	private InputStream open(String resource) throws IOException {
+		InputStream in = resources.getResourceAsStream(resource);
+		if (in == null) throw new IOException(resource + " is missing");
+		return in;
+	}
+
+	private static List<Element> resourceElements(Document doc) {
+		List<Element> elements = new ArrayList<>();
+		for (Node node = doc.getDocumentElement().getFirstChild(); node != null; node = node.getNextSibling()) {
+			if (node instanceof Element && !NOT_RESOURCES.contains(((Element) node).getTagName())) elements.add((Element) node);
+		}
+		return elements;
+	}
+
+	/** {@code type/name} of every resource in the decoded app: files by folder type, values by element. */
+	private static Set<String> existingResources(ResourceAdapter adapter) {
+		Set<String> names = new HashSet<>();
+		File[] dirs = adapter.file("res").listFiles(File::isDirectory);
+		if (dirs == null) return names;
+		for (File dir : dirs) {
+			String type = dir.getName().split("-", 2)[0];
+			File[] files = dir.listFiles(File::isFile);
+			if (files == null) continue;
+			for (File file : files) {
+				if (type.equals("values")) {
+					if (file.getName().endsWith(".xml")) readValueNames(file, names);
+				} else {
+					names.add(type + "/" + fileName(file.getName()));
+				}
+			}
+		}
+		return names;
+	}
+
+	private static void readValueNames(File file, Set<String> names) {
+		try {
+			Xml.saxParser().parse(file, new DefaultHandler() {
+				private int depth;
+
+				@Override
+				public void startElement(String uri, String localName, String qName, Attributes attributes) {
+					if (++depth == 2 && !NOT_RESOURCES.contains(qName)) {
+						names.add(valueType(qName, attributes.getValue("type")) + "/" + attributes.getValue("name"));
+					}
+				}
+
+				@Override
+				public void endElement(String uri, String localName, String qName) {
+					depth--;
+				}
+			});
+		} catch (SAXException | IOException e) {
+			throw new LoomPatchException("Could not read " + file + " of the decoded app", e);
+		}
+	}
+
+	/** The resource type a values element declares, as aapt2 names it. */
+	static String valueType(String tag, String typeAttribute) {
+		switch (tag) {
+			case "item":
+				return typeAttribute == null ? "" : typeAttribute;
+			case "string-array":
+			case "integer-array":
+				return "array";
+			case "declare-styleable":
+				return "styleable";
+			default:
+				return tag;
+		}
+	}
+
+	/** {@code res/drawable-hdpi/x.9.png} → {@code drawable}. */
+	private static String fileType(String path) {
+		return path.split("/")[1].split("-", 2)[0];
+	}
+
+	/** {@code res/drawable/x.9.png} or {@code x.9.png} → {@code x}. */
+	private static String fileName(String path) {
+		String file = path.substring(path.lastIndexOf('/') + 1);
+		int dot = file.indexOf('.');
+		return dot < 0 ? file : file.substring(0, dot);
+	}
+}

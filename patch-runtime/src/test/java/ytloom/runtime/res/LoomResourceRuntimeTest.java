@@ -1,0 +1,236 @@
+package ytloom.runtime.res;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.w3c.dom.Element;
+import ytloom.api.res.ResourceContext;
+import ytloom.api.res.ResourceTransformer;
+import ytloom.runtime.LoomPatchException;
+import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.ResourceIndex;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.ByteArrayInputStream;
+import java.io.Writer;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LoomResourceRuntimeTest {
+	static final String ANDROID = "http://schemas.android.com/apk/res/android";
+
+	/** Bundle data for prefix "p" adding the given {@code res/...} files; values files are those under values*. */
+	static LoomResourceRuntime runtime(Path dir, Map<String, String> res) throws Exception {
+		Path root = Files.createDirectories(dir.resolve(LoomDataCodec.resRoot("p")));
+		List<String> files = new ArrayList<>();
+		List<String> values = new ArrayList<>();
+		for (Map.Entry<String, String> e : res.entrySet()) {
+			Path file = root.resolve(e.getKey());
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, e.getValue());
+			(e.getKey().startsWith("res/values") ? values : files).add(e.getKey());
+		}
+		try (Writer w = Files.newBufferedWriter(dir.resolve(LoomDataCodec.resourceIndexPath("p")))) {
+			LoomDataCodec.writeResourceIndex(new ResourceIndex(files, values), w);
+		}
+		ClassLoader loader = new URLClassLoader(new URL[]{dir.toUri().toURL()}, LoomResourceRuntimeTest.class.getClassLoader());
+		return new LoomResourceRuntime(loader, "p", "sample");
+	}
+
+	static LoomResourceRuntime transformsOnly(Path dir) throws Exception {
+		return runtime(dir, Map.of());
+	}
+
+	static String internal(Class<?> cls) {
+		return cls.getName().replace('.', '/');
+	}
+
+	@Test
+	void addsFilesAndMergesValues(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of(
+				"res/drawable/loom_icon.xml", "<vector>loom</vector>",
+				"res/values/strings.xml", "<resources><string name=\"loom_a\">A</string><string name=\"loom_b\">B</string></resources>"));
+
+		runtime.addResources(app, "1.0.0");
+
+		assertEquals("<vector>loom</vector>", app.read("res/drawable/loom_icon.xml"));
+		String strings = app.read("res/values/strings.xml");
+		assertTrue(strings.contains("<string name=\"greeting\">Hello</string>"), strings);
+		assertTrue(strings.contains("<string name=\"loom_a\">A</string>"), strings);
+		assertTrue(strings.contains("<string name=\"loom_b\">B</string>"), strings);
+	}
+
+	@Test
+	void createsMissingQualifierDir(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of(
+				"res/values-xx-rYY/strings.xml", "<resources><string name=\"loom_a\">X</string></resources>"));
+
+		runtime.addResources(app, "1.0.0");
+
+		assertTrue(app.read("res/values-xx-rYY/strings.xml").contains("<string name=\"loom_a\">X</string>"));
+	}
+
+	@Test
+	void conflictWritesNothing(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		app.write("res/values-de/other.xml", "<resources><string name=\"loom_x\">from another bundle</string></resources>");
+		Map<String, String> before = app.snapshot();
+		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of(
+				"res/drawable/loom_icon.xml", "<vector/>",
+				"res/values/strings.xml", "<resources><string name=\"loom_a\">A</string><string name=\"loom_x\">X</string></resources>"));
+
+		LoomPatchException e = assertThrows(LoomPatchException.class, () -> runtime.addResources(app, "1.0.0"));
+
+		assertTrue(e.getMessage().contains("string/loom_x"), e.getMessage());
+		assertTrue(e.getMessage().contains("sample"), e.getMessage());
+		assertTrue(e.getMessage().contains("YouTube 1.0.0 does not have it"), e.getMessage());
+		assertEquals(before, app.snapshot());
+	}
+
+	@Test
+	void fileConflictWithOtherQualifier(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		app.write("res/drawable-hdpi/loom_icon.png", "png");
+		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of("res/drawable/loom_icon.xml", "<vector/>"));
+
+		LoomPatchException e = assertThrows(LoomPatchException.class, () -> runtime.addResources(app, "1.0.0"));
+
+		assertTrue(e.getMessage().contains("drawable/loom_icon"), e.getMessage());
+	}
+
+	public static class SetGreeting implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.strings("values").set("greeting", "It's \"new\"");
+			if (!res.strings("values").get("greeting").equals("It's \"new\"")) throw new AssertionError("get after set");
+		}
+	}
+
+	@Test
+	void transformChangesString(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(SetGreeting.class)));
+
+		String strings = app.read("res/values/strings.xml");
+		assertTrue(strings.contains("<string name=\"greeting\">It\\'s \\\"new\\\"</string>"), strings);
+		assertTrue(strings.contains("<string name=\"app_name\">YouTube</string>"), strings);
+	}
+
+	public static class FindMissing implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.xml("res/layout/main.xml").find("//ImageView");
+		}
+	}
+
+	@Test
+	void findWithoutMatchFails(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		LoomPatchException e = assertThrows(LoomPatchException.class, () ->
+				transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(FindMissing.class))));
+
+		String message = e.getMessage() + " / " + e.getCause().getMessage();
+		assertTrue(message.contains("res/layout/main.xml"), message);
+		assertTrue(message.contains("//ImageView"), message);
+		assertTrue(message.contains("1.0.0"), message);
+		assertTrue(message.contains("FindMissing"), message);
+	}
+
+	public static class SetHeight implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.xml("res/layout/main.xml").find("//FrameLayout[@android:id='@+id/player']")
+					.setAttribute("android:layout_height", "200dp");
+			res.xml("res/layout/main.xml").find("//TextView").setAttribute("android:text", "Loom");
+		}
+	}
+
+	@Test
+	void setAttributeAndroidNamespace(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(SetHeight.class)));
+
+		Element frame = parseNamespaceAware(app.read("res/layout/main.xml"));
+		assertEquals("200dp", frame.getAttributeNS(ANDROID, "layout_height"));
+		assertEquals(3, frame.getAttributes().getLength(), "no duplicate attribute");
+		Element text = (Element) frame.getElementsByTagName("TextView").item(0);
+		assertEquals("Loom", text.getAttributeNS(ANDROID, "text"));
+	}
+
+	public static class AppendFragment implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.xml("res/layout/main.xml").find("//FrameLayout").append("<ImageView android:id=\"@+id/loom\"/><Space/>");
+		}
+	}
+
+	@Test
+	void appendFragment(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(AppendFragment.class)));
+
+		Element frame = parseNamespaceAware(app.read("res/layout/main.xml"));
+		Element image = (Element) frame.getElementsByTagName("ImageView").item(0);
+		assertEquals("@+id/loom", image.getAttributeNS(ANDROID, "id"));
+		assertEquals(1, frame.getElementsByTagName("Space").getLength());
+	}
+
+	public static class Throws implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			throw new IllegalStateException("boom");
+		}
+	}
+
+	@Test
+	void transformExceptionWrapped(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		LoomPatchException e = assertThrows(LoomPatchException.class, () ->
+				transformsOnly(tmp.resolve("data")).runTransforms(app, "1.1.0", List.of(internal(Throws.class))));
+
+		assertTrue(e.getMessage().contains(Throws.class.getName()) && e.getMessage().contains("1.1.0"), e.getMessage());
+		assertEquals("boom", e.getCause().getMessage());
+	}
+
+	public static class RemoveTitle implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.xml("res/layout/main.xml").find("//TextView").remove();
+			res.strings("values-de").remove("greeting");
+		}
+	}
+
+	@Test
+	void removeElementAndString(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(RemoveTitle.class)));
+
+		assertFalse(app.read("res/layout/main.xml").contains("TextView"));
+		assertFalse(app.read("res/values-de/strings.xml").contains("greeting"));
+	}
+
+	static Element parseNamespaceAware(String xml) throws Exception {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setNamespaceAware(true);
+		return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
+				.getDocumentElement();
+	}
+}
