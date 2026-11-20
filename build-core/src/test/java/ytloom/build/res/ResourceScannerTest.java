@@ -61,6 +61,28 @@ class ResourceScannerTest {
 	}
 
 	@Test
+	void valueNamesMayUseCapitalsAndDots(@TempDir Path res) throws IOException {
+		write(res, "values/attrs.xml", "<resources><attr name=\"loomColor\" format=\"color\"/>"
+				+ "<style name=\"Theme.Loom\"/><public type=\"string\" name=\"x\" id=\"0x7f010000\"/></resources>");
+		write(res, "interpolator/loom_ease.xml", "<linearInterpolator/>");
+
+		ProjectResources scanned = ResourceScanner.scan(res);
+
+		assertEquals(List.of(new ValueRes("attr", "loomColor", "res/values/attrs.xml"),
+				new ValueRes("style", "Theme.Loom", "res/values/attrs.xml")), scanned.values());
+		assertEquals(List.of(new FileRes("interpolator", "loom_ease", "res/interpolator/loom_ease.xml")), scanned.files());
+	}
+
+	@Test
+	void fileNamesMustBeLowercase(@TempDir Path res) throws IOException {
+		write(res, "drawable/LoomIcon.xml", "<vector/>");
+
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> ResourceScanner.scan(res));
+
+		assertTrue(e.getMessage().contains("LoomIcon"), e.getMessage());
+	}
+
+	@Test
 	void unknownDirFails(@TempDir Path res) throws IOException {
 		write(res, "pictures/loom.png", "x");
 

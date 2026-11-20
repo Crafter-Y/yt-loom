@@ -23,12 +23,14 @@ import java.util.stream.Stream;
 
 /** Reads a project's {@code src/main/res} in the standard Android layout. */
 public final class ResourceScanner {
-	private static final Set<String> TYPES = Set.of("anim", "animator", "color", "drawable", "font", "layout", "menu",
-			"mipmap", "raw", "transition", "values", "xml");
+	private static final Set<String> TYPES = Set.of("anim", "animator", "color", "drawable", "font", "interpolator",
+			"layout", "menu", "mipmap", "raw", "transition", "values", "xml");
 	/** Elements in values files that declare nothing. */
-	private static final Set<String> NOT_RESOURCES = Set.of("eat-comment", "skip");
+	private static final Set<String> NOT_RESOURCES = Set.of("eat-comment", "skip", "public");
 	private static final Set<String> SYSTEM_FILES = Set.of("thumbs.db", "desktop.ini");
-	private static final Pattern NAME = Pattern.compile("[a-z0-9_.]+");
+	/** aapt2 needs lowercase file names; value names may use capitals and dots ({@code Theme.Loom}, {@code loomColor}). */
+	private static final Pattern FILE_NAME = Pattern.compile("[a-z0-9_]+");
+	private static final Pattern VALUE_NAME = Pattern.compile("[A-Za-z0-9_.]+");
 
 	private ResourceScanner() {
 	}
@@ -64,7 +66,7 @@ public final class ResourceScanner {
 					String fileName = file.getFileName().toString();
 					int dot = fileName.indexOf('.');
 					String name = dot < 0 ? fileName : fileName.substring(0, dot);
-					checkName(path, name, problems);
+					checkName(path, name, FILE_NAME, "a-z, 0-9 and _", problems);
 					files.add(new FileRes(type, name, path));
 				}
 			}
@@ -96,7 +98,7 @@ public final class ResourceScanner {
 			String tag = element.getTagName();
 			if (NOT_RESOURCES.contains(tag)) continue;
 			String name = element.getAttribute("name");
-			checkName(path, name, problems);
+			checkName(path, name, VALUE_NAME, "letters, digits, _ and .", problems);
 			values.add(new ValueRes(type(element), name, path));
 		}
 	}
@@ -115,9 +117,9 @@ public final class ResourceScanner {
 		}
 	}
 
-	private static void checkName(String path, String name, Problems problems) {
-		if (!NAME.matcher(name).matches()) {
-			problems.add(path + ": invalid resource name '" + name + "', use only a-z, 0-9, _ and .");
+	private static void checkName(String path, String name, Pattern pattern, String allowed, Problems problems) {
+		if (!pattern.matcher(name).matches()) {
+			problems.add(path + ": invalid resource name '" + name + "', use only " + allowed);
 		}
 	}
 
