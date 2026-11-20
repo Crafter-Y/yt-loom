@@ -31,8 +31,9 @@ class PatchPlannerTest {
 
 	@Test
 	void defaultModelIsOnePatch() {
-		PatchPlan plan = PatchPlanner.plan(model(List.of(mixin("x/M1"), mixin("y/M2")), List.of()), "hide-ads", "Hides ads");
-		assertEquals(List.of(new PlannedPatch("hide-ads", "hide-ads", "Hides ads", List.of("x/M1", "y/M2"), List.of(), List.of())),
+		PatchPlan plan = PatchPlanner.plan(model(List.of(mixin("x/M1"), mixin("y/M2")), List.of(), List.of("z/T")), "hide-ads",
+				"Hides ads");
+		assertEquals(List.of(new PlannedPatch("hide-ads", "hide-ads", "Hides ads", List.of("x/M1", "y/M2"), List.of("z/T"), List.of())),
 				plan.patches());
 	}
 
@@ -45,8 +46,9 @@ class PatchPlannerTest {
 	@Test
 	void packagePrefixIsNotOwnership() {
 		// a/HideAds owns a/ and a/x/, not ab/.
-		assertThrows(LoomBuildException.class, () -> PatchPlanner.plan(
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> PatchPlanner.plan(
 				model(List.of(mixin("ab/M1")), List.of(patch("a/HideAds", "Hide ads", List.of(), List.of()))), "p", ""));
+		assertTrue(e.getMessage().contains("ab.M1"), e.getMessage());
 	}
 
 	@Test
@@ -92,12 +94,6 @@ class PatchPlannerTest {
 		PatchPlan plan = PatchPlanner.plan(model(List.of(),
 				List.of(patch("a/P1", "One", List.of(), List.of("b/P2")), patch("b/P2", "Two", List.of(), List.of()))), "p", "");
 		assertEquals(List.of("b.P2"), plan.patches().get(0).dependsOn());
-	}
-
-	@Test
-	void transformInDefaultModel() {
-		PatchPlan plan = PatchPlanner.plan(model(List.of(), List.of(), List.of("x/T")), "p", "");
-		assertEquals(List.of("x/T"), plan.patches().get(0).transforms());
 	}
 
 	@Test

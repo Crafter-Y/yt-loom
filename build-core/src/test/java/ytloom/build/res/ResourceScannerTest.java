@@ -27,10 +27,12 @@ class ResourceScannerTest {
 		write(res, "drawable/loom_icon.xml", "<vector/>");
 		write(res, "values/strings.xml", "<resources><string name=\"loom_a\">A</string><string name=\"loom_b\">B</string></resources>");
 		write(res, "values-de/strings.xml", "<resources><string name=\"loom_a\">A</string></resources>");
+		write(res, "interpolator/loom_ease.xml", "<linearInterpolator/>");
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new FileRes("drawable", "loom_icon", "res/drawable/loom_icon.xml")), scanned.files());
+		assertEquals(List.of(new FileRes("drawable", "loom_icon", "res/drawable/loom_icon.xml"),
+				new FileRes("interpolator", "loom_ease", "res/interpolator/loom_ease.xml")), scanned.files());
 		assertEquals(List.of(
 				new ValueRes("string", "loom_a", "res/values/strings.xml"),
 				new ValueRes("string", "loom_b", "res/values/strings.xml"),
@@ -38,7 +40,7 @@ class ResourceScannerTest {
 	}
 
 	@Test
-	void itemTypeAttribute(@TempDir Path res) throws IOException {
+	void valueTypeComesFromTagOrItemType(@TempDir Path res) throws IOException {
 		write(res, "values/ids.xml", "<resources><item type=\"id\" name=\"loom_id\"/><string-array name=\"loom_list\"/></resources>");
 
 		ProjectResources scanned = ResourceScanner.scan(res);
@@ -62,15 +64,33 @@ class ResourceScannerTest {
 
 	@Test
 	void valueNamesMayUseCapitalsAndDots(@TempDir Path res) throws IOException {
-		write(res, "values/attrs.xml", "<resources><attr name=\"loomColor\" format=\"color\"/>"
-				+ "<style name=\"Theme.Loom\"/><public type=\"string\" name=\"x\" id=\"0x7f010000\"/></resources>");
-		write(res, "interpolator/loom_ease.xml", "<linearInterpolator/>");
+		write(res, "values/attrs.xml", "<resources><attr name=\"loomColor\" format=\"color\"/><style name=\"Theme.Loom\"/></resources>");
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
 		assertEquals(List.of(new ValueRes("attr", "loomColor", "res/values/attrs.xml"),
 				new ValueRes("style", "Theme.Loom", "res/values/attrs.xml")), scanned.values());
-		assertEquals(List.of(new FileRes("interpolator", "loom_ease", "res/interpolator/loom_ease.xml")), scanned.files());
+	}
+
+	@Test
+	void declarationsThatAreNotResourcesAreSkipped(@TempDir Path res) throws IOException {
+		write(res, "values/strings.xml", "<resources><eat-comment/><skip/><public type=\"string\" name=\"x\" id=\"0x7f010000\"/>"
+				+ "<string name=\"loom_a\">A</string></resources>");
+
+		ProjectResources scanned = ResourceScanner.scan(res);
+
+		assertEquals(List.of(new ValueRes("string", "loom_a", "res/values/strings.xml")), scanned.values());
+	}
+
+	@Test
+	void malformedValuesFileFails(@TempDir Path res) throws IOException {
+		write(res, "values/strings.xml", "<resources><string name=\"loom_a\">A</resources>");
+		write(res, "values/colors.xml", "<color name=\"loom_c\">#fff</color>");
+
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> ResourceScanner.scan(res));
+
+		assertTrue(e.getMessage().contains("res/values/strings.xml: not valid XML"), e.getMessage());
+		assertTrue(e.getMessage().contains("res/values/colors.xml: the root element must be <resources>"), e.getMessage());
 	}
 
 	@Test

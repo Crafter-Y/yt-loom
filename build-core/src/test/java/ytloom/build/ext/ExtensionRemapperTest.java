@@ -48,6 +48,24 @@ class ExtensionRemapperTest {
 	}
 
 	@Test
+	void remapsMembersInheritedFromYoutubeClass() {
+		Map<String, byte[]> named = Compiled.classes(Map.of("t.Sub",
+				"package t;\nimport com.example.*;\npublic class Sub extends Player {\n"
+						+ "\t@Override public int volume() { return 1; }\n\tint twice() { return volume() * 2; }\n}\n"),
+				World.get().namedJar());
+		Map<String, byte[]> official = ExtensionRemapper.remap(named, mappings("1.1.0"), World.get().namedJar(), null);
+		ClassNode sub = new ClassNode();
+		new ClassReader(official.get("t/Sub")).accept(sub, 0);
+
+		assertEquals("c", sub.superName);
+		assertTrue(sub.methods.stream().anyMatch(m -> m.name.equals("e") && m.desc.equals("()I")), "the override takes 1.1.0's name");
+		MethodInsnNode call = insns(official.get("t/Sub")).stream()
+				.filter(i -> i instanceof MethodInsnNode m && m.owner.equals("t/Sub")).map(i -> (MethodInsnNode) i)
+				.findFirst().orElseThrow();
+		assertEquals("e", call.name);
+	}
+
+	@Test
 	void remapsLambdaInterfaceMethod() {
 		Map<String, byte[]> named = Compiled.classes(Map.of("t.Lambdas",
 				"package t;\nimport com.example.*;\npublic class Lambdas {\n\tListener make() { return v -> {}; }\n}\n"),

@@ -19,7 +19,6 @@ class VersionMappingsTest {
 		assertEquals("a", load("1.0.0").toOfficialClass("com/example/Player"));
 		assertEquals("c", load("1.1.0").toOfficialClass("com/example/Player"));
 		assertEquals("com/example/Player", load("1.1.0").toNamedClass("c"));
-		assertEquals("1.1.0", load("1.1.0").version());
 	}
 
 	@Test

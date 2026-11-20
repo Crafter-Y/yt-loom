@@ -22,23 +22,13 @@ class TransformCheckerTest {
 	}
 
 	@Test
-	void plainTransformPasses() {
-		assertEquals(List.of(), check(Map.of("t.T", HEADER
-				+ "@ResourceTransform public class T implements ResourceTransformer {\n"
-				+ "\tpublic void apply(ResourceContext res) {\n"
-				+ "\t\tres.xml(\"res/layout/a.xml\").find(\"//a\").elements().forEach(e -> e.setAttribute(\"b\", res.version()));\n"
-				+ "\t}\n}\n")));
-	}
-
-	@Test
-	void lambdaInTransformAllowed() {
+	void transformUsingJdkResourceApiAndNestedClassesPasses() {
 		assertEquals(List.of(), check(Map.of("t.T", HEADER
 				+ "@ResourceTransform public class T implements ResourceTransformer {\n"
 				+ "\tstatic class Helper { static String upper(String s) { return s.toUpperCase(); } }\n"
 				+ "\tpublic void apply(ResourceContext res) {\n"
 				+ "\t\tjava.util.function.Function<String, String> f = Helper::upper;\n"
-				+ "\t\tRunnable r = () -> res.strings(\"values\").set(\"a\", f.apply(\"b\"));\n"
-				+ "\t\tr.run();\n"
+				+ "\t\tres.xml(\"res/layout/a.xml\").find(\"//a\").elements().forEach(e -> e.setAttribute(\"b\", f.apply(res.version())));\n"
 				+ "\t}\n}\n")));
 	}
 
@@ -90,7 +80,7 @@ class TransformCheckerTest {
 	}
 
 	@Test
-	void transformWithoutInterfaceFails() {
+	void transformNeedsInterfaceAndPublicNoArgCtor() {
 		List<String> problems = check(Map.of("t.T", HEADER
 				+ "@ResourceTransform public class T {\n\tT(int x) {}\n}\n"));
 

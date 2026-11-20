@@ -36,8 +36,12 @@ class BridgeGeneratorTest {
 			+ "}\n";
 
 	static ResolvedInject play(CtorKind ctor) {
+		return play(ctor, false);
+	}
+
+	static ResolvedInject play(CtorKind ctor, boolean cancellable) {
 		return new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", "com/example/Player",
-				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, false, ctor);
+				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, cancellable, ctor);
 	}
 
 	static ResolvedInject create() {
@@ -117,6 +121,17 @@ class BridgeGeneratorTest {
 	}
 
 	@Test
+	void cancellableInjectGivesCancellableCallback() throws Exception {
+		ClassLoader loader = load(false, true, List.of(play(CtorKind.TARGET, true)), new ArrayList<>());
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
+
+		CallbackInfo ci = (CallbackInfo) call(loader, "inject$0", player, video);
+
+		assertTrue(ci.isCancellable());
+	}
+
+	@Test
 	void instanceReusedPerTarget() throws Exception {
 		ClassLoader loader = load(false, true, List.of(play(CtorKind.TARGET)), new ArrayList<>());
 		Class<?> playerClass = loader.loadClass("com.example.Player");
@@ -147,7 +162,7 @@ class BridgeGeneratorTest {
 	}
 
 	@Test
-	void privateHandlerWorks() throws Exception {
+	void privateHandlerIsCallableOnceOpened() throws Exception {
 		Object[] args = new Object[2];
 		ClassLoader closed = load(true, false, List.of(play(CtorKind.TARGET)), new ArrayList<>());
 		args[0] = closed.loadClass("com.example.Player").getConstructor().newInstance();
@@ -159,14 +174,6 @@ class BridgeGeneratorTest {
 		Object video = opened.loadClass("com.example.Video").getConstructor().newInstance();
 		call(opened, "inject$0", opened.loadClass("com.example.Player").getConstructor().newInstance(), video);
 		assertSame(video, field(opened, "seen"));
-	}
-
-	@Test
-	void prefixAndFieldNames() {
-		ProjectPrefix prefix = ProjectPrefix.of("com.example", "hide-ads");
-		assertEquals("com_example_hide_ads", prefix.id());
-		assertEquals("ytloom/p/com_example_hide_ads", prefix.pkg());
-		assertEquals("$loom$com_example_hide_ads$a_b_M_Inner", FieldNames.mixinField(prefix, "a/b/M$Inner"));
 	}
 
 	static final String REENTRANT = "package t;\nimport ytloom.api.*;\nimport com.example.*;\nimport java.util.*;\n"

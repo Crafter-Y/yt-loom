@@ -8,7 +8,6 @@ import ytloom.runtime.data.PatchEntry;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -23,11 +22,12 @@ class PatchClassGeneratorTest {
 				new PatchEntry("a.HideAds", "Hide ads", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
 				new PatchEntry("b.HideAds", "Hide ads!", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
 				new PatchEntry("c.Digits", "3 dots", "", List.of(), List.of("1.0.0"), List.of()),
+				new PatchEntry("d.Symbols", "!!!", "", List.of(), List.of("1.0.0"), List.of()),
 				new PatchEntry("shared-0", null, "", List.of(), List.of("1.0.0"), List.of())), false);
 	}
 
 	@Test
-	void fieldsPerNamedPatch() throws Exception {
+	void oneValidUniqueFieldPerNamedPatch() throws Exception {
 		byte[] bytes = PatchClassGenerator.generate(X, catalog(), BackendSpec.REVANCED);
 		Class<?> cls = new ClassLoader(getClass().getClassLoader()) {
 			Class<?> define() {
@@ -43,15 +43,7 @@ class PatchClassGeneratorTest {
 			assertEquals("x", patch.prefixId);
 			ids.put(f.getName(), patch.patchId);
 		}
-		assertEquals(Map.of("hideAds", "a.HideAds", "hideAds_2", "b.HideAds", "_3Dots", "c.Digits"), ids);
-		assertTrue(Arrays.stream(cls.getDeclaredFields()).noneMatch(f -> f.getName().contains("shared")));
-	}
-
-	@Test
-	void fieldNames() {
-		assertEquals("hideAds", PatchClassGenerator.fieldName("Hide ads"));
-		assertEquals("hideAdsInShorts", PatchClassGenerator.fieldName("hide-ads in Shorts"));
-		assertEquals("_3Dots", PatchClassGenerator.fieldName("3 dots"));
-		assertEquals("patch", PatchClassGenerator.fieldName("!!!"));
+		assertEquals(Map.of("hideAds", "a.HideAds", "hideAds_2", "b.HideAds", "_3Dots", "c.Digits", "patch", "d.Symbols"), ids,
+				"hidden patches get no field");
 	}
 }

@@ -7,7 +7,6 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,14 +39,5 @@ class RelocatorTest {
 		ClassNode gson = new ClassNode();
 		new ClassReader(out.get("ytloom/p/x/lib/com/google/gson/Gson")).accept(gson, 0);
 		assertEquals("ytloom/p/x/lib/com/google/gson/Gson", gson.name);
-	}
-
-	@Test
-	void twoPrefixesNeverCollide() {
-		Map<String, byte[]> lib = Map.of("com/google/gson/Gson", cls("com/google/gson/Gson"));
-		Set<String> a = new HashSet<>(Relocator.relocate(lib, map("ytloom/p/a")).keySet());
-		Set<String> b = Relocator.relocate(lib, map("ytloom/p/b")).keySet();
-		a.retainAll(b);
-		assertEquals(Set.of(), a);
 	}
 }

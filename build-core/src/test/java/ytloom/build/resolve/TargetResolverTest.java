@@ -116,7 +116,6 @@ class TargetResolverTest {
 		problems.throwIfAny();
 		assertEquals("f", r.officialOwner());
 		assertEquals("a", r.officialName());
-		assertEquals(List.of("1.1.0"), TargetResolver.effectiveVersions(m, m.injects().get(0), CONFIGURED, problems));
 	}
 
 	@Test

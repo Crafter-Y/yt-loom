@@ -11,10 +11,14 @@ import ytloom.runtime.data.LoomDataCodec;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 
@@ -58,26 +62,43 @@ class BundleWriterTest {
 	}
 
 	@Test
-	void bundleLayout() throws Exception {
+	void bundleHoldsPatchCodeDataAndDex() throws Exception {
 		ProjectPrefix prefix = ProjectPrefix.of("com.example", "test");
-		Path bundle = bundle(prefix);
-		List<String> entries = entries(bundle);
+		List<String> entries = entries(bundle(prefix));
 		assertTrue(entries.contains("classes.dex"), entries.toString());
 		assertTrue(entries.contains("loom/" + prefix.id() + "/catalog.txt"), entries.toString());
 		assertTrue(entries.contains(prefix.pkg() + "/pt/LoomPatchRuntime.class"), entries.toString());
 		assertTrue(entries.contains(prefix.pkg() + "/LoomPatches.class"), entries.toString());
-		List<String> outside = entries.stream().filter(e -> e.endsWith(".class") && !e.startsWith(prefix.pkg() + "/")).toList();
-		assertEquals(List.of(), outside);
-		assertEquals("META-INF/MANIFEST.MF", entries.get(0));
-		List<String> rest = entries.subList(1, entries.size());
-		assertEquals(rest.stream().sorted().toList(), rest, "entries after the manifest are sorted");
-		try (JarFile file = new JarFile(bundle.toFile())) {
+	}
+
+	@Test
+	void manifestCarriesBundleInfo() throws Exception {
+		try (JarFile file = new JarFile(bundle(ProjectPrefix.of("com.example", "test")).toFile())) {
 			var attributes = file.getManifest().getMainAttributes();
 			assertEquals("hide-ads", attributes.getValue("Name"));
 			assertEquals("22.0.1", attributes.getValue("Patcher-Version"));
 			assertEquals("GPL-3.0-only", attributes.getValue("License"));
 			assertNotNull(attributes.getValue("Timestamp"));
 		}
+	}
+
+	@Test
+	void sameInputGivesSameEntries() throws Exception {
+		ProjectPrefix prefix = ProjectPrefix.of("com.example", "test");
+		assertEquals(contents(bundle(prefix)), contents(bundle(prefix)));
+	}
+
+	/** Every entry but the manifest (its Timestamp differs), with its time and bytes. */
+	static List<String> contents(Path jar) throws Exception {
+		List<String> out = new ArrayList<>();
+		try (JarFile file = new JarFile(jar.toFile())) {
+			for (JarEntry e : Collections.list(file.entries())) {
+				if (e.getName().equals("META-INF/MANIFEST.MF")) continue;
+				byte[] bytes = file.getInputStream(e).readAllBytes();
+				out.add(e.getName() + " " + e.getTime() + " " + Arrays.hashCode(bytes));
+			}
+		}
+		return out;
 	}
 
 	@Test

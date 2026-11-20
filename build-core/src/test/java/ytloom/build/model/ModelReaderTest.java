@@ -25,9 +25,7 @@ class ModelReaderTest {
 						+ "\tpublic HideAds() {}\n"
 						+ "\t@Inject(method = \"play\", at = @At(\"HEAD\"), cancellable = true, versions = \"1.1.0\")\n"
 						+ "\tprivate void onPlay(Video v, CallbackInfo ci) {}\n"
-						+ "}\n",
-				"m.Helper", "package m;\npublic class Helper {}\n",
-				"m.P", "package m;\n@ytloom.api.Patch(name = \"Hide\", description = \"d\", include = Helper.class, dependsOn = P.class)\nclass P {}\n"),
+						+ "}\n"),
 				World.get().namedJar());
 
 		ProjectModel model = ModelReader.read(List.of(dir));
@@ -45,9 +43,17 @@ class ModelReaderTest {
 		assertEquals("HEAD", inject.at());
 		assertTrue(inject.cancellable());
 		assertEquals(List.of("1.1.0"), inject.versions());
+	}
 
-		PatchDecl patch = model.patches().get(0);
-		assertEquals(new PatchDecl("m/P", "Hide", "d", List.of("m/Helper"), List.of("m/P")), patch);
+	@Test
+	void readsPatch() {
+		Path dir = Compiled.toDir(Path.of("build/model-test/patch"), Map.of(
+				"m.Helper", "package m;\npublic class Helper {}\n",
+				"m.P", "package m;\n@ytloom.api.Patch(name = \"Hide\", description = \"d\", include = Helper.class, dependsOn = P.class)\nclass P {}\n"));
+
+		ProjectModel model = ModelReader.read(List.of(dir));
+
+		assertEquals(List.of(new PatchDecl("m/P", "Hide", "d", List.of("m/Helper"), List.of("m/P"))), model.patches());
 	}
 
 	@Test

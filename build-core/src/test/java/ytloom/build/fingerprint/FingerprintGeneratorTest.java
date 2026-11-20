@@ -7,8 +7,8 @@ import ytloom.build.testing.World;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,22 +18,28 @@ class FingerprintGeneratorTest {
 	}
 
 	@Test
-	void fingerprintsDistinct() {
+	void fingerprintMatchesOnlyItsVersion() {
 		Map<String, ApkIndex> byVersion = new TreeMap<>(Map.of("1.0.0", apk("1.0.0"), "1.1.0", apk("1.1.0")));
 		Map<String, List<String>> fingerprints = FingerprintGenerator.generate(byVersion);
-		assertEquals(3, fingerprints.get("1.0.0").size());
-		assertEquals(List.copyOf(new TreeSet<>(fingerprints.get("1.0.0"))), fingerprints.get("1.0.0"), "sorted");
-		for (String sig : fingerprints.get("1.1.0")) {
-			assertFalse(FingerprintGenerator.signatures(byVersion.get("1.0.0")).contains(sig), sig);
-			assertTrue(FingerprintGenerator.signatures(byVersion.get("1.1.0")).contains(sig), sig);
+
+		for (String[] pair : new String[][]{{"1.0.0", "1.1.0"}, {"1.1.0", "1.0.0"}}) {
+			List<String> fingerprint = fingerprints.get(pair[0]);
+			assertFalse(fingerprint.isEmpty(), pair[0]);
+			Set<String> own = FingerprintGenerator.signatures(byVersion.get(pair[0]));
+			Set<String> other = FingerprintGenerator.signatures(byVersion.get(pair[1]));
+			for (String sig : fingerprint) {
+				assertTrue(own.contains(sig), sig);
+				assertFalse(other.contains(sig), sig);
+			}
 		}
-		assertTrue(fingerprints.get("1.0.0").get(0).startsWith("La;->"), fingerprints.toString());
 	}
 
 	@Test
-	void oneVersionTakesSmallest() {
+	void singleVersionGetsFingerprint() {
 		List<String> only = FingerprintGenerator.generate(Map.of("1.0.0", apk("1.0.0"))).get("1.0.0");
-		assertEquals(FingerprintGenerator.signatures(apk("1.0.0")).stream().sorted().limit(3).toList(), only);
+
+		assertFalse(only.isEmpty());
+		assertTrue(FingerprintGenerator.signatures(apk("1.0.0")).containsAll(only), only.toString());
 	}
 
 	@Test

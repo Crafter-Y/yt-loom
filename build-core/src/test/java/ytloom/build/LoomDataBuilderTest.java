@@ -11,8 +11,10 @@ import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
+import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.ResourceIndex;
 import ytloom.runtime.data.VersionData;
 import ytloom.testing.FixtureWorld;
@@ -20,6 +22,7 @@ import ytloom.testing.FixtureWorld;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,24 +33,52 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class LoomDataBuilderTest {
 	static final ProjectPrefix PREFIX = ProjectPrefix.of("com.example", "test");
+	static final String API = "L" + PREFIX.pkg() + "/api/CallbackInfo;";
 	static int counter;
-
-	static LoomBuildInput input(String mixinSource) {
-		FixtureWorld w = World.get();
-		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++),
-				Map.of("com.example.test.HideAdsMixin", mixinSource), w.namedJar());
-		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
-				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), null, "test_", null, null);
-	}
 
 	static final String MIXIN = "package com.example.test;\nimport ytloom.api.*;\nimport com.example.*;\n"
 			+ "@Mixin(Player.class)\npublic class HideAdsMixin {\n\tpublic HideAdsMixin(Player p) {}\n"
 			+ "\t@Inject(method = \"play\", at = @At(\"HEAD\"), cancellable = true) private void onPlay(Video v, CallbackInfo ci) { if (v.isAd()) ci.cancel(); }\n}\n";
 
+	static final String TRANSFORM = "package com.example.test;\nimport ytloom.api.res.*;\n"
+			+ "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n"
+			+ "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n";
+
+	private static Path defaultOut;
+
+	static LoomBuildInput input(String mixinSource) {
+		return input(Map.of("com.example.test.HideAdsMixin", mixinSource), List.of());
+	}
+
+	static LoomBuildInput input(Map<String, String> sources, List<Path> runtimeJars) {
+		FixtureWorld w = World.get();
+		List<Path> classpath = new ArrayList<>(runtimeJars);
+		classpath.add(w.namedJar());
+		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, classpath.toArray(Path[]::new));
+		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
+				runtimeJars, Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), null, "test_", null, null);
+	}
+
+	/** An input with resources and transforms; skips the test without an SDK that has aapt2. */
+	static LoomBuildInput resInput(Map<String, String> sources, Path resDir) {
+		FixtureWorld w = World.get();
+		assumeTrue(w.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");
+		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, w.namedJar());
+		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
+				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), resDir, "test_",
+				Aapt2.locate(w.androidJar()), Path.of("build/data-builder-test/res-cache"));
+	}
+
 	static Path build(LoomBuildInput input) throws Exception {
 		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out");
 		LoomDataBuilder.build(input, out);
 		return out;
+	}
+
+	/** The output for {@link #MIXIN} alone, built once for the tests that only read it. */
+	static synchronized Path defaultBuild() throws Exception {
+		if (defaultOut == null) defaultOut = build(input(MIXIN));
+		return defaultOut;
 	}
 
 	static Catalog catalog(Path out) throws Exception {
@@ -67,46 +98,86 @@ class LoomDataBuilderTest {
 		return new DexBackedDexFile(Opcodes.forApi(26), dex).getClasses().stream().map(ClassDef::getType).collect(Collectors.toSet());
 	}
 
-	@Test
-	void buildsBothVersions() throws Exception {
-		Path out = build(input(MIXIN));
-		Catalog catalog = catalog(out);
-		assertEquals(PREFIX.id(), catalog.prefixId());
-		assertEquals("hide-ads", catalog.name());
-		assertEquals(List.of("1.0.0", "1.1.0"), catalog.versions());
-		assertEquals(1, catalog.patches().size());
-		assertEquals("hide-ads", catalog.patches().get(0).name());
-		assertEquals("Hides ads", catalog.patches().get(0).description());
-		assertEquals(List.of("1.0.0", "1.1.0"), catalog.patches().get(0).versions());
+	static Path resDir(Map<String, String> files) throws Exception {
+		Path res = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "res");
+		for (Map.Entry<String, String> e : files.entrySet()) {
+			Path file = res.resolve(e.getKey());
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, e.getValue());
+		}
+		return res;
+	}
 
-		String api = "L" + PREFIX.pkg() + "/api/CallbackInfo;";
+	@Test
+	void projectWithoutPatchClassIsOnePatchForAllVersions() throws Exception {
+		Catalog catalog = catalog(defaultBuild());
+
+		assertEquals(List.of("1.0.0", "1.1.0"), catalog.versions());
+		assertEquals(List.of(new PatchEntry("hide-ads", "hide-ads", "Hides ads", List.of(), List.of("1.0.0", "1.1.0"), List.of())),
+				catalog.patches());
+	}
+
+	@Test
+	void injectsUseEachVersionsOfficialNames() throws Exception {
+		Path out = defaultBuild();
+
 		InjectEntry i100 = version(out, "1.0.0").injects().get(0);
 		InjectEntry i110 = version(out, "1.1.0").injects().get(0);
-		assertEquals(List.of("La;", "a", "(Lb;)V"), List.of(i100.owner(), i100.name(), i100.desc()));
-		assertEquals(List.of("Lc;", "b", "(Ld;)V"), List.of(i110.owner(), i110.name(), i110.desc()));
+		assertEquals(List.of("La;", "a", "(Lb;)V", "(La;Lb;)" + API), List.of(i100.owner(), i100.name(), i100.desc(), i100.bridgeDesc()));
+		assertEquals(List.of("Lc;", "b", "(Ld;)V", "(Lc;Ld;)" + API), List.of(i110.owner(), i110.name(), i110.desc(), i110.bridgeDesc()));
 		assertEquals("Lcom/example/test/HideAdsMixin$LoomBridge;", i110.bridgeOwner());
-		assertEquals("(Lc;Ld;)" + api, i110.bridgeDesc());
-		assertEquals(api, i110.callbackType());
+		assertEquals(API, i110.callbackType());
 		assertTrue(i110.cancellable());
 		assertEquals("hide-ads", i110.patchId());
-		assertEquals("Lc;", version(out, "1.1.0").fields().get(0).owner());
-		assertEquals("Lcom/example/test/HideAdsMixin;", version(out, "1.1.0").fields().get(0).type());
+	}
 
-		for (String v : List.of("1.0.0", "1.1.0")) {
-			Set<String> classes = dexClasses(out, v);
-			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin$LoomBridge;"), classes.toString());
-			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin;"), classes.toString());
-			assertTrue(classes.contains(api), classes.toString());
-			assertFalse(classes.contains("Lytloom/api/CallbackInfo;"), "api must be relocated");
-			assertFalse(classes.stream().anyMatch(c -> c.endsWith("/api/Mixin;")), "annotations are not shipped");
+	@Test
+	void mixinFieldIsAddedToEachVersionsTarget() throws Exception {
+		Path out = defaultBuild();
+
+		for (String[] expected : new String[][]{{"1.0.0", "La;"}, {"1.1.0", "Lc;"}}) {
+			FieldEntry field = version(out, expected[0]).fields().get(0);
+			assertEquals(expected[1], field.owner());
+			assertEquals("Lcom/example/test/HideAdsMixin;", field.type());
+			assertFalse(field.isStatic());
 		}
 	}
 
 	@Test
-	void fingerprintsDistinct() throws Exception {
-		Path out = build(input(MIXIN));
-		assertNotEquals(version(out, "1.0.0").fingerprint(), version(out, "1.1.0").fingerprint());
-		assertEquals(3, version(out, "1.1.0").fingerprint().size());
+	void extensionShipsMixinBridgeAndRelocatedApi() throws Exception {
+		Path out = defaultBuild();
+
+		for (String v : List.of("1.0.0", "1.1.0")) {
+			Set<String> classes = dexClasses(out, v);
+			assertTrue(classes.containsAll(Set.of("Lcom/example/test/HideAdsMixin$LoomBridge;", "Lcom/example/test/HideAdsMixin;", API)),
+					classes.toString());
+			assertFalse(classes.stream().anyMatch(c -> c.startsWith("Lytloom/api/")), "api must be relocated: " + classes);
+			assertFalse(classes.stream().anyMatch(c -> c.endsWith("/api/Mixin;")), "annotations are not shipped: " + classes);
+		}
+	}
+
+	@Test
+	void eachVersionGetsItsOwnFingerprint() throws Exception {
+		Path out = defaultBuild();
+
+		List<String> f100 = version(out, "1.0.0").fingerprint();
+		List<String> f110 = version(out, "1.1.0").fingerprint();
+		assertFalse(f100.isEmpty());
+		assertFalse(f110.isEmpty());
+		assertNotEquals(f100, f110);
+	}
+
+	@Test
+	void runtimeDependenciesShipRelocated() throws Exception {
+		Path lib = Compiled.toDir(Path.of("build/data-builder-test/lib-" + counter++),
+				Map.of("lib.Util", "package lib;\npublic class Util {\n\tpublic static boolean skip() { return true; }\n}\n"));
+		String mixin = MIXIN.replace("if (v.isAd())", "if (lib.Util.skip())");
+
+		Path out = build(input(Map.of("com.example.test.HideAdsMixin", mixin), List.of(lib)));
+
+		Set<String> classes = dexClasses(out, "1.0.0");
+		assertTrue(classes.contains("L" + PREFIX.pkg() + "/lib/lib/Util;"), classes.toString());
+		assertFalse(classes.contains("Llib/Util;"), classes.toString());
 	}
 
 	@Test
@@ -137,30 +208,6 @@ class LoomDataBuilderTest {
 		assertEquals(1, version(out, "1.1.0").injects().size());
 	}
 
-	static final String TRANSFORM = "package com.example.test;\nimport ytloom.api.res.*;\n"
-			+ "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n"
-			+ "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n";
-
-	/** An input with resources and transforms; skips the test without an SDK that has aapt2. */
-	static LoomBuildInput resInput(Map<String, String> sources, Path resDir) {
-		FixtureWorld w = World.get();
-		assumeTrue(w.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");
-		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, w.namedJar());
-		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
-				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), resDir, "test_",
-				Aapt2.locate(w.androidJar()), Path.of("build/data-builder-test/res-cache"));
-	}
-
-	static Path resDir(Map<String, String> files) throws Exception {
-		Path res = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "res");
-		for (Map.Entry<String, String> e : files.entrySet()) {
-			Path file = res.resolve(e.getKey());
-			Files.createDirectories(file.getParent());
-			Files.writeString(file, e.getValue());
-		}
-		return res;
-	}
-
 	@Test
 	void builderPackagesResources() throws Exception {
 		Path res = resDir(Map.of(
@@ -183,13 +230,20 @@ class LoomDataBuilderTest {
 	}
 
 	@Test
+	void noResNoFlag() throws Exception {
+		Path out = defaultBuild();
+
+		assertFalse(catalog(out).hasResources());
+		assertFalse(Files.exists(out.resolve(LoomDataCodec.resourceIndexPath(PREFIX.id()))));
+	}
+
+	@Test
 	void transformNotInExtension() throws Exception {
 		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN, "com.example.test.Rename", TRANSFORM), null));
 
 		// Relocated under the project package, so two bundles with the same transform class never clash.
 		String relocated = PREFIX.pkg() + "/t/com/example/test/Rename";
 		assertEquals(List.of(relocated), catalog(out).patches().get(0).transforms());
-		assertTrue(Files.isRegularFile(out.resolve("transforms/" + relocated + ".class")));
 		assertEquals(relocated, new ClassReader(Files.readAllBytes(out.resolve("transforms/" + relocated + ".class"))).getClassName());
 		for (String v : List.of("1.0.0", "1.1.0")) {
 			Set<String> classes = dexClasses(out, v);
@@ -197,14 +251,6 @@ class LoomDataBuilderTest {
 			assertFalse(classes.contains("Lcom/example/test/Rename;"), classes.toString());
 			assertFalse(classes.stream().anyMatch(c -> c.contains("/api/res/")), classes.toString());
 		}
-	}
-
-	@Test
-	void noResNoFlag() throws Exception {
-		Path out = build(input(MIXIN));
-
-		assertFalse(catalog(out).hasResources());
-		assertFalse(Files.exists(out.resolve(LoomDataCodec.resourceIndexPath(PREFIX.id()))));
 	}
 
 	@Test

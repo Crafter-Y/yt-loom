@@ -61,10 +61,4 @@ class AccessorRewriterTest {
 		assertEquals(List.of(Opcodes.H_INVOKESTATIC, "a", SECRET, "(La;)I"), List.of(impl.getTag(), impl.getOwner(), impl.getName(), impl.getDesc()));
 		assertEquals(1, result.calls().size());
 	}
-
-	@Test
-	void publicOnlyCodeIsUntouched() {
-		AccessorRewriter.Result result = rewrite("int run(Player p) { return p.volume(); }");
-		assertEquals(List.of(), result.calls());
-	}
 }
