@@ -7,6 +7,7 @@ import org.gradle.api.provider.Property;
 import ytloom.gradle.mappings.MappingsBuild;
 
 import java.util.List;
+import java.util.Locale;
 
 /** The {@code ytLoom { }} block. */
 public abstract class YtLoomExtension {
@@ -31,6 +32,13 @@ public abstract class YtLoomExtension {
 	/** Android platform whose {@code android.jar} goes on {@code compileOnly}; default 35. */
 	public abstract Property<Integer> getCompileSdk();
 
+	/**
+	 * Prefix the names of resources in {@code src/main/res} should start with, so bundles do not clash; a name without
+	 * it is a build warning. Default: the project name lowercased, other characters than a-z and 0-9 as {@code _},
+	 * plus {@code _}.
+	 */
+	public abstract Property<String> getResourcePrefix();
+
 	/** Set by the plugin after evaluation; consumed by later tasks. Not for build scripts to set. */
 	public abstract Property<ResolvedMappings> getResolved();
 
@@ -38,6 +46,10 @@ public abstract class YtLoomExtension {
 		getCompileVersion().convention(getVersions().map(versions -> versions.isEmpty() ? null : YoutubeVersion.newest(versions)));
 		getMappingsRepository().convention("Crafter-Y/yt-re");
 		getCompileSdk().convention(35);
+	}
+
+	static String defaultResourcePrefix(String projectName) {
+		return projectName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "_") + "_";
 	}
 
 	public static void validate(YtLoomExtension extension) {

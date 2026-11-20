@@ -11,6 +11,7 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
@@ -87,12 +88,31 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Optional
 	public abstract Property<String> getProjectDescription();
 
+	/** The project's {@code src/main/res}; absent when the project adds no resources. */
+	@InputDirectory
+	@Optional
+	@PathSensitive(PathSensitivity.RELATIVE)
+	public abstract DirectoryProperty getResDir();
+
+	@Input
+	public abstract Property<String> getResourcePrefix();
+
+	/** The SDK's aapt2; set only when {@link #getResDir()} is. */
+	@InputFile
+	@Optional
+	@PathSensitive(PathSensitivity.NONE)
+	public abstract RegularFileProperty getAapt2();
+
+	/** Resource names per APK MD5, shared across projects. */
+	@Internal
+	public abstract DirectoryProperty getResourceCacheDir();
+
 	@OutputDirectory
 	public abstract DirectoryProperty getOutputDir();
 
 	public BuildLoomDataTask() {
 		setGroup("yt-loom");
-		setDescription("Builds the per-version extension dex and patch data of the mixins.");
+		setDescription("Builds the per-version extension dex and patch data of the mixins and resources.");
 	}
 
 	@TaskAction
@@ -106,12 +126,18 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				paths(getRuntimeJars().getFiles().stream().filter(File::isFile).toList()),
 				getApiJar().getSingleFile().toPath(), getNamedJar().getSingleFile().toPath(),
 				getAndroidJar().get().getAsFile().toPath(), getNamedMappings().get().getAsFile().toPath(),
-				pathMap(getSnapshots().get()), pathMap(getApks().get()), null, "", null, null);
+				pathMap(getSnapshots().get()), pathMap(getApks().get()), path(getResDir()), getResourcePrefix().get(),
+				getAapt2().isPresent() ? getAapt2().get().getAsFile().toPath() : null,
+				getResourceCacheDir().get().getAsFile().toPath());
 		try {
-			LoomDataBuilder.build(input, out);
+			LoomDataBuilder.build(input, out).forEach(warning -> getLogger().warn("yt-loom: " + warning));
 		} catch (LoomBuildException e) {
-			throw new GradleException("yt-loom found problems in the mixins:\n" + e.getMessage(), e);
+			throw new GradleException("yt-loom found problems in the project:\n" + e.getMessage(), e);
 		}
+	}
+
+	private static Path path(DirectoryProperty dir) {
+		return dir.isPresent() ? dir.get().getAsFile().toPath() : null;
 	}
 
 	private static List<Path> paths(List<File> files) {

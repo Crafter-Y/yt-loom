@@ -2,6 +2,7 @@ package ytloom.gradle;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.file.Directory;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
@@ -9,6 +10,7 @@ import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
 import ytloom.build.bundle.BackendSpec;
 import ytloom.build.ext.ProjectPrefix;
+import ytloom.build.res.Aapt2;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -23,6 +25,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 	public void apply(Project project) {
 		project.getPluginManager().apply(JavaPlugin.class);
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
+		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
 
 		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {
 			task.getRepository().set(extension.getMappingsRepository());
@@ -66,6 +69,11 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getPrefixId().set(prefixId);
 			task.getProjectName().set(project.getName());
 			task.getProjectDescription().set(project.provider(project::getDescription));
+			Directory resDir = project.getLayout().getProjectDirectory().dir("src/main/res");
+			task.getResDir().set(project.provider(() -> resDir.getAsFile().isDirectory() ? resDir : null));
+			task.getResourcePrefix().set(extension.getResourcePrefix());
+			task.getAapt2().fileProvider(resolved.map(r -> resDir.getAsFile().isDirectory() ? Aapt2.locate(r.androidJar()).toFile() : null));
+			task.getResourceCacheDir().set(new File(project.getGradle().getGradleUserHomeDir(), "caches/yt-loom/resources"));
 			task.getOutputDir().set(project.getLayout().getBuildDirectory().dir("yt-loom/data"));
 		});
 
