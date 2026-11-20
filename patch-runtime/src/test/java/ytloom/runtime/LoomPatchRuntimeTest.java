@@ -14,6 +14,7 @@ import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
 import com.android.tools.smali.dexlib2.writer.pool.DexPool;
 import org.junit.jupiter.api.Test;
 import ytloom.runtime.data.AccessEntry;
+import ytloom.runtime.data.AccessorNames;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
@@ -43,7 +44,15 @@ class LoomPatchRuntimeTest {
 	}
 
 	/** Writes bundle data for prefix "p" and returns a runtime reading it. */
+	static final List<AccessEntry> ACCESS = List.of(new AccessEntry(AccessEntry.Kind.METHOD, "Lc;", "c", "()I", false),
+			new AccessEntry(AccessEntry.Kind.CLASS, "Lc;", null, null, true));
+
 	static LoomPatchRuntime runtime(Map<String, List<String>> fingerprints, List<ClassDef> extension) throws Exception {
+		return new LoomPatchRuntime(new URLClassLoader(new URL[]{data(fingerprints, extension, ACCESS).toUri().toURL()}, null), "p");
+	}
+
+	/** Writes bundle data for prefix "p" into a fresh folder and returns it. */
+	static Path data(Map<String, List<String>> fingerprints, List<ClassDef> extension, List<AccessEntry> access) throws Exception {
 		Path dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/runtime-test")), "data");
 		Path catalog = dir.resolve(LoomDataCodec.catalogPath("p"));
 		Files.createDirectories(catalog.getParent());
@@ -57,8 +66,7 @@ class LoomPatchRuntimeTest {
 			FieldEntry field = new FieldEntry("hide", "Lc;", "$loom$p$t_M", "Lt/M;", false);
 			try (Writer w = Files.newBufferedWriter(file)) {
 				LoomDataCodec.writeVersion(new VersionData(v, fingerprints.get(v),
-						List.of(new AccessEntry(AccessEntry.Kind.METHOD, "Lc;", "c", "()I", false),
-								new AccessEntry(AccessEntry.Kind.CLASS, "Lc;", null, null, true)),
+						access,
 						List.of(field, field),
 						List.of(inject("b", "(Ld;)V"), inject("g", "()V"))), w);
 			}
@@ -66,7 +74,7 @@ class LoomPatchRuntimeTest {
 			extension.forEach(pool::internClass);
 			pool.writeTo(new FileDataStore(dir.resolve(LoomDataCodec.extensionDexPath("p", v)).toFile()));
 		}
-		return new LoomPatchRuntime(new URLClassLoader(new URL[]{dir.toUri().toURL()}, null), "p");
+		return dir;
 	}
 
 	static final Map<String, List<String>> FINGERPRINTS = Map.of(
@@ -181,5 +189,33 @@ class LoomPatchRuntimeTest {
 		assertEquals("1.1.0", LoomPatchRuntime.detected(two));
 		assertEquals("1.1.0", LoomPatchRuntime.lastDetected());
 		assertThrows(LoomPatchException.class, () -> LoomPatchRuntime.detected(new Object()));
+	}
+
+	@Test
+	void callEntryAddsAccessorAndKeepsTargetPrivate() throws Exception {
+		List<AccessEntry> access = List.of(new AccessEntry(AccessEntry.Kind.CALL, "Lc;", "c", "()I", false));
+		LoomPatchRuntime runtime = new LoomPatchRuntime(
+				new URLClassLoader(new URL[]{data(FINGERPRINTS, List.of(), access).toUri().toURL()}, null), "p");
+		FakeAdapter adapter = apk("1.1.0");
+		runtime.applyCore(adapter, "1.1.0");
+		assertTrue(AccessFlags.PRIVATE.isSet(method(adapter.findClass("Lc;"), "c").getAccessFlags()), "target stays private");
+		Method accessor = method(adapter.findClass("Lc;"), AccessorNames.of("p", "c", "()I"));
+		assertEquals(List.of("Lc;"), accessor.getParameterTypes().stream().map(CharSequence::toString).toList());
+		Instruction first = accessor.getImplementation().getInstructions().iterator().next();
+		assertEquals(Opcode.INVOKE_DIRECT_RANGE, first.getOpcode());
+		runtime.applyCore(adapter, "1.1.0"); // a second bundle run adds nothing twice
+		long count = 0;
+		for (Method m : adapter.findClass("Lc;").getMethods()) if (m.getName().equals(accessor.getName())) count++;
+		assertEquals(1, count);
+	}
+
+	@Test
+	void sameBundleIdTwiceFails() throws Exception {
+		Path one = data(FINGERPRINTS, List.of(), ACCESS);
+		Path two = data(FINGERPRINTS, List.of(), ACCESS);
+		LoomPatchRuntime runtime = new LoomPatchRuntime(
+				new URLClassLoader(new URL[]{one.toUri().toURL(), two.toUri().toURL()}, null), "p");
+		LoomPatchException e = assertThrows(LoomPatchException.class, runtime::catalog);
+		assertTrue(e.getMessage().contains("\"p\"") && e.getMessage().contains("2"), e.getMessage());
 	}
 }

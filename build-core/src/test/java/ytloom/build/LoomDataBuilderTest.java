@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
+import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
@@ -114,6 +115,13 @@ class LoomDataBuilderTest {
 		assertTrue(message.contains("In 1.0.0:") && message.contains("In 1.1.0:"), message);
 		assertTrue(message.indexOf("class_9") < message.indexOf("In 1.1.0:"), message);
 		assertTrue(message.indexOf("legacy") > message.indexOf("In 1.1.0:"), message);
+	}
+
+	@Test
+	void privateCallsUseAccessorsNotWidening() throws Exception {
+		Path out = build(input(MIXIN.replace("\n}\n", "\n\tint peek(Player p) { return p.secret(); }\n}\n")));
+		assertEquals(List.of(new AccessEntry(AccessEntry.Kind.CALL, "La;", "b", "()I", false)), version(out, "1.0.0").access());
+		assertEquals(List.of(new AccessEntry(AccessEntry.Kind.CALL, "Lc;", "c", "()I", false)), version(out, "1.1.0").access());
 	}
 
 	@Test

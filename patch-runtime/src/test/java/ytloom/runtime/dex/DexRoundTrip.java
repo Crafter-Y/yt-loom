@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.zip.ZipFile;
 
 /**
@@ -37,6 +38,12 @@ final class DexRoundTrip {
 
 	/** @param injects target method name → inject (names are unique in the test targets) */
 	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects) throws Exception {
+		return run(source, injects, cls -> List.of());
+	}
+
+	/** @param extra methods to add to the target class, made from its (unpatched) class def */
+	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects, Function<ClassDef, List<Method>> extra)
+			throws Exception {
 		DexRoundTrip trip = new DexRoundTrip();
 		Path dir = Files.createDirectories(Path.of("build/dex-round-trip"));
 		Path apk = FixtureApk.create(Files.createTempFile(dir, "target", ".apk"),
@@ -55,6 +62,7 @@ final class DexRoundTrip {
 				trip.injected.put(m.getName(), out);
 				methods.add(out);
 			}
+			methods.addAll(extra.apply(cls));
 			pool.internClass(new ImmutableClassDef(cls.getType(), cls.getAccessFlags(), cls.getSuperclass(), cls.getInterfaces(),
 					cls.getSourceFile(), cls.getAnnotations(), cls.getFields(), methods));
 		}

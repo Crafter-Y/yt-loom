@@ -73,6 +73,19 @@ final class FakeAdapter implements PatcherAdapter {
 	}
 
 	@Override
+	public boolean addMethod(String ownerType, Method method) {
+		ClassDef c = classes.get(ownerType);
+		for (Method m : c.getMethods()) {
+			if (m.getName().equals(method.getName()) && m.getParameterTypes().equals(method.getParameterTypes())) return false;
+		}
+		rebuild(ownerType, f -> f, methods -> {
+			methods.add(method);
+			return methods;
+		}, c.getAccessFlags());
+		return true;
+	}
+
+	@Override
 	public void setClassAccess(String type, int flags) {
 		rebuild(type, f -> f, m -> m, flags);
 	}

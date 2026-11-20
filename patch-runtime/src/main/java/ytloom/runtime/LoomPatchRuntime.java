@@ -8,11 +8,13 @@ import com.android.tools.smali.dexlib2.iface.Field;
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.immutable.ImmutableField;
 import ytloom.runtime.data.AccessEntry;
+import ytloom.runtime.data.AccessorNames;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.VersionData;
+import ytloom.runtime.dex.AccessorGenerator;
 import ytloom.runtime.dex.EntryInjector;
 
 import java.io.BufferedInputStream;
@@ -21,8 +23,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.lang.ref.WeakReference;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -52,6 +56,13 @@ public final class LoomPatchRuntime {
 
 	public synchronized Catalog catalog() {
 		if (catalog == null) {
+			// The patchers load every bundle through one class loader: a second bundle with this id would be shadowed
+			// by the first (same class and resource names), so its patches would silently be the first one's.
+			int bundles = count(LoomDataCodec.catalogPath(prefixId));
+			if (bundles > 1) {
+				throw new LoomPatchException(bundles + " patch bundles use the yt-loom id \"" + prefixId + "\" (project group and"
+						+ " name); they would shadow each other. Give one of the projects another group or name.");
+			}
 			try (Reader reader = reader(LoomDataCodec.catalogPath(prefixId))) {
 				catalog = LoomDataCodec.readCatalog(reader);
 			} catch (IOException e) {
@@ -176,6 +187,13 @@ public final class LoomPatchRuntime {
 					adapter.setMethodAccess(entry.owner(), entry.name(), entry.desc(), widen(method.getAccessFlags(), entry.nonFinal()));
 					break;
 				}
+				case CALL: {
+					Method method = findMethod(cls, entry.name(), entry.desc());
+					if (method == null) throw missing(version, entry.owner(), entry.name() + entry.desc());
+					adapter.addMethod(entry.owner(), AccessorGenerator.generate(cls, method,
+							AccessorNames.of(prefixId, entry.name(), entry.desc())));
+					break;
+				}
 				default:
 					throw new IllegalStateException(entry.kind().toString());
 			}
@@ -228,6 +246,16 @@ public final class LoomPatchRuntime {
 		StringBuilder desc = new StringBuilder("(");
 		for (CharSequence p : m.getParameterTypes()) desc.append(p);
 		return desc.append(')').append(m.getReturnType()).toString();
+	}
+
+	private int count(String path) {
+		try {
+			int count = 0;
+			for (Enumeration<URL> urls = resources.getResources(path); urls.hasMoreElements(); urls.nextElement()) count++;
+			return count;
+		} catch (IOException e) {
+			throw new LoomPatchException("Could not look up " + path, e);
+		}
 	}
 
 	private Reader reader(String path) throws IOException {

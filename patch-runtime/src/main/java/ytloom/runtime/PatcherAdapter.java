@@ -14,6 +14,9 @@ public interface PatcherAdapter {
 	/** @return false if the class already has a field of that name and type */
 	boolean addField(String ownerType, Field field);
 
+	/** @return false if the class already has a method of that name and parameter types */
+	boolean addMethod(String ownerType, Method method);
+
 	void setClassAccess(String type, int flags);
 
 	void setFieldAccess(String owner, String name, String type, int flags);

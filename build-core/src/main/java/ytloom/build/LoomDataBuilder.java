@@ -6,6 +6,7 @@ import org.objectweb.asm.Type;
 import ytloom.build.apk.ApkIndex;
 import ytloom.build.dex.Dexer;
 import ytloom.build.ext.AccessCollector;
+import ytloom.build.ext.AccessorRewriter;
 import ytloom.build.ext.BridgeGenerator;
 import ytloom.build.ext.BridgeMethod;
 import ytloom.build.ext.ExtensionRemapper;
@@ -148,8 +149,12 @@ public final class LoomDataBuilder {
 		problems.addAll(ReferenceChecker.check(relocated, namedJarClasses, mappings, apk));
 		if (!problems.isEmpty()) return null;
 
-		Map<String, byte[]> official = ExtensionRemapper.remap(relocated, mappings, input.namedJar(), input.androidJar());
-		List<AccessEntry> access = AccessCollector.collect(official, apk);
+		Map<String, byte[]> remapped = ExtensionRemapper.remap(relocated, mappings, input.namedJar(), input.androidJar());
+		AccessorRewriter.Result rewritten = AccessorRewriter.rewrite(remapped, apk, input.prefix().id());
+		Map<String, byte[]> official = rewritten.classes();
+		TreeSet<AccessEntry> accessSet = new TreeSet<>(AccessCollector.collect(official, apk));
+		accessSet.addAll(rewritten.calls());
+		List<AccessEntry> access = new ArrayList<>(accessSet);
 		byte[] dex = Dexer.dex(official, input.androidJar());
 
 		String callbackPrefix = "L" + input.prefix().pkg() + "/api/";

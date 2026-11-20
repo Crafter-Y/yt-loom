@@ -30,6 +30,13 @@ class MorpheAdapter(private val context: BytecodePatchContext) : PatcherAdapter 
         return true
     }
 
+    override fun addMethod(ownerType: String, method: Method): Boolean {
+        val cls = mutable(ownerType)
+        if (cls.methods.any { sameSignature(it, method) }) return false
+        cls.methods.add(MutableMethod(method))
+        return true
+    }
+
     override fun setClassAccess(type: String, flags: Int) {
         mutable(type).setAccessFlags(flags)
     }

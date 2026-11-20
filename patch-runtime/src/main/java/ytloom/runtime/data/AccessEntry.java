@@ -4,7 +4,8 @@ import java.util.Objects;
 
 /** A YouTube class or member the extension uses that must become public (and maybe non-final). */
 public final class AccessEntry implements Comparable<AccessEntry> {
-	public enum Kind { CLASS, FIELD, METHOD }
+	/** METHOD and FIELD are widened in place; CALL gets a public static accessor on its owner instead. */
+	public enum Kind { CLASS, FIELD, METHOD, CALL }
 
 	private final Kind kind;
 	private final String owner;

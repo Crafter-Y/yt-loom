@@ -32,6 +32,13 @@ class RevancedAdapter(private val context: BytecodePatchContext) : PatcherAdapte
         return true
     }
 
+    override fun addMethod(ownerType: String, method: Method): Boolean {
+        val cls = mutable(ownerType)
+        if (cls.methods.any { sameSignature(it, method) }) return false
+        cls.methods.add(method.toMutable())
+        return true
+    }
+
     override fun setClassAccess(type: String, flags: Int) {
         mutable(type).setAccessFlags(flags)
     }
