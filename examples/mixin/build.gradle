@@ -1,0 +1,15 @@
+plugins {
+	id 'yt-loom'
+}
+
+version = '0.1.0'
+description = 'yt-loom end-to-end sample: logs and cancels a playback reporter'
+
+ytLoom {
+	// Real yt-re checkout (branch loom-test-20.40.45 for the second version): APKs at its root, release assets from
+	// ./gradlew buildReleaseAssets.
+	apkDir = file('path/to/yt-re')
+	versions = ['20.21.37', '20.40.45']
+	compileVersion = '20.21.37'
+	mappingsSource = file('path/to/yt-re')
+}
