@@ -24,8 +24,13 @@ public final class RegisterExpander {
 
 	/** @return a copy of {@code method}'s code with {@code extra} more registers and the parameter copies at index 0 */
 	public static MutableMethodImplementation expand(Method method, int extra) {
-		int oldCount = method.getImplementation().getRegisterCount();
-		MethodImplementation old = method.getImplementation();
+		return expand(method, method.getImplementation(), extra);
+	}
+
+	/** As {@link #expand(Method, int)}, for {@code code} with {@code method}'s signature. */
+	public static MutableMethodImplementation expand(Method method, MethodImplementation code, int extra) {
+		int oldCount = code.getRegisterCount();
+		MethodImplementation old = code;
 		MutableMethodImplementation impl = new MutableMethodImplementation(new ImmutableMethodImplementation(
 				oldCount + extra, old.getInstructions(), old.getTryBlocks(), old.getDebugItems()));
 		List<BuilderInstruction32x> copies = new ArrayList<>();

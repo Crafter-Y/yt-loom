@@ -46,6 +46,12 @@ public final class Bridges {
 	}
 
 	// (Lt/Target;) → CallbackInfo
+	public static CallbackInfo second(Object self, String s) {
+		// Recorded as ("second", s); never cancels.
+		calls.add(Arrays.asList("second", s));
+		return new CallbackInfo("second", false);
+	}
+
 	public static CallbackInfo self(Object self) {
 		return handle(new CallbackInfo("self", true), self);
 	}

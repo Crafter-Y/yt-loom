@@ -64,8 +64,8 @@ class EntryInjectorTest {
 	}
 
 	static DexRoundTrip trip(InjectEntry... entries) throws Exception {
-		Map<String, InjectEntry> map = new java.util.HashMap<>();
-		for (InjectEntry e : entries) map.put(e.name(), e);
+		Map<String, List<InjectEntry>> map = new java.util.HashMap<>();
+		for (InjectEntry e : entries) map.computeIfAbsent(e.name(), k -> new java.util.ArrayList<>()).add(e);
 		return DexRoundTrip.run(TARGET, map);
 	}
 
@@ -202,5 +202,37 @@ class EntryInjectorTest {
 		Bridges.toThrow = null;
 		call(trip, target, "guarded");
 		assertEquals(List.of("try"), log(trip));
+	}
+
+	@Test
+	void injectsRunInApplicationOrder() throws Exception {
+		// First a logging inject, then a cancelling one (as a shared mixin and a later patch): like Mixin, the
+		// first applied runs first, so the logger still sees the call.
+		DexRoundTrip trip = trip(
+				DexRoundTrip.entry("withString", "(Ljava/lang/String;)V", false, false, "second",
+						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI),
+				DexRoundTrip.entry("withString", "(Ljava/lang/String;)V", false, true, "withString",
+						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI));
+		Object target = target(trip);
+		Bridges.cancel = true;
+		call(trip, target, "withString", "x");
+		assertEquals(List.of(List.of("second", "x"), List.of(target, "x")), Bridges.calls);
+		assertEquals(List.of(), log(trip), "the cancelling inject still skips the body");
+	}
+
+	@Test
+	void laterInjectExpandsAfterEarlierOne() throws Exception {
+		// store(String) has no locals: the first inject needs none, the second (cancellable) forces an expansion.
+		DexRoundTrip trip = trip(
+				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, false, "second",
+						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI),
+				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, true, "withString",
+						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI));
+		Object target = target(trip);
+		call(trip, target, "store", "kept");
+		assertEquals("kept", trip.loaded.getField("last").get(null));
+		assertEquals(List.of(List.of("second", "kept"), List.of(target, "kept")), Bridges.calls);
+		assertEquals(trip.original.get("store").getImplementation().getRegisterCount() + 1,
+				trip.injected.get("store").getImplementation().getRegisterCount(), "expanded once, by one register");
 	}
 }

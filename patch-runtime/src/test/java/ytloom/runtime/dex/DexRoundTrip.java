@@ -36,7 +36,7 @@ final class DexRoundTrip {
 	}
 
 	/** @param injects target method name → inject (names are unique in the test targets) */
-	static DexRoundTrip run(String source, Map<String, InjectEntry> injects) throws Exception {
+	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects) throws Exception {
 		DexRoundTrip trip = new DexRoundTrip();
 		Path dir = Files.createDirectories(Path.of("build/dex-round-trip"));
 		Path apk = FixtureApk.create(Files.createTempFile(dir, "target", ".apk"),
@@ -49,9 +49,9 @@ final class DexRoundTrip {
 		for (ClassDef cls : new DexBackedDexFile(Opcodes.getDefault(), dex).getClasses()) {
 			List<Method> methods = new ArrayList<>();
 			for (Method m : cls.getMethods()) {
-				InjectEntry inject = injects.get(m.getName());
 				trip.original.put(m.getName(), ImmutableMethod.of(m));
-				Method out = inject == null ? ImmutableMethod.of(m) : EntryInjector.inject(m, inject);
+				Method out = ImmutableMethod.of(m);
+				for (InjectEntry inject : injects.getOrDefault(m.getName(), List.of())) out = EntryInjector.inject(out, inject);
 				trip.injected.put(m.getName(), out);
 				methods.add(out);
 			}
