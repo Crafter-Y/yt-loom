@@ -16,6 +16,7 @@ import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -107,6 +108,10 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Internal
 	public abstract DirectoryProperty getResourceCacheDir();
 
+	/** The warnings found, one per line; {@code reportLoomWarnings} prints them on every build. */
+	@OutputFile
+	public abstract RegularFileProperty getWarningsFile();
+
 	@OutputDirectory
 	public abstract DirectoryProperty getOutputDir();
 
@@ -129,8 +134,12 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				pathMap(getSnapshots().get()), pathMap(getApks().get()), path(getResDir()), getResourcePrefix().get(),
 				getAapt2().isPresent() ? getAapt2().get().getAsFile().toPath() : null,
 				getResourceCacheDir().get().getAsFile().toPath());
+		Path warningsFile = getWarningsFile().get().getAsFile().toPath();
 		try {
-			LoomDataBuilder.build(input, out).forEach(warning -> getLogger().warn("yt-loom: " + warning));
+			Files.write(warningsFile, List.of());
+			Files.write(warningsFile, LoomDataBuilder.build(input, out));
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		} catch (LoomBuildException e) {
 			throw new GradleException("yt-loom found problems in the project:\n" + e.getMessage(), e);
 		}

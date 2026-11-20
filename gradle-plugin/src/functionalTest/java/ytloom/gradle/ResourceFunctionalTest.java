@@ -77,6 +77,17 @@ class ResourceFunctionalTest {
 	}
 
 	@Test
+	void prefixWarningShownWhenUpToDate() {
+		FunctionalProject p = withSdk("prefix-again", Map.of("src/main/res/values/strings.xml", strings("hello")));
+		p.runner("buildLoomData").build();
+
+		BuildResult again = p.runner("buildLoomData").build();
+
+		assertEquals(TaskOutcome.UP_TO_DATE, again.task(":buildLoomData").getOutcome());
+		assertTrue(again.getOutput().contains("string/hello does not start with consumer_"), again.getOutput());
+	}
+
+	@Test
 	void transformCompilesAndShips() throws Exception {
 		FunctionalProject p = MixinFunctionalTest.project("transform", "");
 		p.write("src/main/java/com/example/test/Rename.java", TRANSFORM);

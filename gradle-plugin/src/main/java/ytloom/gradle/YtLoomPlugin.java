@@ -75,7 +75,11 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getAapt2().fileProvider(resolved.map(r -> resDir.getAsFile().isDirectory() ? Aapt2.locate(r.androidJar()).toFile() : null));
 			task.getResourceCacheDir().set(new File(project.getGradle().getGradleUserHomeDir(), "caches/yt-loom/resources"));
 			task.getOutputDir().set(project.getLayout().getBuildDirectory().dir("yt-loom/data"));
+			task.getWarningsFile().set(project.getLayout().getBuildDirectory().file("yt-loom/warnings.txt"));
 		});
+		TaskProvider<ReportLoomWarningsTask> warnings = project.getTasks().register("reportLoomWarnings",
+				ReportLoomWarningsTask.class, task -> task.getWarningsFile().set(data.flatMap(BuildLoomDataTask::getWarningsFile)));
+		data.configure(task -> task.finalizedBy(warnings));
 
 		registerBundleTask(project, "generateRevancedPatch", BackendSpec.REVANCED, "22.0.1", EmbeddedJars.RUNTIME_REVANCED,
 				cacheRoot, data, prefixId);
