@@ -42,6 +42,20 @@ class ReferenceCheckerTest {
 	}
 
 	@Test
+	void checkerFlagsMissingMethodReference() {
+		String body = "Runnable run(Player p) { return p::legacy; }";
+		assertEquals(List.of(), check(body, "1.0.0"));
+		List<String> problems = check(body, "1.1.0");
+		assertEquals(1, problems.size(), problems.toString());
+		assertTrue(problems.get(0).contains("com.example.Player.legacy()V"), problems.get(0));
+	}
+
+	@Test
+	void checkerAcceptsLambdaOfMappedInterface() {
+		assertEquals(List.of(), check("Listener make() { return v -> {}; }", "1.1.0"));
+	}
+
+	@Test
 	void checkerAcceptsPlatformAndKeptNames() {
 		assertEquals(List.of(), check("String run(Player p, KeptName k) { k.keep(); Player.lastPlayed = null; return p.toString(); }", "1.1.0"));
 	}

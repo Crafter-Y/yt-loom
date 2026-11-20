@@ -42,6 +42,8 @@ import java.util.regex.Pattern;
  *   run()V                      method_12     a      -
  * (no name: class_9)            class_9       -      f
  *   (no name: method_11) ()V    method_11     -      a
+ * com/example/Listener (iface)  class_4       g      h
+ *   onEvent(Video)V             method_13     a      b
  * com/example/KeptName          (unmapped, same in both)
  * </pre>
  */
@@ -54,6 +56,7 @@ public final class FixtureWorld {
 			{"class_1", "com/example/Player", "a", "c"},
 			{"class_2", "com/example/Video", "b", "d"},
 			{"class_3", "com/example/Gone", "e", null},
+			{"class_4", "com/example/Listener", "g", "h"},
 			{"class_9", null, null, "f"},
 	};
 
@@ -71,6 +74,7 @@ public final class FixtureWorld {
 			{"class_2", "method_10", "isAd", "()Z", "a", "a"},
 			{"class_3", "method_12", "run", "()V", "a", null},
 			{"class_9", "method_11", null, "()V", null, "a"},
+			{"class_4", "method_13", "onEvent", "(Lclass_2;)V", "a", "b"},
 	};
 
 	private static final String[][] FIELDS = {

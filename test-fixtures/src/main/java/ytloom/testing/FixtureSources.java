@@ -28,6 +28,7 @@ public final class FixtureSources {
 					+ "}\n",
 			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n}\n",
 			"com.example.Gone", "package com.example;\npublic class Gone {\n\tpublic void run() {}\n}\n",
+			"com.example.Listener", "package com.example;\npublic interface Listener {\n\tvoid onEvent(Video video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);
 
 	public static final Map<String, String> OFFICIAL_1_0_0 = Map.of(
@@ -45,6 +46,7 @@ public final class FixtureSources {
 					+ "}\n",
 			"b", "public class b {\n\tpublic boolean a() { return false; }\n}\n",
 			"e", "public class e {\n\tpublic void a() {}\n}\n",
+			"g", "public interface g {\n\tvoid a(b video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);
 
 	public static final Map<String, String> OFFICIAL_1_1_0 = Map.of(
@@ -61,5 +63,6 @@ public final class FixtureSources {
 					+ "}\n",
 			"d", "public class d {\n\tpublic boolean a() { return false; }\n}\n",
 			"f", "public class f {\n\tpublic void a() {}\n}\n",
+			"h", "public interface h {\n\tvoid b(d video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);
 }

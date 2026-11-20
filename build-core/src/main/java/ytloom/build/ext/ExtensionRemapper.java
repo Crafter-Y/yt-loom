@@ -2,6 +2,9 @@ package ytloom.build.ext;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 import ytloom.build.mappings.VersionMappings;
@@ -41,7 +44,7 @@ public final class ExtensionRemapper {
 	 */
 	public static Map<String, byte[]> remap(Map<String, byte[]> namedClasses, VersionMappings mappings, Path namedJar, Path androidJar) {
 		try (Hierarchy hierarchy = new Hierarchy(namedClasses, namedJar)) {
-			Remapper remapper = new Remapper() {
+			Remapper remapper = new Remapper(Opcodes.ASM9) {
 				@Override
 				public String map(String internalName) {
 					return mappings.knowsNamedClass(internalName) ? mappings.toOfficialClass(internalName) : internalName;
@@ -51,6 +54,13 @@ public final class ExtensionRemapper {
 				public String mapMethodName(String owner, String name, String descriptor) {
 					if (name.startsWith("<") || owner.startsWith("[")) return name;
 					return member(owner, name, descriptor, true);
+				}
+
+				/** A lambda or method reference implements its interface's method: that name must be the version's too. */
+				@Override
+				public String mapInvokeDynamicMethodName(String name, String descriptor, Handle bootstrap, Object... arguments) {
+					if (!isLambdaMetafactory(bootstrap) || arguments.length == 0 || !(arguments[0] instanceof Type sam)) return name;
+					return member(Type.getReturnType(descriptor).getInternalName(), name, sam.getDescriptor(), true);
 				}
 
 				@Override
@@ -77,6 +87,10 @@ public final class ExtensionRemapper {
 			});
 			return out;
 		}
+	}
+
+	static boolean isLambdaMetafactory(Handle bootstrap) {
+		return bootstrap.getOwner().equals("java/lang/invoke/LambdaMetafactory");
 	}
 
 	/** Superclasses and interfaces in named space, read lazily from our classes and the named jar. */

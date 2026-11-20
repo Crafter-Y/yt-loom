@@ -1,11 +1,14 @@
 package ytloom.build.ext;
 
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -59,6 +62,17 @@ public final class ReferenceChecker {
 						checkMember(ours, m.owner, m.name, m.desc, true, namedJarClasses, mappings, apk, problems);
 					} else if (insn instanceof FieldInsnNode f && !f.name.startsWith(FieldNames.PREFIX)) {
 						checkMember(ours, f.owner, f.name, f.desc, false, namedJarClasses, mappings, apk, problems);
+					} else if (insn instanceof InvokeDynamicInsnNode indy) {
+						// Method references point at members; a lambda implements its interface's method.
+						for (Object argument : indy.bsmArgs) {
+							if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
+								checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true, namedJarClasses, mappings, apk, problems);
+							}
+						}
+						if (ExtensionRemapper.isLambdaMetafactory(indy.bsm) && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
+							checkMember(ours, Type.getReturnType(indy.desc).getInternalName(), indy.name, sam.getDescriptor(), true,
+									namedJarClasses, mappings, apk, problems);
+						}
 					}
 				}
 			}
