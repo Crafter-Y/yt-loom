@@ -47,7 +47,7 @@ object LoomMorphe {
         runtimes.getOrPut(prefixId) { LoomPatchRuntime(LoomMorphe::class.java.classLoader, prefixId) }
 
     private fun resourceRuntime(prefixId: String) =
-        LoomResourceRuntime(LoomMorphe::class.java.classLoader, prefixId, prefixId)
+        LoomResourceRuntime(LoomMorphe::class.java.classLoader, prefixId, runtime(prefixId).catalog().name())
 
     private fun compatibility(versions: List<String>) = Compatibility(
         packageName = PACKAGE,

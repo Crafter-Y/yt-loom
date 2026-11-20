@@ -39,7 +39,7 @@ class BundleWriterTest {
 		Path catalog = data.resolve(LoomDataCodec.catalogPath(prefix.id()));
 		Files.createDirectories(catalog.getParent());
 		try (Writer w = Files.newBufferedWriter(catalog)) {
-			LoomDataCodec.writeCatalog(new Catalog(prefix.id(), List.of("1.0.0"), PatchClassGeneratorTest.catalog().patches(), false), w);
+			LoomDataCodec.writeCatalog(new Catalog(prefix.id(), "test", List.of("1.0.0"), PatchClassGeneratorTest.catalog().patches(), false), w);
 		}
 		for (Map.Entry<String, byte[]> t : transforms.entrySet()) {
 			Path file = data.resolve("transforms/" + t.getKey() + ".class");

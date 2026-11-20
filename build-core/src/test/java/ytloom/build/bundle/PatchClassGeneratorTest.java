@@ -19,7 +19,7 @@ class PatchClassGeneratorTest {
 	static final ProjectPrefix X = new ProjectPrefix("x", "ytloom/p/x");
 
 	static Catalog catalog() {
-		return new Catalog("x", List.of("1.0.0"), List.of(
+		return new Catalog("x", "x", List.of("1.0.0"), List.of(
 				new PatchEntry("a.HideAds", "Hide ads", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
 				new PatchEntry("b.HideAds", "Hide ads!", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
 				new PatchEntry("c.Digits", "3 dots", "", List.of(), List.of("1.0.0"), List.of()),

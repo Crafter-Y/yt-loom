@@ -37,13 +37,14 @@ public final class LoomDataCodec {
 		return "loom/" + prefixId + "/res.txt";
 	}
 
-	// Catalog: "catalog prefixId", "resources" (only when the bundle adds resources), "versions n v…",
+	// Catalog: "catalog prefixId", "name projectName", "resources" (only when the bundle adds resources), "versions n v…",
 	// "patch id name description n deps… m versions… k transforms…"
 
 	public static void writeCatalog(Catalog catalog, Writer out) throws IOException {
 		List<String> versions = new ArrayList<>(List.of("versions"));
 		addList(versions, catalog.versions());
 		line(out, List.of("catalog", catalog.prefixId()));
+		line(out, List.of("name", catalog.name()));
 		if (catalog.hasResources()) line(out, List.of("resources"));
 		line(out, versions);
 		for (PatchEntry p : catalog.patches()) {
@@ -63,10 +64,14 @@ public final class LoomDataCodec {
 		List<String> versions = List.of();
 		List<PatchEntry> patches = new ArrayList<>();
 		boolean hasResources = false;
+		String name = null;
 		for (Record r : read(in)) {
 			switch (r.kind()) {
 				case "catalog":
 					prefixId = r.next();
+					break;
+				case "name":
+					name = r.next();
 					break;
 				case "resources":
 					hasResources = true;
@@ -82,7 +87,7 @@ public final class LoomDataCodec {
 			}
 		}
 		if (prefixId == null) throw new IOException("catalog record missing");
-		return new Catalog(prefixId, versions, patches, hasResources);
+		return new Catalog(prefixId, name != null ? name : prefixId, versions, patches, hasResources);
 	}
 
 	// Resource index: "file path" and "values path", paths starting with res/

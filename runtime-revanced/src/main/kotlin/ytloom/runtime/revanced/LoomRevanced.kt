@@ -41,7 +41,7 @@ object LoomRevanced {
         runtimes.getOrPut(prefixId) { LoomPatchRuntime(LoomRevanced::class.java.classLoader, prefixId) }
 
     private fun resourceRuntime(prefixId: String) =
-        LoomResourceRuntime(LoomRevanced::class.java.classLoader, prefixId, prefixId)
+        LoomResourceRuntime(LoomRevanced::class.java.classLoader, prefixId, runtime(prefixId).catalog().name())
 
     /** Hidden: detects the version, adds that version's extension classes and widens access. */
     private fun core(prefixId: String): Patch {

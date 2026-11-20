@@ -57,7 +57,7 @@ class LoomPatchRuntimeTest {
 		Path catalog = dir.resolve(LoomDataCodec.catalogPath("p"));
 		Files.createDirectories(catalog.getParent());
 		try (Writer w = Files.newBufferedWriter(catalog)) {
-			LoomDataCodec.writeCatalog(new Catalog("p", List.of("1.0.0", "1.1.0"),
+			LoomDataCodec.writeCatalog(new Catalog("p", "p", List.of("1.0.0", "1.1.0"),
 					List.of(new PatchEntry("hide", "Hide", "", List.of(), List.of("1.0.0", "1.1.0"), List.of())), false), w);
 		}
 		for (String v : List.of("1.0.0", "1.1.0")) {

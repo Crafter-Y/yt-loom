@@ -170,7 +170,7 @@ public final class LoomDataBuilder {
 			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, transforms));
 		}
 		String prefixId = input.prefix().id();
-		write(outDir, prefixId, new Catalog(prefixId, input.versions(), patches, !resources.isEmpty()), outputs);
+		write(outDir, prefixId, new Catalog(prefixId, input.projectName(), input.versions(), patches, !resources.isEmpty()), outputs);
 		writeResources(outDir, prefixId, input.resDir(), resources);
 		Map<String, String> transformRelocation = new LinkedHashMap<>();
 		model.transforms().forEach(t -> transformRelocation.put(t.className(), transformName(input.prefix(), t.className())));

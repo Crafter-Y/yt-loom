@@ -1,9 +1,11 @@
 package ytloom.runtime.res;
 
+import org.w3c.dom.Comment;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.w3c.dom.Text;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -33,6 +35,9 @@ import java.util.Set;
 public final class LoomResourceRuntime {
 	/** Elements in values files that declare nothing. */
 	private static final Set<String> NOT_RESOURCES = new HashSet<>(Arrays.asList("eat-comment", "skip", "public"));
+
+	/** Comment before each merged value, naming the bundle that added it, for conflict messages. */
+	private static final String MARKER = " added by yt-loom bundle ";
 
 	private final ClassLoader resources;
 	private final String prefixId;
@@ -79,9 +84,12 @@ public final class LoomResourceRuntime {
 		Set<String> existing = existingResources(adapter);
 		for (Declared d : declared) {
 			if (existing.contains(d.type + "/" + d.name)) {
+				String other = addedBy(adapter, d.type, d.name);
+				String cause = other != null ? "patch bundle " + other + " already added it."
+						: "the app already has it. YouTube " + version + " does not have it, so another patch bundle or"
+						+ " patch added it.";
 				throw new LoomPatchException("Patch bundle " + bundleName + " cannot add resource " + d.type + "/" + d.name
-						+ " (" + d.path + "): the app already has it. YouTube " + version + " does not have it, so another"
-						+ " patch bundle or patch added it. Resource names must be unique; start them with the project's"
+						+ " (" + d.path + "): " + cause + " Resource names must be unique; start them with the project's"
 						+ " resource prefix.");
 			}
 		}
@@ -95,6 +103,7 @@ public final class LoomResourceRuntime {
 				Element root = doc.getDocumentElement();
 				copyNamespaceDeclarations(valueDocs.get(i).getDocumentElement(), root);
 				for (Element element : resourceElements(valueDocs.get(i))) {
+					root.appendChild(doc.createComment(MARKER + bundleName + " "));
 					root.appendChild(doc.importNode(element, true));
 				}
 				Xml.write(doc, target);
@@ -163,6 +172,38 @@ public final class LoomResourceRuntime {
 		InputStream in = resources.getResourceAsStream(resource);
 		if (in == null) throw new IOException(resource + " is missing");
 		return in;
+	}
+
+	/**
+	 * The yt-loom bundle that added a value, from the marker comment before it; null when no yt-loom bundle did (or it
+	 * is a file resource, which carries no marker).
+	 */
+	private static String addedBy(ResourceAdapter adapter, String type, String name) {
+		File[] dirs = adapter.file("res").listFiles(d -> d.isDirectory() && d.getName().split("-", 2)[0].equals("values"));
+		if (dirs == null) return null;
+		for (File dir : dirs) {
+			File[] files = dir.listFiles((d, n) -> n.endsWith(".xml"));
+			if (files == null) continue;
+			for (File file : files) {
+				Document doc;
+				try {
+					doc = Xml.parse(file);
+				} catch (IOException e) {
+					continue;
+				}
+				for (Element element : resourceElements(doc)) {
+					if (!element.getAttribute("name").equals(name)
+							|| !valueType(element.getTagName(), element.getAttribute("type")).equals(type)) continue;
+					Node previous = element.getPreviousSibling();
+					while (previous instanceof Text && previous.getNodeValue().trim().isEmpty()) previous = previous.getPreviousSibling();
+					if (previous instanceof Comment && previous.getNodeValue().startsWith(MARKER)) {
+						return previous.getNodeValue().substring(MARKER.length()).trim();
+					}
+					return null;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** Prefixes such as {@code xliff:} used by merged elements must stay bound in the app's file. */

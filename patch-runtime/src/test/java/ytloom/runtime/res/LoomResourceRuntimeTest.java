@@ -31,6 +31,10 @@ class LoomResourceRuntimeTest {
 
 	/** Bundle data for prefix "p" adding the given {@code res/...} files; values files are those under values*. */
 	static LoomResourceRuntime runtime(Path dir, Map<String, String> res) throws Exception {
+		return runtime(dir, res, "sample");
+	}
+
+	static LoomResourceRuntime runtime(Path dir, Map<String, String> res, String bundleName) throws Exception {
 		Path root = Files.createDirectories(dir.resolve(LoomDataCodec.resRoot("p")));
 		List<String> files = new ArrayList<>();
 		List<String> values = new ArrayList<>();
@@ -44,7 +48,7 @@ class LoomResourceRuntimeTest {
 			LoomDataCodec.writeResourceIndex(new ResourceIndex(files, values), w);
 		}
 		ClassLoader loader = new URLClassLoader(new URL[]{dir.toUri().toURL()}, LoomResourceRuntimeTest.class.getClassLoader());
-		return new LoomResourceRuntime(loader, "p", "sample");
+		return new LoomResourceRuntime(loader, "p", bundleName);
 	}
 
 	static LoomResourceRuntime transformsOnly(Path dir) throws Exception {
@@ -111,6 +115,19 @@ class LoomResourceRuntimeTest {
 		assertTrue(e.getMessage().contains("sample"), e.getMessage());
 		assertTrue(e.getMessage().contains("YouTube 1.0.0 does not have it"), e.getMessage());
 		assertEquals(before, app.snapshot());
+	}
+
+	@Test
+	void conflictNamesTheOtherYtLoomBundle(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		Map<String, String> res = Map.of("res/values/strings.xml", "<resources><string name=\"loom_x\">X</string></resources>");
+		runtime(tmp.resolve("first"), res, "first-bundle").addResources(app, "1.0.0");
+
+		LoomPatchException e = assertThrows(LoomPatchException.class,
+				() -> runtime(tmp.resolve("second"), res, "second-bundle").addResources(app, "1.0.0"));
+
+		assertTrue(e.getMessage().contains("Patch bundle second-bundle cannot add resource string/loom_x"), e.getMessage());
+		assertTrue(e.getMessage().contains("patch bundle first-bundle already added it"), e.getMessage());
 	}
 
 	@Test

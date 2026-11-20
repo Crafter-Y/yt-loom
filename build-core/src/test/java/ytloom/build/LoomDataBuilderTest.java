@@ -72,6 +72,7 @@ class LoomDataBuilderTest {
 		Path out = build(input(MIXIN));
 		Catalog catalog = catalog(out);
 		assertEquals(PREFIX.id(), catalog.prefixId());
+		assertEquals("hide-ads", catalog.name());
 		assertEquals(List.of("1.0.0", "1.1.0"), catalog.versions());
 		assertEquals(1, catalog.patches().size());
 		assertEquals("hide-ads", catalog.patches().get(0).name());

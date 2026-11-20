@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LoomDataCodecTest {
 	@Test
 	void catalogRoundTrip() throws IOException {
-		Catalog catalog = new Catalog("com_example_x", List.of("1.0.0", "1.1.0"), List.of(
+		Catalog catalog = new Catalog("com_example_x", "Example X", List.of("1.0.0", "1.1.0"), List.of(
 				new PatchEntry("x", "Hide ads", "Tab\there,\nnewline and back\\slash", List.of("shared-0"), List.of("1.0.0", "1.1.0"), List.of()),
 				new PatchEntry("shared-0", null, "", List.of(), List.of("1.1.0"), List.of())), false);
 		StringWriter out = new StringWriter();
@@ -23,7 +23,7 @@ class LoomDataCodecTest {
 
 	@Test
 	void codecRoundTripWithTransformsAndRes() throws IOException {
-		Catalog catalog = new Catalog("p", List.of("1.0.0"), List.of(
+		Catalog catalog = new Catalog("p", "Sample", List.of("1.0.0"), List.of(
 				new PatchEntry("x", "Rename", "", List.of(), List.of("1.0.0"), List.of("t/Rename", "t/Other")),
 				new PatchEntry("y", "Plain", "", List.of(), List.of("1.0.0"), List.of())), true);
 		StringWriter out = new StringWriter();
@@ -31,6 +31,7 @@ class LoomDataCodecTest {
 		Catalog read = LoomDataCodec.readCatalog(new StringReader(out.toString()));
 		assertEquals(catalog, read);
 		assertTrue(read.hasResources());
+		assertEquals("Sample", read.name());
 		assertEquals(List.of("t/Rename", "t/Other"), read.patches().get(0).transforms());
 
 		ResourceIndex index = new ResourceIndex(List.of("res/drawable/a.xml"), List.of("res/values/strings.xml", "res/values-de/strings.xml"));
