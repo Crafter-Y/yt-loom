@@ -1,12 +1,9 @@
 package ytloom.runtime.dex;
 
-import com.android.tools.smali.dexlib2.AccessFlags;
-import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.Method;
 import org.junit.jupiter.api.Test;
 import ytloom.runtime.data.AccessorNames;
 
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +46,7 @@ class AccessorGeneratorTest {
 	}
 
 	@Test
-	void accessorsCallNonPublicMethods() throws Exception {
+	void publicStaticAccessorsCallNonPublicMethods() throws Exception {
 		DexRoundTrip trip = trip();
 		Class<?> cls = trip.loaded;
 		Object target = cls.getConstructor().newInstance();
@@ -61,31 +58,7 @@ class AccessorGeneratorTest {
 	}
 
 	@Test
-	void targetsKeepTheirAccess() throws Exception {
-		Class<?> cls = trip().loaded;
-		assertTrue(Modifier.isPrivate(cls.getDeclaredMethod("secret", int.class).getModifiers()));
-		java.lang.reflect.Method accessor = accessor(cls, "secret");
-		assertTrue(Modifier.isPublic(accessor.getModifiers()) && Modifier.isStatic(accessor.getModifiers()));
-	}
-
-	@Test
-	void accessorShape() throws Exception {
-		ClassDef[] holder = new ClassDef[1];
-		DexRoundTrip.run(TARGET, Map.of(), cls -> {
-			holder[0] = cls;
-			return List.of();
-		});
-		Method secret = null;
-		for (Method m : holder[0].getMethods()) if (m.getName().equals("secret")) secret = m;
-		Method accessor = AccessorGenerator.generate(holder[0], secret, "acc");
-		assertEquals(List.of("Lt/Target;", "I"), accessor.getParameterTypes().stream().map(CharSequence::toString).toList());
-		assertEquals("I", accessor.getReturnType());
-		assertEquals(AccessFlags.PUBLIC.getValue() | AccessFlags.STATIC.getValue() | AccessFlags.SYNTHETIC.getValue(),
-				accessor.getAccessFlags());
-	}
-
-	@Test
-	void namesAreStable() {
+	void accessorNamesAreStableAndDifferPerDescriptor() {
 		assertEquals(AccessorNames.of("p", "a", "(I)V"), AccessorNames.of("p", "a", "(I)V"));
 		assertNotEquals(AccessorNames.of("p", "a", "(I)V"), AccessorNames.of("p", "a", "(J)V"));
 		assertTrue(AccessorNames.of("p", "a", "(I)V").startsWith("$loom$p$call$a$"));

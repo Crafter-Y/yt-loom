@@ -90,7 +90,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void createsMissingQualifierDir(@TempDir Path tmp) throws Exception {
+	void mergeCreatesMissingValuesFile(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of(
 				"res/values-xx-rYY/strings.xml", "<resources><string name=\"loom_a\">X</string></resources>"));
@@ -101,7 +101,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void conflictWritesNothing(@TempDir Path tmp) throws Exception {
+	void conflictFailsBeforeWritingAnything(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 		app.write("res/values-de/other.xml", "<resources><string name=\"loom_x\">from another bundle</string></resources>");
 		Map<String, String> before = app.snapshot();
@@ -131,7 +131,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void fileConflictWithOtherQualifier(@TempDir Path tmp) throws Exception {
+	void fileConflictsWithSameNameUnderOtherQualifier(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 		app.write("res/drawable-hdpi/loom_icon.png", "png");
 		LoomResourceRuntime runtime = runtime(tmp.resolve("data"), Map.of("res/drawable/loom_icon.xml", "<vector/>"));
@@ -191,7 +191,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void setAttributeAndroidNamespace(@TempDir Path tmp) throws Exception {
+	void setAttributeUsesAndroidNamespaceWithoutDuplicates(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 
 		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(SetHeight.class)));
@@ -230,7 +230,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void appendFragment(@TempDir Path tmp) throws Exception {
+	void appendAddsFragmentAsChildren(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 
 		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(AppendFragment.class)));
@@ -249,7 +249,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void transformExceptionWrapped(@TempDir Path tmp) throws Exception {
+	void transformExceptionNamesTransformAndVersion(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 
 		LoomPatchException e = assertThrows(LoomPatchException.class, () ->
@@ -297,7 +297,56 @@ class LoomResourceRuntimeTest {
 		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(WriteOverOpened.class)));
 
 		assertTrue(app.read("res/values/strings.xml").contains("fresh"));
-		transformsOnly(tmp.resolve("data2")).runTransforms(app, "1.0.0", List.of(internal(SetGreeting.class)));
+	}
+
+	public static class SetFrench implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.strings("values-fr").set("loom_hello", "Salut");
+		}
+	}
+
+	@Test
+	void setCreatesMissingStringsFile(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(SetFrench.class)));
+
+		assertTrue(app.read("res/values-fr/strings.xml").contains("<string name=\"loom_hello\">Salut</string>"));
+	}
+
+	public static class MarkDrawable implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			String old = new String(res.readFile("res/drawable/existing.xml"), StandardCharsets.UTF_8);
+			String changed = old.replace("<vector/>", "<vector loom=\"1\"/>");
+			res.writeFile("res/drawable/existing.xml", changed.getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
+	@Test
+	void transformReplacesRawFile(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(MarkDrawable.class)));
+
+		assertEquals("<vector loom=\"1\"/>", app.read("res/drawable/existing.xml"));
+	}
+
+	public static class DeleteLayout implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.delete("res/layout/main.xml");
+		}
+	}
+
+	@Test
+	void transformDeletesFile(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+
+		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(DeleteLayout.class)));
+
+		assertFalse(Files.exists(app.root.resolve("res/layout/main.xml")));
 	}
 
 	public static class RemoveTitle implements ResourceTransformer {
@@ -309,7 +358,7 @@ class LoomResourceRuntimeTest {
 	}
 
 	@Test
-	void removeElementAndString(@TempDir Path tmp) throws Exception {
+	void removesElementAndString(@TempDir Path tmp) throws Exception {
 		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
 
 		transformsOnly(tmp.resolve("data")).runTransforms(app, "1.0.0", List.of(internal(RemoveTitle.class)));

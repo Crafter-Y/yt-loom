@@ -47,12 +47,6 @@ public final class EntryInjector {
 	private EntryInjector() {
 	}
 
-	/** Free registers the injected code of one inject needs at method entry. */
-	public static int requiredLocals(InjectEntry inject) {
-		if (!inject.cancellable()) return 0;
-		return returnType(inject.desc()).equals("V") ? 1 : 2;
-	}
-
 	/** One bridge call; enough to re-emit it. */
 	private static final class Block {
 		final MethodReference bridge;

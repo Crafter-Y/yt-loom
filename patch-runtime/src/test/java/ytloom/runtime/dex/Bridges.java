@@ -40,14 +40,12 @@ public final class Bridges {
 		return ci;
 	}
 
-	// (Lt/Target;Ljava/lang/String;) → CallbackInfo
 	public static CallbackInfo withString(Object self, String s) {
 		return handle(new CallbackInfo("withString", true), self, s);
 	}
 
-	// (Lt/Target;) → CallbackInfo
+	/** Recorded as {@code ("second", s)}; never cancels. */
 	public static CallbackInfo second(Object self, String s) {
-		// Recorded as ("second", s); never cancels.
 		calls.add(Arrays.asList("second", s));
 		return new CallbackInfo("second", false);
 	}
@@ -56,17 +54,14 @@ public final class Bridges {
 		return handle(new CallbackInfo("self", true), self);
 	}
 
-	// () → CallbackInfo
 	public static CallbackInfo none() {
 		return handle(new CallbackInfo("none", true));
 	}
 
-	// (Lt/Target;) → CallbackInfoReturnable
 	public static CallbackInfoReturnable<Object> returnable(Object self) {
 		return handle(new CallbackInfoReturnable<>("returnable", true), self);
 	}
 
-	// (Lt/Target;JDLjava/lang/Object;IJ) → CallbackInfo
 	public static CallbackInfo many(Object self, long a, double b, Object c, int d, long e) {
 		return handle(new CallbackInfo("many", true), self, a, b, c, d, e);
 	}

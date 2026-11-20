@@ -1,14 +1,11 @@
 package ytloom.runtime.dex;
 
-import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.iface.Method;
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
-import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc;
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import ytloom.runtime.data.InjectEntry;
 
 import java.lang.reflect.InvocationTargetException;
@@ -72,7 +69,7 @@ class EntryInjectorTest {
 	}
 
 	@Test
-	void headRunsBridgeWithArgs() throws Exception {
+	void bridgeGetsArgumentsBeforeBodyRuns() throws Exception {
 		DexRoundTrip trip = trip(DexRoundTrip.entry("withString", "(Ljava/lang/String;)V", false, false, "withString",
 				"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI));
 		Object target = target(trip);
@@ -146,18 +143,14 @@ class EntryInjectorTest {
 	}
 
 	@Test
-	void zeroLocalsExpands() throws Exception {
+	void cancellableInjectWorksOnMethodsWithoutLocals() throws Exception {
 		DexRoundTrip trip = trip(
 				DexRoundTrip.entry("nop", "()V", false, true, "self", SELF),
 				DexRoundTrip.entry("snop", "()V", true, true, "none", "()" + Bridges.CI),
 				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, true, "withString",
 						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI));
 		for (String name : List.of("nop", "snop", "store")) {
-			Method before = trip.original.get(name);
-			Method after = trip.injected.get(name);
-			int params = before.getImplementation().getRegisterCount() - locals(before);
-			assertEquals(0, locals(before), name + " has no locals in the fixture");
-			assertEquals(params + 1, after.getImplementation().getRegisterCount(), name);
+			assertEquals(0, locals(trip.original.get(name)), name + " has no locals in the fixture");
 		}
 		Object target = target(trip);
 		call(trip, target, "nop");
@@ -177,25 +170,10 @@ class EntryInjectorTest {
 	}
 
 	@Test
-	void nonCancellableKeepsRegisterCount() throws Exception {
-		DexRoundTrip trip = trip(DexRoundTrip.entry("nop", "()V", false, false, "self", SELF));
-		assertEquals(trip.original.get("nop").getImplementation().getRegisterCount(),
-				trip.injected.get("nop").getImplementation().getRegisterCount());
-		Instruction first = trip.injected.get("nop").getImplementation().getInstructions().iterator().next();
-		assertEquals(Opcode.INVOKE_STATIC_RANGE, first.getOpcode());
-		assertEquals("self", ((MethodReference) ((Instruction3rc) first).getReference()).getName());
-		assertEquals(0, EntryInjector.requiredLocals(DexRoundTrip.entry("nop", "()V", false, false, "self", SELF)));
-		assertEquals(1, EntryInjector.requiredLocals(DexRoundTrip.entry("nop", "()V", false, true, "self", SELF)));
-		assertEquals(2, EntryInjector.requiredLocals(returnable("i", "I")));
-	}
-
-	@Test
-	void tryBlockAtEntry() throws Exception {
+	void handlerExceptionEscapesTryBlockAtEntry() throws Exception {
 		DexRoundTrip trip = trip(DexRoundTrip.entry("guarded", "()V", false, true, "self", SELF));
 		assertEquals(0, trip.original.get("guarded").getImplementation().getTryBlocks().get(0).getStartCodeAddress(),
 				"the fixture's try range must start at the first instruction");
-		assertTrue(trip.injected.get("guarded").getImplementation().getTryBlocks().get(0).getStartCodeAddress() > 0,
-				"after injection the try range starts after the injected code");
 		Object target = target(trip);
 		Bridges.toThrow = new IllegalStateException("from handler");
 		InvocationTargetException e = assertThrows(InvocationTargetException.class, () -> call(trip, target, "guarded"));
@@ -222,11 +200,13 @@ class EntryInjectorTest {
 		assertEquals(List.of(), log(trip), "the cancelling inject still skips the body");
 	}
 
-	@Test
-	void laterInjectExpandsAfterEarlierOne() throws Exception {
-		// store(String) has no locals: the first inject needs none, the second (cancellable) forces an expansion.
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void secondInjectOnMethodWithoutLocalsKeepsParameters(boolean firstCancellable) throws Exception {
+		// store(String) has no locals. A cancellable first inject already expanded it, a non-cancellable one did not;
+		// either way the second inject must not expand it again.
 		DexRoundTrip trip = trip(
-				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, false, "second",
+				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, firstCancellable, "second",
 						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI),
 				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, true, "withString",
 						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI));

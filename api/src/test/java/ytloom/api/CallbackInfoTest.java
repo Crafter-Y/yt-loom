@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CallbackInfoTest {
 	@Test
-	void cancelRequiresCancellable() {
+	void cancelOnNonCancellableThrowsNamingTarget() {
 		CallbackInfo ci = new CallbackInfo("play", false);
 		IllegalStateException e = assertThrows(IllegalStateException.class, ci::cancel);
 		assertTrue(e.getMessage().contains("play"), e.getMessage());
@@ -14,10 +14,10 @@ class CallbackInfoTest {
 	}
 
 	@Test
-	void cancelSetsCancelled() {
+	void cancelMarksCancelled() {
 		CallbackInfo ci = new CallbackInfo("play", true);
 		assertEquals("play", ci.getId());
-		assertTrue(ci.isCancellable());
+		assertFalse(ci.isCancelled());
 		ci.cancel();
 		assertTrue(ci.isCancelled());
 	}
@@ -28,11 +28,15 @@ class CallbackInfoTest {
 		ci.setReturnValue("x");
 		assertTrue(ci.isCancelled());
 		assertEquals("x", ci.getReturnValue());
+	}
+
+	@Test
+	void setReturnValueOnNonCancellableThrows() {
 		assertThrows(IllegalStateException.class, () -> new CallbackInfoReturnable<String>("name", false).setReturnValue("x"));
 	}
 
 	@Test
-	void primitiveGettersDefaultWhenUnset() {
+	void unboxedGettersReturnDefaultsWhenUnset() {
 		CallbackInfoReturnable<Object> ci = new CallbackInfoReturnable<>("volume", true);
 		ci.cancel();
 		assertEquals(0, ci.getReturnValueI());
@@ -47,7 +51,7 @@ class CallbackInfoTest {
 	}
 
 	@Test
-	void primitiveGettersUnbox() {
+	void unboxedGettersReturnSetValue() {
 		CallbackInfoReturnable<Integer> ci = new CallbackInfoReturnable<>("volume", true);
 		ci.setReturnValue(5);
 		assertEquals(5, ci.getReturnValueI());

@@ -2,7 +2,6 @@ package ytloom.runtime.revanced
 
 import app.revanced.patcher.patch.loadPatches
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -86,7 +85,7 @@ class LoadBundleTest {
     }
 
     @Test
-    fun twoBundlesLoadTogether() {
+    fun twoBundlesLoadWithSeparateCorePatches() {
         val a = bundle(ProjectPrefix("a", "ytloom/p/a"))
         val b = bundle(ProjectPrefix("b", "ytloom/p/b"))
         val patches = loadPatches(a, b) { file, e -> throw AssertionError(file.toString(), e) }
@@ -94,7 +93,6 @@ class LoadBundleTest {
         val byFile = patches.patchesByFile
         val coreA = byFile.getValue(a).single().dependencies.single { it.name == null }
         val coreB = byFile.getValue(b).single().dependencies.single { it.name == null }
-        assertNotNull(coreA)
         assertNotSame(coreA, coreB)
     }
 

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoomResourcesTest {
 	@Test
-	void idLooksUpAndCaches() {
+	void idIsLookedUpOnceThenCached() {
 		Resources resources = new Resources(Map.of("string/loomtest_cached", 0x7f010001));
 		Context context = new Context(resources, "app.test");
 
@@ -24,7 +24,7 @@ class LoomResourcesTest {
 	}
 
 	@Test
-	void idZeroThrows() {
+	void missingResourceThrowsNamingIt() {
 		Context context = new Context(new Resources(Map.of()), "app.test");
 
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,

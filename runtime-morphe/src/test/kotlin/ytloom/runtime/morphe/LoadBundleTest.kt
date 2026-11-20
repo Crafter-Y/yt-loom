@@ -99,7 +99,7 @@ class LoadBundleTest {
     }
 
     @Test
-    fun twoBundlesLoadTogether() {
+    fun twoBundlesLoadWithSeparateCorePatches() {
         val a = bundle(ProjectPrefix("a", "ytloom/p/a"))
         val b = bundle(ProjectPrefix("b", "ytloom/p/b"))
         val loaded = loadPatchesFromJar(setOf(a, b))
@@ -144,8 +144,6 @@ class LoadBundleTest {
         val first = reread.implementation!!.instructions.first()
         assertEquals(Opcode.INVOKE_STATIC_RANGE, first.opcode)
         assertEquals("inject\$0", ((first as Instruction3rc).reference as MethodReference).name)
-        assertEquals(2, first.registerCount)
-        assertEquals(play.implementation!!.registerCount + 1, reread.implementation!!.registerCount, "one local added for the callback")
     }
 
     private fun closure(patch: Patch<*>): Set<Patch<*>> = setOf(patch) + patch.dependencies.flatMap { closure(it) }

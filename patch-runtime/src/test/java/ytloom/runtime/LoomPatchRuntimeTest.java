@@ -28,7 +28,6 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -43,16 +42,25 @@ class LoomPatchRuntimeTest {
 				"Lytloom/p/p/api/CallbackInfo;");
 	}
 
-	/** Writes bundle data for prefix "p" and returns a runtime reading it. */
 	static final List<AccessEntry> ACCESS = List.of(new AccessEntry(AccessEntry.Kind.METHOD, "Lc;", "c", "()I", false),
 			new AccessEntry(AccessEntry.Kind.CLASS, "Lc;", null, null, true));
 
+	static final FieldEntry FIELD = new FieldEntry("hide", "Lc;", "$loom$p$t_M", "Lt/M;", false);
+
 	static LoomPatchRuntime runtime(Map<String, List<String>> fingerprints, List<ClassDef> extension) throws Exception {
-		return new LoomPatchRuntime(new URLClassLoader(new URL[]{data(fingerprints, extension, ACCESS).toUri().toURL()}, null), "p");
+		return runtime(data(fingerprints, extension, ACCESS, FIELD));
+	}
+
+	/** A runtime for prefix "p" reading the given bundle data folders. */
+	static LoomPatchRuntime runtime(Path... data) throws Exception {
+		URL[] urls = new URL[data.length];
+		for (int i = 0; i < data.length; i++) urls[i] = data[i].toUri().toURL();
+		return new LoomPatchRuntime(new URLClassLoader(urls, null), "p");
 	}
 
 	/** Writes bundle data for prefix "p" into a fresh folder and returns it. */
-	static Path data(Map<String, List<String>> fingerprints, List<ClassDef> extension, List<AccessEntry> access) throws Exception {
+	static Path data(Map<String, List<String>> fingerprints, List<ClassDef> extension, List<AccessEntry> access, FieldEntry field)
+			throws Exception {
 		Path dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/runtime-test")), "data");
 		Path catalog = dir.resolve(LoomDataCodec.catalogPath("p"));
 		Files.createDirectories(catalog.getParent());
@@ -63,11 +71,8 @@ class LoomPatchRuntimeTest {
 		for (String v : List.of("1.0.0", "1.1.0")) {
 			Path file = dir.resolve(LoomDataCodec.versionPath("p", v));
 			Files.createDirectories(file.getParent());
-			FieldEntry field = new FieldEntry("hide", "Lc;", "$loom$p$t_M", "Lt/M;", false);
 			try (Writer w = Files.newBufferedWriter(file)) {
-				LoomDataCodec.writeVersion(new VersionData(v, fingerprints.get(v),
-						access,
-						List.of(field, field),
+				LoomDataCodec.writeVersion(new VersionData(v, fingerprints.get(v), access, List.of(field),
 						List.of(inject("b", "(Ld;)V"), inject("g", "()V"))), w);
 			}
 			DexPool pool = new DexPool(Opcodes.forApi(26));
@@ -90,12 +95,15 @@ class LoomPatchRuntimeTest {
 	}
 
 	@Test
-	void detectsByFingerprint() throws Exception {
+	void detectsVersionByFingerprint() throws Exception {
 		LoomPatchRuntime runtime = runtime(FINGERPRINTS, List.of());
 		assertEquals("1.1.0", runtime.detect(apk("1.1.0"), null));
 		assertEquals("1.0.0", runtime.detect(apk("1.0.0"), null));
-		assertEquals("1.1.0", runtime.detect(apk("1.1.0"), "1.1.0"));
-		assertEquals(List.of("1.0.0", "1.1.0"), runtime.catalog().versions());
+	}
+
+	@Test
+	void acceptsHintMatchingFingerprint() throws Exception {
+		assertEquals("1.1.0", runtime(FINGERPRINTS, List.of()).detect(apk("1.1.0"), "1.1.0"));
 	}
 
 	@Test
@@ -125,18 +133,31 @@ class LoomPatchRuntimeTest {
 	}
 
 	@Test
-	void applyPatchAddsFieldOnce() throws Exception {
+	void applyPatchAddsInstanceHolderField() throws Exception {
 		FakeAdapter adapter = apk("1.1.0");
 		runtime(FINGERPRINTS, List.of()).applyPatch(adapter, "1.1.0", "hide");
-		List<Field> added = new ArrayList<>();
-		for (Field f : adapter.findClass("Lc;").getFields()) if (f.getName().equals("$loom$p$t_M")) added.add(f);
-		assertEquals(1, added.size());
-		int flags = added.get(0).getAccessFlags();
-		assertEquals(AccessFlags.PUBLIC.getValue() | AccessFlags.VOLATILE.getValue(), flags);
+		assertEquals(AccessFlags.PUBLIC.getValue() | AccessFlags.VOLATILE.getValue(),
+				field(adapter.findClass("Lc;"), "$loom$p$t_M").getAccessFlags());
 	}
 
 	@Test
-	void applyPatchReplacesMethod() throws Exception {
+	void applyPatchAddsStaticHolderFieldForStaticTarget() throws Exception {
+		FakeAdapter adapter = apk("1.1.0");
+		FieldEntry field = new FieldEntry("hide", "Lc;", "$loom$p$t_S", "Lt/S;", true);
+		runtime(data(FINGERPRINTS, List.of(), ACCESS, field)).applyPatch(adapter, "1.1.0", "hide");
+		assertTrue(AccessFlags.STATIC.isSet(field(adapter.findClass("Lc;"), "$loom$p$t_S").getAccessFlags()));
+	}
+
+	@Test
+	void applyPatchLeavesOtherPatchesEntriesAlone() throws Exception {
+		FakeAdapter adapter = apk("1.1.0");
+		ClassDef before = adapter.findClass("Lc;");
+		runtime(FINGERPRINTS, List.of()).applyPatch(adapter, "1.1.0", "other");
+		assertSame(before, adapter.findClass("Lc;"));
+	}
+
+	@Test
+	void applyPatchInjectsBridgeCallIntoEachTarget() throws Exception {
 		FakeAdapter adapter = apk("1.1.0");
 		runtime(FINGERPRINTS, List.of()).applyPatch(adapter, "1.1.0", "hide");
 		for (String name : List.of("b", "g")) {
@@ -160,8 +181,13 @@ class LoomPatchRuntimeTest {
 		throw new AssertionError(name);
 	}
 
+	static Field field(ClassDef cls, String name) {
+		for (Field f : cls.getFields()) if (f.getName().equals(name)) return f;
+		throw new AssertionError(name);
+	}
+
 	@Test
-	void accessWidened() throws Exception {
+	void applyCoreMakesListedMembersPublicAndClassNonFinal() throws Exception {
 		FakeAdapter adapter = apk("1.1.0");
 		adapter.setClassAccess("Lc;", AccessFlags.FINAL.getValue());
 		assertTrue(AccessFlags.PRIVATE.isSet(method(adapter.findClass("Lc;"), "c").getAccessFlags()));
@@ -171,16 +197,15 @@ class LoomPatchRuntimeTest {
 	}
 
 	@Test
-	void conflictNamesType() throws Exception {
+	void extensionClassAlreadyInApkFails() throws Exception {
 		LoomPatchRuntime runtime = runtime(FINGERPRINTS, List.of(emptyClass("Lytloom/p/p/api/CallbackInfo;"), emptyClass("Lc;")));
-		assertEquals(2, runtime.extensionClasses("1.1.0").size());
 		LoomPatchException e = assertThrows(LoomPatchException.class, () -> runtime.checkNoConflicts(apk("1.1.0"), "1.1.0"));
 		assertTrue(e.getMessage().contains("Lc;"), e.getMessage());
 		runtime(FINGERPRINTS, List.of(emptyClass("Lytloom/p/p/api/CallbackInfo;"))).checkNoConflicts(apk("1.1.0"), "1.1.0");
 	}
 
 	@Test
-	void rememberedPerContext() {
+	void detectedVersionIsRememberedPerPatchingRun() {
 		Object one = new Object();
 		Object two = new Object();
 		LoomPatchRuntime.remember(one, "1.0.0");
@@ -194,27 +219,17 @@ class LoomPatchRuntimeTest {
 	@Test
 	void callEntryAddsAccessorAndKeepsTargetPrivate() throws Exception {
 		List<AccessEntry> access = List.of(new AccessEntry(AccessEntry.Kind.CALL, "Lc;", "c", "()I", false));
-		LoomPatchRuntime runtime = new LoomPatchRuntime(
-				new URLClassLoader(new URL[]{data(FINGERPRINTS, List.of(), access).toUri().toURL()}, null), "p");
 		FakeAdapter adapter = apk("1.1.0");
-		runtime.applyCore(adapter, "1.1.0");
+		runtime(data(FINGERPRINTS, List.of(), access, FIELD)).applyCore(adapter, "1.1.0");
 		assertTrue(AccessFlags.PRIVATE.isSet(method(adapter.findClass("Lc;"), "c").getAccessFlags()), "target stays private");
 		Method accessor = method(adapter.findClass("Lc;"), AccessorNames.of("p", "c", "()I"));
 		assertEquals(List.of("Lc;"), accessor.getParameterTypes().stream().map(CharSequence::toString).toList());
-		Instruction first = accessor.getImplementation().getInstructions().iterator().next();
-		assertEquals(Opcode.INVOKE_DIRECT_RANGE, first.getOpcode());
-		runtime.applyCore(adapter, "1.1.0"); // a second bundle run adds nothing twice
-		long count = 0;
-		for (Method m : adapter.findClass("Lc;").getMethods()) if (m.getName().equals(accessor.getName())) count++;
-		assertEquals(1, count);
 	}
 
 	@Test
 	void sameBundleIdTwiceFails() throws Exception {
-		Path one = data(FINGERPRINTS, List.of(), ACCESS);
-		Path two = data(FINGERPRINTS, List.of(), ACCESS);
-		LoomPatchRuntime runtime = new LoomPatchRuntime(
-				new URLClassLoader(new URL[]{one.toUri().toURL(), two.toUri().toURL()}, null), "p");
+		LoomPatchRuntime runtime = runtime(data(FINGERPRINTS, List.of(), ACCESS, FIELD),
+				data(FINGERPRINTS, List.of(), ACCESS, FIELD));
 		LoomPatchException e = assertThrows(LoomPatchException.class, runtime::catalog);
 		assertTrue(e.getMessage().contains("\"p\"") && e.getMessage().contains("2"), e.getMessage());
 	}

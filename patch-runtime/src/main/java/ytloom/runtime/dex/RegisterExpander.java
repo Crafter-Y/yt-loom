@@ -22,12 +22,7 @@ public final class RegisterExpander {
 	private RegisterExpander() {
 	}
 
-	/** @return a copy of {@code method}'s code with {@code extra} more registers and the parameter copies at index 0 */
-	public static MutableMethodImplementation expand(Method method, int extra) {
-		return expand(method, method.getImplementation(), extra);
-	}
-
-	/** As {@link #expand(Method, int)}, for {@code code} with {@code method}'s signature. */
+	/** A copy of {@code method}'s {@code code} with {@code extra} more registers and the parameter copies at index 0. */
 	public static MutableMethodImplementation expand(Method method, MethodImplementation code, int extra) {
 		int oldCount = code.getRegisterCount();
 		MethodImplementation old = code;
