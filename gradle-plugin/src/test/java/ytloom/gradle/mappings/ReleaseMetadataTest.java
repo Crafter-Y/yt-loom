@@ -15,7 +15,7 @@ class ReleaseMetadataTest {
 	Path tmp;
 
 	@Test
-	void readsFixture() {
+	void readsBuildCompileVersionAndApkSums() {
 		ReleaseMetadata metadata = ReleaseMetadata.read(FixtureRelease.resourceDir().resolve("yt-mappings-1.0.0+build.3.json"));
 		assertEquals(Set.of("1.0.0", "0.9.0"), metadata.apkMd5ByVersion().keySet());
 		assertEquals("00000000000000000000000000000100", metadata.apkMd5ByVersion().get("1.0.0"));

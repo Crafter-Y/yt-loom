@@ -47,6 +47,17 @@ class MavenMappingsSourceTest {
 	}
 
 	@Test
+	void pinnedBuildMissingFromRepositoryFails() {
+		Path repo = tmp.resolve("repo");
+		MavenLayout.publish(FixtureRelease.resourceDir(), repo, FixtureRelease.BUILD);
+		Project project = ProjectBuilder.builder().build();
+
+		GradleException e = assertThrows(GradleException.class, () -> new MavenMappingsSource(project, repo.toUri())
+				.fetch(MappingsBuild.parse("1.0.0+build.4"), List.of("1.0.0")));
+		assertTrue(e.getMessage().contains("mappings build 1.0.0+build.4"), e.getMessage());
+	}
+
+	@Test
 	void latestWithoutBuildFails() {
 		Project project = ProjectBuilder.builder().build();
 

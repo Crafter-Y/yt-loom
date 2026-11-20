@@ -42,7 +42,7 @@ class ResourceFunctionalTest {
 	}
 
 	@Test
-	void bundleContainsResources() throws Exception {
+	void bothBundlesContainTheResources() throws Exception {
 		FunctionalProject p = withSdk("res", Map.of(
 				"src/main/res/drawable/consumer_icon.xml", "<vector/>",
 				"src/main/res/values/strings.xml", strings("consumer_hello")));
@@ -58,7 +58,7 @@ class ResourceFunctionalTest {
 	}
 
 	@Test
-	void clashFailsBuild() {
+	void resourceNameExistingInYoutubeFailsBuild() {
 		FunctionalProject p = withSdk("clash", Map.of("src/main/res/values/strings.xml", strings("app_name")));
 
 		BuildResult result = p.runner("buildLoomData").buildAndFail();
@@ -67,28 +67,19 @@ class ResourceFunctionalTest {
 	}
 
 	@Test
-	void prefixWarningShown() {
+	void prefixWarningShownOnEveryBuild() {
 		FunctionalProject p = withSdk("prefix", Map.of("src/main/res/values/strings.xml", strings("hello")));
 
-		BuildResult result = p.runner("buildLoomData").build();
-
-		assertEquals(TaskOutcome.SUCCESS, result.task(":buildLoomData").getOutcome());
-		assertTrue(result.getOutput().contains("string/hello does not start with consumer_"), result.getOutput());
-	}
-
-	@Test
-	void prefixWarningShownWhenUpToDate() {
-		FunctionalProject p = withSdk("prefix-again", Map.of("src/main/res/values/strings.xml", strings("hello")));
-		p.runner("buildLoomData").build();
-
+		BuildResult first = p.runner("buildLoomData").build();
 		BuildResult again = p.runner("buildLoomData").build();
 
+		assertTrue(first.getOutput().contains("string/hello does not start with consumer_"), first.getOutput());
 		assertEquals(TaskOutcome.UP_TO_DATE, again.task(":buildLoomData").getOutcome());
 		assertTrue(again.getOutput().contains("string/hello does not start with consumer_"), again.getOutput());
 	}
 
 	@Test
-	void transformCompilesAndShips() throws Exception {
+	void transformShipsAsPatchCodeNotInTheExtension() throws Exception {
 		FunctionalProject p = MixinFunctionalTest.project("transform", "");
 		p.write("src/main/java/com/example/test/Rename.java", TRANSFORM);
 
@@ -105,15 +96,5 @@ class ResourceFunctionalTest {
 			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin;"), classes.toString());
 			assertFalse(classes.contains("Lcom/example/test/Rename;"), classes.toString());
 		}
-	}
-
-	@Test
-	void noResNoAapt2Needed() {
-		// The default functional project's SDK has android.jar but no build-tools.
-		FunctionalProject p = MixinFunctionalTest.project("nores", "");
-
-		BuildResult result = p.runner("generateRevancedPatch").build();
-
-		assertEquals(TaskOutcome.SUCCESS, result.task(":generateRevancedPatch").getOutcome());
 	}
 }

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MappingsBuildTest {
 	@Test
-	void roundTrip() {
+	void parsesVersionAndBuildNumber() {
 		MappingsBuild build = MappingsBuild.parse("20.21.37+build.12");
 		assertEquals("20.21.37", build.version());
 		assertEquals("12", build.build());

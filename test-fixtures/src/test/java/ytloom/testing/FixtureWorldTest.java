@@ -31,7 +31,7 @@ class FixtureWorldTest {
 	}
 
 	@Test
-	void matchesTable() throws Exception {
+	void apksAndNamedJarFollowTheTable() throws Exception {
 		assertEquals(List.of("1.0.0", "1.1.0"), WORLD.versions());
 		assertTrue(hasMethod(cls("1.0.0", "La;").orElseThrow(), "a", "(Lb;)V"));
 		assertTrue(hasMethod(cls("1.1.0", "Lc;").orElseThrow(), "b", "(Ld;)V"));

@@ -24,7 +24,7 @@ class ExtensionValidationTest {
 	}
 
 	@Test
-	void compileVersionMustBeConfigured() {
+	void compileVersionOutsideVersionsFails() {
 		YtLoomExtension ext = extension();
 		ext.getVersions().set(List.of("20.21.37", "20.30.1"));
 		ext.getCompileVersion().set("1.0.0");

@@ -34,7 +34,7 @@ class LocalMappingsSourceTest {
 	}
 
 	@Test
-	void missingVersionListsAvailable() {
+	void versionWithoutSnapshotFailsListingAvailable() {
 		FixtureRelease.copyTo(tmp.resolve("build/release-assets"));
 		GradleException e = assertThrows(GradleException.class, () ->
 				new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), List.of("1.0.0", "20.40.1")));
@@ -50,7 +50,7 @@ class LocalMappingsSourceTest {
 	}
 
 	@Test
-	void availableBuildOfTheFolder() {
+	void unpinnedUsesTheFolderBuild() {
 		FixtureRelease.copyTo(tmp.resolve("build/release-assets"));
 		assertEquals(MappingsBuild.parse(FixtureRelease.BUILD), new LocalMappingsSource(tmp).availableBuild());
 	}

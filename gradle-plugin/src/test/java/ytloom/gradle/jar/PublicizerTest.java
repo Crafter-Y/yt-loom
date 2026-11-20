@@ -26,7 +26,7 @@ class PublicizerTest {
 	Path tmp;
 
 	@Test
-	void makesPrivateMembersPublic() throws Exception {
+	void makesClassesMembersAndInnerClassesPublicKeepingFinal() throws Exception {
 		Path in = tmp.resolve("in.jar");
 		try (OutputStream out = Files.newOutputStream(in); ZipOutputStream zip = new ZipOutputStream(out)) {
 			zip.putNextEntry(new ZipEntry("com/example/Outer.class"));

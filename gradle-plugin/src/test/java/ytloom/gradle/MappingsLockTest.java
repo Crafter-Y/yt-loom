@@ -15,7 +15,7 @@ class MappingsLockTest {
 	Path tmp;
 
 	@Test
-	void roundTrip() throws Exception {
+	void readsBackTheWrittenBuild() throws Exception {
 		Path lock = tmp.resolve("yt-loom.lock");
 		assertEquals(Optional.empty(), MappingsLock.read(lock));
 		MappingsLock.write(lock, MappingsBuild.parse("20.21.37+build.12"));

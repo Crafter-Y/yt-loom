@@ -13,7 +13,7 @@ class YoutubeVersionTest {
 	}
 
 	@Test
-	void rejectsGarbage() {
+	void rejectsNonNumericVersion() {
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> YoutubeVersion.parse("20.x"));
 		assertTrue(e.getMessage().contains("20.x"), e.getMessage());
 	}

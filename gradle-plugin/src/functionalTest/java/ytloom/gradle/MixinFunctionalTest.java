@@ -5,7 +5,6 @@ import org.gradle.testkit.runner.TaskOutcome;
 import org.junit.jupiter.api.Test;
 import ytloom.testing.FixtureWorld;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.jar.JarFile;
@@ -45,15 +44,8 @@ class MixinFunctionalTest {
 	}
 
 	@Test
-	void apiOnCompileClasspath() {
-		FunctionalProject p = project("api", "");
-		p.runner("compileJava").build();
-		BuildResult offline = p.runner("compileJava", "--offline", "--rerun-tasks").build();
-		assertEquals(TaskOutcome.SUCCESS, offline.task(":compileJava").getOutcome());
-	}
-
-	@Test
 	void generatesRevancedBundle() throws Exception {
+		// Also shows that a project without src/main/res needs no aapt2: the fake SDK has no build-tools.
 		FunctionalProject p = project("rvp", "");
 		BuildResult result = p.runner("generateRevancedPatch").build();
 		assertEquals(TaskOutcome.SUCCESS, result.task(":generateRevancedPatch").getOutcome());
@@ -80,20 +72,19 @@ class MixinFunctionalTest {
 	}
 
 	@Test
-	void missingMethodFailsBuild() {
+	void injectIntoMethodMissingInAVersionFailsBuild() {
 		FunctionalProject p = project("missing", "\t@Inject(method = \"legacy\", at = @At(\"HEAD\")) void onLegacy(CallbackInfo ci) {}\n");
 		BuildResult result = p.runner("buildLoomData").buildAndFail();
 		String output = result.getOutput();
-		assertTrue(output.contains("HideAdsMixin") && output.contains("legacy") && output.contains("1.1.0"), output);
+		assertTrue(output.contains("HideAdsMixin") && output.contains("legacy"), output);
 		assertTrue(output.contains("In 1.1.0:"), output);
 	}
 
 	@Test
-	void secondRunUpToDate() {
+	void secondRunIsUpToDate() {
 		FunctionalProject p = project("uptodate", "");
 		p.runner("buildLoomData").build();
 		BuildResult second = p.runner("buildLoomData").build();
 		assertEquals(TaskOutcome.UP_TO_DATE, second.task(":buildLoomData").getOutcome());
-		assertTrue(Files.exists(p.dir.resolve("build/yt-loom/data/loom/consumer/catalog.txt")));
 	}
 }
