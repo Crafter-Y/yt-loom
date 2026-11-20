@@ -13,18 +13,52 @@ sourceSets {
 configurations {
 	functionalTestImplementation.extendsFrom testImplementation
 	functionalTestRuntimeOnly.extendsFrom testRuntimeOnly
+	// Jars the plugin ships inside itself: the api for consumers' compileOnly, the patch-time runtimes for bundles.
+	embedded {
+		canBeConsumed = false
+		canBeResolved = true
+		transitive = false
+	}
 }
 
 dependencies {
 	implementation "com.google.code.gson:gson:${gson_version}"
 	implementation "com.github.Crafter-Y.yt-re:named-jar:${named_jar_version}"
 	implementation "org.ow2.asm:asm:${asm_version}"
+	implementation project(':build-core')
+
+	embedded project(':api')
+	embedded project(':patch-runtime')
+	embedded project(':runtime-revanced')
+	embedded project(':runtime-morphe')
 
 	testImplementation project(":test-fixtures")
 	testImplementation "com.android.tools:r8:${r8_version}"
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// ytloom/embedded/<module>.jar plus ytloom/embedded/version.txt (the plugin version, used as the api module version).
+def embeddedVersion = project.version.toString()
+def generatedResources = layout.buildDirectory.dir('generated/embedded-version')
+def writeEmbeddedVersion = tasks.register('writeEmbeddedVersion') {
+	def out = generatedResources
+	inputs.property('version', embeddedVersion)
+	outputs.dir(out)
+	doLast {
+		def file = out.get().file('ytloom/embedded/version.txt').asFile
+		file.parentFile.mkdirs()
+		file.text = embeddedVersion
+	}
+}
+sourceSets.main.resources.srcDir(writeEmbeddedVersion)
+
+tasks.named('processResources') {
+	from(configurations.embedded) {
+		into 'ytloom/embedded'
+		rename { String name -> name.replace("-${embeddedVersion}.jar", '.jar') }
+	}
 }
 
 gradlePlugin {

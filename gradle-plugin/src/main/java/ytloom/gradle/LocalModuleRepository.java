@@ -33,9 +33,16 @@ public final class LocalModuleRepository {
 
 	/** Installs the named jar; returns its dependency notation {@code yt-loom:youtube-named:<version>+<hash>}. */
 	public String install(Path jar, String version, String mappingsHash) {
-		String moduleVersion = version + "+" + mappingsHash;
-		Path dir = repoRoot.resolve(GROUP).resolve(NAMED_MODULE).resolve(moduleVersion);
-		String base = NAMED_MODULE + "-" + moduleVersion;
+		return installModule(GROUP, NAMED_MODULE, version + "+" + mappingsHash, jar);
+	}
+
+	/**
+	 * Installs {@code jar} as module {@code group:name:version} (Maven layout, {@code group} without dots); returns its
+	 * dependency notation.
+	 */
+	public String installModule(String group, String name, String moduleVersion, Path jar) {
+		Path dir = repoRoot.resolve(group.replace('.', '/')).resolve(name).resolve(moduleVersion);
+		String base = name + "-" + moduleVersion;
 		try {
 			Files.createDirectories(dir);
 			Path target = dir.resolve(base + ".jar");
@@ -60,8 +67,8 @@ public final class LocalModuleRepository {
 					Files.writeString(tmp, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
 							+ "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n"
 							+ "  <modelVersion>4.0.0</modelVersion>\n"
-							+ "  <groupId>" + GROUP + "</groupId>\n"
-							+ "  <artifactId>" + NAMED_MODULE + "</artifactId>\n"
+							+ "  <groupId>" + group + "</groupId>\n"
+							+ "  <artifactId>" + name + "</artifactId>\n"
 							+ "  <version>" + moduleVersion + "</version>\n"
 							+ "</project>\n");
 					placeUnlessPresent(tmp, pom, Files::isRegularFile);
@@ -70,9 +77,9 @@ public final class LocalModuleRepository {
 				}
 			}
 		} catch (IOException e) {
-			throw new UncheckedIOException("Could not install the named jar into " + repoRoot, e);
+			throw new UncheckedIOException("Could not install " + name + " into " + repoRoot, e);
 		}
-		return GROUP + ":" + NAMED_MODULE + ":" + moduleVersion;
+		return group + ":" + name + ":" + moduleVersion;
 	}
 
 	private static boolean sameSize(Path file, long size) throws IOException {

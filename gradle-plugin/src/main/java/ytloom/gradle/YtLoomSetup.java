@@ -100,6 +100,10 @@ public final class YtLoomSetup {
 		String notation = repository.install(namedJar, compileVersion, NamedJarCache.mappingsHash(files.merged()));
 		project.getDependencies().add("compileOnly", notation);
 
+		// The mixin api (annotations, CallbackInfo), shipped inside the plugin.
+		project.getDependencies().add("compileOnly", repository.installModule(LocalModuleRepository.GROUP, "api",
+				EmbeddedJars.pluginVersion(), EmbeddedJars.extract(cacheRoot, EmbeddedJars.API)));
+
 		// 7. Android platform classes.
 		Path androidJar = AndroidSdk.androidJar(project, extension.getCompileSdk().get());
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));
