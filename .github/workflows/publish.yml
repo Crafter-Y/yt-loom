@@ -1,0 +1,27 @@
+name: Publish
+
+# Manual only: nothing is published until someone runs this.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # PACKAGES_TOKEN: a token with read:packages (yt-re's and the patchers' packages; GITHUB_TOKEN cannot read other
+      # owners' packages) and write:packages (this repository's).
+      - name: Build and publish
+        run: ./gradlew build publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}

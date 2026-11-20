@@ -2,13 +2,29 @@ rootProject.name = 'yt-loom'
 
 dependencyResolutionManagement {
 	repositories {
-		// Published locally: the yt-re named-jar library (until it is on JitPack) and the two patchers, built from
-		// their release commits (part 2 prerequisites).
+		// Published locally: the yt-re named-jar library and the two patchers, built from their release commits (part 2
+		// prerequisites).
 		mavenLocal {
 			content {
 				includeGroup 'com.github.Crafter-Y.yt-re'
 				includeGroup 'app.revanced'
 				includeGroup 'app.morphe'
+			}
+		}
+		// The same modules from GitHub Packages, for CI. GitHub Packages needs a token even for public packages: gpr.user
+		// and gpr.key in ~/.gradle/gradle.properties, or GITHUB_ACTOR and GITHUB_TOKEN.
+		[
+				'https://maven.pkg.github.com/Crafter-Y/yt-re'          : 'com.github.Crafter-Y.yt-re',
+				'https://maven.pkg.github.com/revanced/revanced-patcher': 'app.revanced',
+				'https://maven.pkg.github.com/MorpheApp/morphe-patcher' : 'app.morphe',
+		].each { repoUrl, repoGroup ->
+			maven {
+				url = repoUrl
+				credentials {
+					username = providers.gradleProperty('gpr.user').orElse(providers.environmentVariable('GITHUB_ACTOR')).getOrNull()
+					password = providers.gradleProperty('gpr.key').orElse(providers.environmentVariable('GITHUB_TOKEN')).getOrNull()
+				}
+				content { includeGroup repoGroup }
 			}
 		}
 		mavenCentral()

@@ -1,26 +1,20 @@
 package ytloom.gradle;
 
 import org.gradle.api.DefaultTask;
-import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.work.DisableCachingByDefault;
-import ytloom.gradle.mappings.MappingsBuild;
 
-import java.net.URI;
-
-/** Resolves the latest mappings build of the compile version and rewrites {@code yt-loom.lock}. */
-@DisableCachingByDefault(because = "Asks GitHub for the latest release every time")
+/**
+ * Reports the mappings build {@code yt-loom.lock} now pins. The work happens in the plugin's setup, which runs before
+ * any task: when this task is requested, setup ignores the lock, resolves the latest build without Gradle's cache of
+ * version listings and rewrites the lock.
+ */
+@DisableCachingByDefault(because = "Only reports what setup resolved")
 public abstract class RefreshMappingsTask extends DefaultTask {
-	@Input
-	public abstract Property<String> getRepository();
-
-	@Input
-	public abstract Property<String> getCompileVersion();
-
 	@Input
 	@Optional
 	public abstract Property<String> getPinnedMappings();
@@ -28,14 +22,8 @@ public abstract class RefreshMappingsTask extends DefaultTask {
 	@Input
 	public abstract Property<Boolean> getLocalSource();
 
-	@Input
-	public abstract Property<String> getApi();
-
 	@Internal
-	public abstract Property<String> getToken();
-
-	@Internal
-	public abstract RegularFileProperty getLockFile();
+	public abstract Property<String> getResolvedBuild();
 
 	public RefreshMappingsTask() {
 		setGroup("yt-loom");
@@ -47,15 +35,10 @@ public abstract class RefreshMappingsTask extends DefaultTask {
 	public void refresh() {
 		if (getPinnedMappings().isPresent()) {
 			getLogger().lifecycle("ytLoom.mappings is pinned to " + getPinnedMappings().get() + "; yt-loom.lock is not used.");
-			return;
-		}
-		if (getLocalSource().get()) {
+		} else if (getLocalSource().get()) {
 			getLogger().lifecycle("ytLoom.mappingsSource is set; mappings come from that folder and yt-loom.lock is not used.");
-			return;
+		} else {
+			getLogger().lifecycle("yt-loom.lock now pins mappings " + getResolvedBuild().get());
 		}
-		MappingsBuild latest = new LatestBuildResolver(URI.create(getApi().get()), getToken().getOrNull())
-				.latest(getRepository().get(), getCompileVersion().get());
-		MappingsLock.write(getLockFile().get().getAsFile().toPath(), latest);
-		getLogger().lifecycle("yt-loom.lock now pins mappings " + latest);
 	}
 }

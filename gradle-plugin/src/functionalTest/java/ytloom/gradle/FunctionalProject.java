@@ -5,6 +5,7 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import ytloom.gradle.apk.Md5Cache;
+import ytloom.gradle.mappings.MavenLayout;
 import ytloom.testing.FixtureApk;
 import ytloom.gradle.testing.TestClasses;
 
@@ -28,12 +29,14 @@ final class FunctionalProject {
 	final Path dir;
 	final Path apkDir;
 	final Path releases;
+	final Path maven;
 	final Path sdk;
 
 	private FunctionalProject(Path dir) {
 		this.dir = dir;
 		this.apkDir = dir.resolve("apks");
 		this.releases = dir.resolve("releases");
+		this.maven = dir.resolve("maven");
 		this.sdk = dir.resolve("sdk");
 	}
 
@@ -98,6 +101,11 @@ final class FunctionalProject {
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	/** Writes the release like {@link #writeRelease} and publishes it to the Maven repository {@code maven/}. */
+	void publishRelease(String build) {
+		MavenLayout.publish(writeRelease(build, ""), maven, build);
 	}
 
 	private void writeFakeSdk() throws IOException {

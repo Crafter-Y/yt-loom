@@ -18,3 +18,53 @@ subprojects {
 		}
 	}
 }
+
+// Published to GitHub Packages by the manual publish workflow; ./gradlew publishToMavenLocal works without credentials.
+// The plugin's POM names build-core, whose api is patch-runtime; the other modules are embedded in the plugin jar.
+def published = ['gradle-plugin', 'build-core', 'patch-runtime']
+configure(subprojects.findAll { it.name in published }) {
+	apply plugin: 'maven-publish'
+
+	plugins.withType(JavaPlugin).configureEach {
+		java {
+			withSourcesJar()
+		}
+		// java-gradle-plugin creates the plugin's own publications.
+		if (project.name != 'gradle-plugin') {
+			publishing.publications.create('maven', MavenPublication) { from components.java }
+		}
+	}
+
+	publishing {
+		repositories {
+			maven {
+				name = 'GitHubPackages'
+				url = 'https://maven.pkg.github.com/Crafter-Y/yt-loom'
+				credentials {
+					username = providers.gradleProperty('gpr.user').orElse(providers.environmentVariable('GITHUB_ACTOR')).getOrNull()
+					password = providers.gradleProperty('gpr.key').orElse(providers.environmentVariable('GITHUB_TOKEN')).getOrNull()
+				}
+			}
+		}
+	}
+
+	// Only yt-loom's own code may be published: no YouTube classes, APKs or dex files.
+	def verifyPublishedJars = tasks.register('verifyPublishedJars') {
+		def jars = tasks.withType(Jar)
+		dependsOn jars
+		doLast {
+			jars.each { jar ->
+				def file = jar.archiveFile.get().asFile
+				new java.util.zip.ZipFile(file).withCloseable { zip ->
+					def bad = zip.entries().collect { it.name }.findAll { name ->
+						(name.endsWith('.class') && !name.startsWith('ytloom/') && !name.startsWith('META-INF/versions/') && name != 'module-info.class')
+								|| name.endsWith('.apk') || name.endsWith('.dex')
+					}
+					if (!bad.isEmpty()) throw new GradleException("${file.name} must not contain ${bad.take(5)}")
+				}
+			}
+		}
+	}
+	tasks.withType(AbstractPublishToMaven).configureEach { dependsOn verifyPublishedJars }
+}
+

@@ -27,14 +27,9 @@ public class YtLoomPlugin implements Plugin<Project> {
 		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
 
 		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {
-			task.getRepository().set(extension.getMappingsRepository());
-			task.getCompileVersion().set(extension.getCompileVersion());
 			task.getPinnedMappings().set(extension.getMappings());
 			task.getLocalSource().set(extension.getMappingsSource().map(dir -> true).orElse(false));
-			task.getApi().set(project.getProviders().gradleProperty("ytLoom.githubApi")
-					.orElse(LatestBuildResolver.DEFAULT_API.toString()));
-			task.getToken().set(project.getProviders().gradleProperty("ytLoom.githubToken"));
-			task.getLockFile().set(project.getLayout().getProjectDirectory().file(MappingsLock.FILE_NAME));
+			task.getResolvedBuild().set(extension.getResolved().map(resolved -> resolved.mappingsBuild().toString()));
 		});
 
 		registerMixinTasks(project, extension);

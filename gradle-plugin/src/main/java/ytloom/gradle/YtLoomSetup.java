@@ -6,8 +6,8 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository;
 import ytloom.gradle.apk.ApkVerifier;
 import ytloom.gradle.apk.Md5Cache;
 import ytloom.gradle.jar.NamedJarCache;
-import ytloom.gradle.mappings.IvyMappingsSource;
 import ytloom.gradle.mappings.LocalMappingsSource;
+import ytloom.gradle.mappings.MavenMappingsSource;
 import ytloom.gradle.mappings.MappingsBuild;
 import ytloom.gradle.mappings.MappingsSource;
 import ytloom.gradle.mappings.ReleaseFiles;
@@ -55,10 +55,12 @@ public final class YtLoomSetup {
 			source = local;
 			build = pinned != null ? pinned : local.availableBuild();
 		} else {
-			source = new IvyMappingsSource(project, mappingsBaseUrl(project, extension));
+			MavenMappingsSource maven = new MavenMappingsSource(project, URI.create(extension.getMappingsRepository().get()));
+			source = maven;
+			boolean refresh = refreshRequested(project);
 			// The lock only holds while it names the compile version, and refreshMappings must be able to repair a lock
 			// whose release is gone: setup runs before any task, so it re-resolves itself in both cases.
-			Optional<MappingsBuild> locked = refreshRequested(project) ? Optional.empty()
+			Optional<MappingsBuild> locked = refresh ? Optional.empty()
 					: MappingsLock.read(lockFile).filter(lockedBuild -> {
 						if (lockedBuild.version().equals(compileVersion)) return true;
 						project.getLogger().lifecycle("yt-loom: " + lockFile.getFileName() + " pins " + lockedBuild
@@ -66,7 +68,7 @@ public final class YtLoomSetup {
 						return false;
 					});
 			build = pinned != null ? pinned : locked.orElseGet(() -> {
-				MappingsBuild latest = latestResolver(project).latest(extension.getMappingsRepository().get(), compileVersion);
+				MappingsBuild latest = maven.latest(compileVersion, refresh);
 				MappingsLock.write(lockFile, latest);
 				project.getLogger().lifecycle("yt-loom: resolved mappings " + latest + ", recorded in " + lockFile.getFileName());
 				return latest;
@@ -116,17 +118,5 @@ public final class YtLoomSetup {
 	private static boolean refreshRequested(Project project) {
 		return project.getGradle().getStartParameter().getTaskNames().stream()
 				.anyMatch(name -> name.equals("refreshMappings") || name.endsWith(":refreshMappings"));
-	}
-
-	static URI mappingsBaseUrl(Project project, YtLoomExtension extension) {
-		String override = project.getProviders().gradleProperty("ytLoom.mappingsBaseUrl").getOrNull();
-		if (override != null) return URI.create(override.endsWith("/") ? override : override + "/");
-		return IvyMappingsSource.githubReleases(extension.getMappingsRepository().get());
-	}
-
-	static LatestBuildResolver latestResolver(Project project) {
-		String api = project.getProviders().gradleProperty("ytLoom.githubApi").getOrNull();
-		String token = project.getProviders().gradleProperty("ytLoom.githubToken").getOrNull();
-		return new LatestBuildResolver(api != null ? URI.create(api) : LatestBuildResolver.DEFAULT_API, token);
 	}
 }

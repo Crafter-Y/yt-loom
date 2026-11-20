@@ -5,6 +5,7 @@ import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import ytloom.gradle.mappings.MappingsBuild;
+import ytloom.gradle.mappings.MavenMappingsSource;
 
 import java.util.List;
 import java.util.Locale;
@@ -23,10 +24,13 @@ public abstract class YtLoomExtension {
 	/** Optional pinned mappings build, e.g. {@code 20.21.37+build.12}. */
 	public abstract Property<String> getMappings();
 
-	/** Optional local yt-re checkout or release-assets folder, used instead of GitHub releases. */
+	/** Optional local yt-re checkout or release-assets folder, used instead of the Maven repository. */
 	public abstract DirectoryProperty getMappingsSource();
 
-	/** GitHub repository ({@code owner/name}) whose releases carry the mappings. */
+	/**
+	 * Maven repository URL with the {@code com.github.Crafter-Y.yt-re:yt-mappings} module; default yt-re's GitHub
+	 * Packages, which needs {@code ytLoom.githubToken}.
+	 */
 	public abstract Property<String> getMappingsRepository();
 
 	/** Android platform whose {@code android.jar} goes on {@code compileOnly}; default 35. */
@@ -44,7 +48,7 @@ public abstract class YtLoomExtension {
 
 	public YtLoomExtension() {
 		getCompileVersion().convention(getVersions().map(versions -> versions.isEmpty() ? null : YoutubeVersion.newest(versions)));
-		getMappingsRepository().convention("Crafter-Y/yt-re");
+		getMappingsRepository().convention(MavenMappingsSource.GITHUB_PACKAGES);
 		getCompileSdk().convention(35);
 	}
 

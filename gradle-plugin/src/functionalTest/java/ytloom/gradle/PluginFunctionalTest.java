@@ -1,49 +1,18 @@
 package ytloom.gradle;
 
-import com.sun.net.httpserver.HttpServer;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.TaskOutcome;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PluginFunctionalTest {
-	private HttpServer server;
-
-	@AfterEach
-	void stopServer() {
-		if (server != null) server.stop(0);
-	}
-
-	/** Serves the GitHub releases API for Crafter-Y/yt-re with the given tags; returns its base URL. */
-	private String githubApi(List<String> tags) throws IOException {
-		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-		server.createContext("/repos/Crafter-Y/yt-re/releases", exchange -> {
-			String body = exchange.getRequestURI().getQuery().endsWith("&page=1")
-					? tags.stream().map(t -> "{\"tag_name\":\"" + t + "\"}").collect(Collectors.joining(",", "[", "]"))
-					: "[]";
-			byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-			exchange.sendResponseHeaders(200, bytes.length);
-			try (OutputStream out = exchange.getResponseBody()) {
-				out.write(bytes);
-			}
-		});
-		server.start();
-		return "http://127.0.0.1:" + server.getAddress().getPort();
-	}
-
 	private static String localBlock(FunctionalProject p, String build) {
 		return "\tapkDir = file('apks')\n"
 				+ "\tversions = ['0.9.0', '1.0.0']\n"
@@ -51,8 +20,9 @@ class PluginFunctionalTest {
 				+ "\tmappingsSource = file('releases/" + build + "')";
 	}
 
-	private static String remoteBlock() {
-		return "\tapkDir = file('apks')\n\tversions = ['0.9.0', '1.0.0']";
+	/** Mappings from the project's Maven repository {@code maven/}, which {@link FunctionalProject#publishRelease} fills. */
+	private static String remoteBlock(FunctionalProject p) {
+		return "\tapkDir = file('apks')\n\tversions = ['0.9.0', '1.0.0']\n\tmappingsRepository = '" + p.maven.toUri() + "'";
 	}
 
 	@Test
@@ -92,12 +62,11 @@ class PluginFunctionalTest {
 	@Test
 	void lockWrittenFromLatest() throws Exception {
 		FunctionalProject p = FunctionalProject.create("lock");
-		p.writeRelease("1.0.0+build.3", "");
-		String api = githubApi(List.of("1.0.0+build.2", "1.0.0+build.3", "0.9.0+build.7"));
-		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
-				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
-				"ytLoom.githubApi=" + api);
-		p.buildFile(remoteBlock());
+		p.publishRelease("1.0.0+build.2");
+		p.publishRelease("1.0.0+build.3");
+		p.publishRelease("0.9.0+build.7");
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk));
+		p.buildFile(remoteBlock(p));
 
 		p.runner("compileJava").build();
 		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
@@ -106,12 +75,12 @@ class PluginFunctionalTest {
 	@Test
 	void offlineWithLock() throws Exception {
 		FunctionalProject p = FunctionalProject.create("offline");
-		p.writeRelease("1.0.0+build.3", "");
+		p.publishRelease("1.0.0+build.3");
+		// Without the version listing a lookup of the latest build fails, so this proves the lock spares it.
+		Files.delete(p.maven.resolve("com/github/Crafter-Y/yt-re/yt-mappings/maven-metadata.xml"));
 		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.3\n");
-		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
-				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
-				"ytLoom.githubApi=http://127.0.0.1:1");
-		p.buildFile(remoteBlock());
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk));
+		p.buildFile(remoteBlock(p));
 
 		p.runner("compileJava").build();
 		BuildResult offline = p.runner("compileJava", "--offline", "--rerun-tasks").build();
@@ -132,14 +101,11 @@ class PluginFunctionalTest {
 	@Test
 	void refreshMappingsUpdatesLock() throws Exception {
 		FunctionalProject p = FunctionalProject.create("refresh");
-		p.writeRelease("1.0.0+build.2", "");
-		p.writeRelease("1.0.0+build.3", "");
+		p.publishRelease("1.0.0+build.2");
+		p.publishRelease("1.0.0+build.3");
 		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.2\n");
-		String api = githubApi(List.of("1.0.0+build.2", "1.0.0+build.3"));
-		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
-				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
-				"ytLoom.githubApi=" + api);
-		p.buildFile(remoteBlock());
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk));
+		p.buildFile(remoteBlock(p));
 
 		p.runner("refreshMappings").build();
 		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
@@ -148,14 +114,12 @@ class PluginFunctionalTest {
 	@Test
 	void lockOfAnotherVersionIsReResolved() throws Exception {
 		FunctionalProject p = FunctionalProject.create("stale-lock");
-		p.writeRelease("1.0.0+build.3", "");
+		p.publishRelease("1.0.0+build.3");
+		p.publishRelease("0.9.0+build.7");
 		// Left over from when the project compiled against 0.9.0.
 		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=0.9.0+build.7\n");
-		String api = githubApi(List.of("1.0.0+build.3", "0.9.0+build.7"));
-		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
-				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
-				"ytLoom.githubApi=" + api);
-		p.buildFile(remoteBlock());
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk));
+		p.buildFile(remoteBlock(p));
 
 		BuildResult result = p.runner("compileJava").build();
 		assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
@@ -165,14 +129,11 @@ class PluginFunctionalTest {
 	@Test
 	void refreshMappingsRepairsLockOfMissingRelease() throws Exception {
 		FunctionalProject p = FunctionalProject.create("dead-lock");
-		p.writeRelease("1.0.0+build.3", "");
-		// The locked release was deleted; setup must not fetch it when refreshMappings is what was asked for.
+		p.publishRelease("1.0.0+build.3");
+		// The locked build was deleted; setup must not fetch it when refreshMappings is what was asked for.
 		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.9\n");
-		String api = githubApi(List.of("1.0.0+build.3"));
-		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk),
-				"ytLoom.mappingsBaseUrl=" + p.releases.toUri(),
-				"ytLoom.githubApi=" + api);
-		p.buildFile(remoteBlock());
+		p.gradleProperties("ytLoom.androidSdk=" + FunctionalProject.slashes(p.sdk));
+		p.buildFile(remoteBlock(p));
 
 		p.runner("refreshMappings").build();
 		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
