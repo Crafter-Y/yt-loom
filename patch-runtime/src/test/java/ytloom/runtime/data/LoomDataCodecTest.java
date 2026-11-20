@@ -13,12 +13,33 @@ class LoomDataCodecTest {
 	@Test
 	void catalogRoundTrip() throws IOException {
 		Catalog catalog = new Catalog("com_example_x", List.of("1.0.0", "1.1.0"), List.of(
-				new PatchEntry("x", "Hide ads", "Tab\there,\nnewline and back\\slash", List.of("shared-0"), List.of("1.0.0", "1.1.0")),
-				new PatchEntry("shared-0", null, "", List.of(), List.of("1.1.0"))));
+				new PatchEntry("x", "Hide ads", "Tab\there,\nnewline and back\\slash", List.of("shared-0"), List.of("1.0.0", "1.1.0"), List.of()),
+				new PatchEntry("shared-0", null, "", List.of(), List.of("1.1.0"), List.of())), false);
 		StringWriter out = new StringWriter();
 		LoomDataCodec.writeCatalog(catalog, out);
 		assertEquals(catalog, LoomDataCodec.readCatalog(new StringReader(out.toString())));
 		assertNull(LoomDataCodec.readCatalog(new StringReader(out.toString())).patches().get(1).name());
+	}
+
+	@Test
+	void codecRoundTripWithTransformsAndRes() throws IOException {
+		Catalog catalog = new Catalog("p", List.of("1.0.0"), List.of(
+				new PatchEntry("x", "Rename", "", List.of(), List.of("1.0.0"), List.of("t/Rename", "t/Other")),
+				new PatchEntry("y", "Plain", "", List.of(), List.of("1.0.0"), List.of())), true);
+		StringWriter out = new StringWriter();
+		LoomDataCodec.writeCatalog(catalog, out);
+		Catalog read = LoomDataCodec.readCatalog(new StringReader(out.toString()));
+		assertEquals(catalog, read);
+		assertTrue(read.hasResources());
+		assertEquals(List.of("t/Rename", "t/Other"), read.patches().get(0).transforms());
+
+		ResourceIndex index = new ResourceIndex(List.of("res/drawable/a.xml"), List.of("res/values/strings.xml", "res/values-de/strings.xml"));
+		StringWriter resOut = new StringWriter();
+		LoomDataCodec.writeResourceIndex(index, resOut);
+		assertEquals("file\tres/drawable/a.xml\nvalues\tres/values/strings.xml\nvalues\tres/values-de/strings.xml\n", resOut.toString());
+		assertEquals(index, LoomDataCodec.readResourceIndex(new StringReader(resOut.toString())));
+		assertEquals("loom/p/res/", LoomDataCodec.resRoot("p"));
+		assertEquals("loom/p/res.txt", LoomDataCodec.resourceIndexPath("p"));
 	}
 
 	@Test

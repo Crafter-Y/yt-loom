@@ -20,9 +20,15 @@ import ytloom.build.model.InjectDecl;
 import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ModelReader;
 import ytloom.build.model.ProjectModel;
+import ytloom.build.model.TransformDecl;
 import ytloom.build.plan.PatchPlan;
 import ytloom.build.plan.PatchPlanner;
 import ytloom.build.plan.PlannedPatch;
+import ytloom.build.res.ApkResources;
+import ytloom.build.res.ProjectResources;
+import ytloom.build.res.ResourceCheck;
+import ytloom.build.res.ResourceScanner;
+import ytloom.build.res.TransformChecker;
 import ytloom.build.resolve.Problems;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.resolve.TargetResolver;
@@ -32,14 +38,21 @@ import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.PatchEntry;
+import ytloom.runtime.data.ResourceIndex;
 import ytloom.runtime.data.VersionData;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -51,16 +64,21 @@ import java.util.TreeSet;
 
 /**
  * Build pipeline steps 1-6: read the model, plan patches, and per version resolve targets, generate bridges,
- * relocate, check references, remap, collect access, dex, and write the patch-time data.
+ * relocate, check references, remap, collect access, dex, and write the patch-time data. Also checks and packages
+ * the project's resources and resource transforms; transforms are patch code and stay out of the extension.
  */
 public final class LoomDataBuilder {
+	/** Folder of the data dir holding transform class files; the bundle ships them as classes, not as data. */
+	public static final String TRANSFORMS_DIR = "transforms/";
+
 	private LoomDataBuilder() {
 	}
 
 	private record VersionOutput(VersionData data, byte[] dex) {
 	}
 
-	public static void build(LoomBuildInput input, Path outDir) {
+	/** @return warnings, e.g. resource names without the project prefix */
+	public static List<String> build(LoomBuildInput input, Path outDir) {
 		ProjectModel model = ModelReader.read(input.classRoots());
 		PatchPlan plan = PatchPlanner.plan(model, input.projectName(), input.projectDescription());
 		Map<String, String> patchOfMixin = new HashMap<>();
@@ -77,10 +95,32 @@ public final class LoomDataBuilder {
 		}
 
 		Map<String, byte[]> projectClasses = readClasses(input.classRoots());
+		for (TransformDecl t : model.transforms()) TransformChecker.check(t.className(), projectClasses, general);
+		Map<String, byte[]> transformClasses = new TreeMap<>();
+		for (TransformDecl t : model.transforms()) {
+			projectClasses.forEach((name, bytes) -> {
+				if (name.equals(t.className()) || name.startsWith(t.className() + "$")) transformClasses.put(name, bytes);
+			});
+		}
+		projectClasses.keySet().removeAll(transformClasses.keySet());
+
+		List<String> warnings = new ArrayList<>();
+		ProjectResources resources = input.resDir() == null ? new ProjectResources(List.of(), List.of())
+				: ResourceScanner.scan(input.resDir());
+		if (!resources.isEmpty()) {
+			Map<String, ApkResources> apkResources = new LinkedHashMap<>();
+			for (String v : input.versions()) {
+				Path apk = input.apks().get(v);
+				apkResources.put(v, ApkResources.read(input.aapt2(), apk, input.resourceCacheDir().resolve(md5(apk) + ".txt")));
+			}
+			ResourceCheck.check(resources, apkResources, input.resourcePrefix(), general, warnings);
+		}
+
 		Set<String> mixinNames = new TreeSet<>(versionsOfMixin.keySet());
 		projectClasses.replaceAll((name, bytes) -> mixinNames.contains(name) ? HandlerAccess.open(bytes) : bytes);
 		Map<String, byte[]> apiClasses = new TreeMap<>(readClasses(List.of(input.apiJar())));
 		apiClasses.values().removeIf(LoomDataBuilder::isAnnotation);
+		apiClasses.keySet().removeIf(name -> name.startsWith("ytloom/api/res/"));
 		Map<String, byte[]> libClasses = readClasses(input.runtimeJars());
 		Map<String, String> relocation = relocation(input, libClasses.keySet());
 		Set<String> namedJarClasses = readClasses(List.of(input.namedJar())).keySet();
@@ -123,9 +163,63 @@ public final class LoomDataBuilder {
 				versions.addAll(versionsOfMixin.get(mixin));
 			}
 			List<String> listed = hasInjects ? input.versions().stream().filter(versions::contains).toList() : input.versions();
-			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed));
+			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, p.transforms()));
 		}
-		write(outDir, input.prefix().id(), new Catalog(input.prefix().id(), input.versions(), patches), outputs);
+		String prefixId = input.prefix().id();
+		write(outDir, prefixId, new Catalog(prefixId, input.versions(), patches, !resources.isEmpty()), outputs);
+		writeResources(outDir, prefixId, input.resDir(), resources);
+		writeTransforms(outDir, transformClasses);
+		return warnings;
+	}
+
+	/** Copies {@code resDir} verbatim under the resource root and writes the index. */
+	private static void writeResources(Path outDir, String prefixId, Path resDir, ProjectResources resources) {
+		if (resources.isEmpty()) return;
+		try {
+			Path root = outDir.resolve(LoomDataCodec.resRoot(prefixId));
+			Set<String> files = new LinkedHashSet<>();
+			Set<String> values = new LinkedHashSet<>();
+			resources.files().forEach(f -> files.add(f.path()));
+			resources.values().forEach(v -> values.add(v.path()));
+			for (String path : files) copy(resDir, path, root);
+			for (String path : values) copy(resDir, path, root);
+			try (Writer w = Files.newBufferedWriter(outDir.resolve(LoomDataCodec.resourceIndexPath(prefixId)))) {
+				LoomDataCodec.writeResourceIndex(new ResourceIndex(new ArrayList<>(files), new ArrayList<>(values)), w);
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException("Could not write resources to " + outDir, e);
+		}
+	}
+
+	/** @param path {@code res/<dir>/<file>} */
+	private static void copy(Path resDir, String path, Path root) throws IOException {
+		Path target = root.resolve(path);
+		Files.createDirectories(target.getParent());
+		Files.copy(resDir.resolve(path.substring("res/".length())), target);
+	}
+
+	/** Transform class files, for the bundle's patch code. */
+	private static void writeTransforms(Path outDir, Map<String, byte[]> transformClasses) {
+		try {
+			for (Map.Entry<String, byte[]> e : transformClasses.entrySet()) {
+				Path file = outDir.resolve(TRANSFORMS_DIR + e.getKey() + ".class");
+				Files.createDirectories(file.getParent());
+				Files.write(file, e.getValue());
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException("Could not write transforms to " + outDir, e);
+		}
+	}
+
+	private static String md5(Path file) {
+		try (InputStream in = new DigestInputStream(Files.newInputStream(file), MessageDigest.getInstance("MD5"))) {
+			in.transferTo(OutputStream.nullOutputStream());
+			return HexFormat.of().formatHex(((DigestInputStream) in).getMessageDigest().digest());
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private static VersionOutput buildVersion(LoomBuildInput input, String v, ApkIndex apk, ProjectModel model,

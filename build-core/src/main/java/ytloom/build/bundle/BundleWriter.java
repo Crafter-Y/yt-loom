@@ -1,6 +1,7 @@
 package ytloom.build.bundle;
 
 import org.objectweb.asm.ClassReader;
+import ytloom.build.LoomDataBuilder;
 import ytloom.build.dex.Dexer;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.ext.Relocator;
@@ -25,9 +26,10 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 /**
- * Writes a patch bundle: the backend runtime relocated under the project package, the generated
- * {@code LoomPatches}, the data, a {@code classes.dex} of all classes (what the Android managers load) and a
- * manifest. Entries are sorted and carry a fixed time, so only the {@code Timestamp} attribute varies.
+ * Writes a patch bundle: the patch code (backend runtime and yt-loom's resource API relocated under the project
+ * package, resource transforms under their own names), the generated {@code LoomPatches}, the data, a
+ * {@code classes.dex} of all classes (what the Android managers load) and a manifest. Entries are sorted and carry a
+ * fixed time, so only the {@code Timestamp} attribute varies.
  */
 public final class BundleWriter {
 	/** 1980-02-01, the earliest time a zip entry stores exactly. */
@@ -36,15 +38,23 @@ public final class BundleWriter {
 	private BundleWriter() {
 	}
 
-	public static void write(BackendSpec backend, ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, BundleInfo info,
-			Path outFile) {
+	/** @param apiJar yt-loom's api (folder or jar); its {@code ytloom/api/res/} classes are shipped for transforms */
+	public static void write(BackendSpec backend, ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar,
+			BundleInfo info, Path outFile) {
 		try {
-			Map<String, byte[]> runtime = new TreeMap<>();
+			Map<String, byte[]> patchCode = new TreeMap<>();
 			for (Path jar : runtimeJars) {
-				ModelReader.forEachClass(jar, bytes -> runtime.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
+				ModelReader.forEachClass(jar, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
 			}
-			Map<String, byte[]> classes = new TreeMap<>(Relocator.relocate(runtime,
-					Map.of(PatchClassGenerator.RUNTIME_PACKAGE, prefix.pkg() + "/pt/")));
+			ModelReader.forEachClass(apiJar, bytes -> {
+				String name = new ClassReader(bytes).getClassName();
+				if (name.startsWith("ytloom/api/res/")) patchCode.putIfAbsent(name, bytes);
+			});
+			Path transforms = dataDir.resolve(LoomDataBuilder.TRANSFORMS_DIR);
+			ModelReader.forEachClass(transforms, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
+			Map<String, byte[]> classes = new TreeMap<>(Relocator.relocate(patchCode, Map.of(
+					PatchClassGenerator.RUNTIME_PACKAGE, prefix.pkg() + "/pt/",
+					"ytloom/api/", prefix.pkg() + "/api/")));
 			Catalog catalog;
 			try (Reader reader = Files.newBufferedReader(dataDir.resolve(LoomDataCodec.catalogPath(prefix.id())))) {
 				catalog = LoomDataCodec.readCatalog(reader);
@@ -54,7 +64,7 @@ public final class BundleWriter {
 			Map<String, byte[]> entries = new TreeMap<>();
 			classes.forEach((name, bytes) -> entries.put(name + ".class", bytes));
 			try (Stream<Path> files = Files.walk(dataDir)) {
-				for (Path file : files.filter(Files::isRegularFile).toList()) {
+				for (Path file : files.filter(f -> Files.isRegularFile(f) && !f.startsWith(transforms)).toList()) {
 					entries.put(dataDir.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
 				}
 			}

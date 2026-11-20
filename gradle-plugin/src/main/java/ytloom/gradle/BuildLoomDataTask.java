@@ -106,7 +106,7 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				paths(getRuntimeJars().getFiles().stream().filter(File::isFile).toList()),
 				getApiJar().getSingleFile().toPath(), getNamedJar().getSingleFile().toPath(),
 				getAndroidJar().get().getAsFile().toPath(), getNamedMappings().get().getAsFile().toPath(),
-				pathMap(getSnapshots().get()), pathMap(getApks().get()));
+				pathMap(getSnapshots().get()), pathMap(getApks().get()), null, "", null, null);
 		try {
 			LoomDataBuilder.build(input, out);
 		} catch (LoomBuildException e) {

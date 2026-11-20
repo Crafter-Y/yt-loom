@@ -28,12 +28,23 @@ public final class LoomDataCodec {
 		return "loom/" + prefixId + "/" + version + "/extension.dex";
 	}
 
-	// Catalog: "catalog prefixId", "versions n v…", "patch id name description n deps… m versions…"
+	/** Where a bundle's resources live, under their {@code res/...} path: {@code loom/<prefixId>/res/res/drawable/x.png}. */
+	public static String resRoot(String prefixId) {
+		return "loom/" + prefixId + "/res/";
+	}
+
+	public static String resourceIndexPath(String prefixId) {
+		return "loom/" + prefixId + "/res.txt";
+	}
+
+	// Catalog: "catalog prefixId", "resources" (only when the bundle adds resources), "versions n v…",
+	// "patch id name description n deps… m versions… k transforms…"
 
 	public static void writeCatalog(Catalog catalog, Writer out) throws IOException {
 		List<String> versions = new ArrayList<>(List.of("versions"));
 		addList(versions, catalog.versions());
 		line(out, List.of("catalog", catalog.prefixId()));
+		if (catalog.hasResources()) line(out, List.of("resources"));
 		line(out, versions);
 		for (PatchEntry p : catalog.patches()) {
 			List<String> fields = new ArrayList<>(List.of("patch", p.id()));
@@ -41,6 +52,7 @@ public final class LoomDataCodec {
 			fields.add(p.description());
 			addList(fields, p.dependsOn());
 			addList(fields, p.versions());
+			addList(fields, p.transforms());
 			line(out, fields);
 		}
 		out.flush();
@@ -50,23 +62,53 @@ public final class LoomDataCodec {
 		String prefixId = null;
 		List<String> versions = List.of();
 		List<PatchEntry> patches = new ArrayList<>();
+		boolean hasResources = false;
 		for (Record r : read(in)) {
 			switch (r.kind()) {
 				case "catalog":
 					prefixId = r.next();
 					break;
+				case "resources":
+					hasResources = true;
+					break;
 				case "versions":
 					versions = r.list();
 					break;
 				case "patch":
-					patches.add(new PatchEntry(r.next(), r.next(), r.next(), r.list(), r.list()));
+					patches.add(new PatchEntry(r.next(), r.next(), r.next(), r.list(), r.list(), r.list()));
 					break;
 				default:
 					throw r.unknown();
 			}
 		}
 		if (prefixId == null) throw new IOException("catalog record missing");
-		return new Catalog(prefixId, versions, patches);
+		return new Catalog(prefixId, versions, patches, hasResources);
+	}
+
+	// Resource index: "file path" and "values path", paths starting with res/
+
+	public static void writeResourceIndex(ResourceIndex index, Writer out) throws IOException {
+		for (String file : index.files()) line(out, List.of("file", file));
+		for (String values : index.values()) line(out, List.of("values", values));
+		out.flush();
+	}
+
+	public static ResourceIndex readResourceIndex(Reader in) throws IOException {
+		List<String> files = new ArrayList<>();
+		List<String> values = new ArrayList<>();
+		for (Record r : read(in)) {
+			switch (r.kind()) {
+				case "file":
+					files.add(r.next());
+					break;
+				case "values":
+					values.add(r.next());
+					break;
+				default:
+					throw r.unknown();
+			}
+		}
+		return new ResourceIndex(files, values);
 	}
 
 	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",

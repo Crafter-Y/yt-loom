@@ -10,13 +10,16 @@ public final class PatchEntry {
 	private final String description;
 	private final List<String> dependsOn;
 	private final List<String> versions;
+	private final List<String> transforms;
 
-	public PatchEntry(String id, String name, String description, List<String> dependsOn, List<String> versions) {
+	public PatchEntry(String id, String name, String description, List<String> dependsOn, List<String> versions,
+			List<String> transforms) {
 		this.id = id;
 		this.name = name;
 		this.description = description;
 		this.dependsOn = List.copyOf(dependsOn);
 		this.versions = List.copyOf(versions);
+		this.transforms = List.copyOf(transforms);
 	}
 
 	public String id() {
@@ -42,21 +45,26 @@ public final class PatchEntry {
 		return versions;
 	}
 
+	/** Internal names of the resource transforms this patch runs. */
+	public List<String> transforms() {
+		return transforms;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (!(o instanceof PatchEntry)) return false;
 		PatchEntry p = (PatchEntry) o;
 		return id.equals(p.id) && Objects.equals(name, p.name) && description.equals(p.description)
-				&& dependsOn.equals(p.dependsOn) && versions.equals(p.versions);
+				&& dependsOn.equals(p.dependsOn) && versions.equals(p.versions) && transforms.equals(p.transforms);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, name, description, dependsOn, versions);
+		return Objects.hash(id, name, description, dependsOn, versions, transforms);
 	}
 
 	@Override
 	public String toString() {
-		return "PatchEntry[" + id + ", " + name + ", " + dependsOn + ", " + versions + "]";
+		return "PatchEntry[" + id + ", " + name + ", " + dependsOn + ", " + versions + ", " + transforms + "]";
 	}
 }

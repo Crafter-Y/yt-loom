@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ytloom.build.res.ProjectResources.FileRes;
 import ytloom.build.res.ProjectResources.ValueRes;
 import ytloom.build.resolve.Problems;
+import ytloom.build.testing.World;
 import ytloom.testing.FixtureWorld;
 
 import java.nio.file.Path;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ResourceCheckTest {
-	private static final FixtureWorld WORLD = FixtureWorld.create(Path.of("build/fixture-world"));
+	private static final FixtureWorld WORLD = World.get();
 
 	@Test
 	void clashPerVersion(@TempDir Path tmp) {

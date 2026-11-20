@@ -20,10 +20,10 @@ class PatchClassGeneratorTest {
 
 	static Catalog catalog() {
 		return new Catalog("x", List.of("1.0.0"), List.of(
-				new PatchEntry("a.HideAds", "Hide ads", "", List.of("shared-0"), List.of("1.0.0")),
-				new PatchEntry("b.HideAds", "Hide ads!", "", List.of("shared-0"), List.of("1.0.0")),
-				new PatchEntry("c.Digits", "3 dots", "", List.of(), List.of("1.0.0")),
-				new PatchEntry("shared-0", null, "", List.of(), List.of("1.0.0"))));
+				new PatchEntry("a.HideAds", "Hide ads", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
+				new PatchEntry("b.HideAds", "Hide ads!", "", List.of("shared-0"), List.of("1.0.0"), List.of()),
+				new PatchEntry("c.Digits", "3 dots", "", List.of(), List.of("1.0.0"), List.of()),
+				new PatchEntry("shared-0", null, "", List.of(), List.of("1.0.0"), List.of())), false);
 	}
 
 	@Test

@@ -45,14 +45,14 @@ class LoadBundleTest {
             LoomDataBuilder.build(
                 LoomBuildInput(
                     prefix, "Hide ads", "Hides ads", world.versions(), FixtureWorld.COMPILE_VERSION, listOf(classes),
-                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(),
+                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), null, "", null, null,
                 ),
                 data,
             )
             val out = dir.resolve("bundle.rvp")
             BundleWriter.write(
                 BackendSpec.REVANCED, prefix, data,
-                listOf(location(LoomPatchRuntime::class.java), location(LoomRevanced::class.java)),
+                listOf(location(LoomPatchRuntime::class.java), location(LoomRevanced::class.java)), api,
                 BundleInfo("test", "", "1.0", "", "", "", "", "GPL-3.0-only", "22.0.1"), out,
             )
             return out.toFile()

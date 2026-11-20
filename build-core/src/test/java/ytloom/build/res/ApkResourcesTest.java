@@ -2,6 +2,7 @@ package ytloom.build.res;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import ytloom.build.testing.World;
 import ytloom.testing.FixtureWorld;
 
 import java.nio.file.Files;
@@ -12,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class ApkResourcesTest {
-	private static final FixtureWorld WORLD = FixtureWorld.create(Path.of("build/fixture-world"));
+	private static final FixtureWorld WORLD = World.get();
 
 	private static Path aapt2() {
 		assumeTrue(WORLD.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");

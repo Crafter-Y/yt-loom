@@ -32,6 +32,10 @@ public abstract class GenerateBundleTask extends DefaultTask {
 	@Classpath
 	public abstract ConfigurableFileCollection getRuntimeJars();
 
+	/** yt-loom's api; its resource API ships as patch code for resource transforms. */
+	@Classpath
+	public abstract ConfigurableFileCollection getApiJar();
+
 	/** {@link BackendSpec} name. */
 	@Input
 	public abstract Property<String> getBackend();
@@ -65,7 +69,8 @@ public abstract class GenerateBundleTask extends DefaultTask {
 		BundleInfo info = new BundleInfo(getBundleName().get(), getBundleDescription().getOrElse(""), getBundleVersion().get(),
 				"", "", "", "", "GPL-3.0-only", getPatcherVersion().get());
 		BundleWriter.write(BackendSpec.valueOf(getBackend().get()), new ProjectPrefix(prefixId, "ytloom/p/" + prefixId),
-				getDataDir().get().getAsFile().toPath(), getRuntimeJars().getFiles().stream().map(File::toPath).toList(), info,
+				getDataDir().get().getAsFile().toPath(), getRuntimeJars().getFiles().stream().map(File::toPath).toList(),
+				getApiJar().getSingleFile().toPath(), info,
 				getOutputFile().get().getAsFile().toPath());
 		getLogger().lifecycle("yt-loom: wrote " + getOutputFile().get().getAsFile());
 	}

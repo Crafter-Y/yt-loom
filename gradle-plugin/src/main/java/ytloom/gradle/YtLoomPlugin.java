@@ -84,6 +84,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getRuntimeJars().from(project.provider(() -> List.of(
 					EmbeddedJars.extract(cacheRoot, EmbeddedJars.PATCH_RUNTIME).toFile(),
 					EmbeddedJars.extract(cacheRoot, runtimeModule).toFile())));
+			task.getApiJar().from(project.provider(() -> EmbeddedJars.extract(cacheRoot, EmbeddedJars.API).toFile()));
 			task.getBackend().set(backend.name());
 			task.getPrefixId().set(prefixId);
 			task.getBundleName().set(project.getName());

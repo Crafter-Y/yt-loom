@@ -5,12 +5,14 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import org.junit.jupiter.api.Test;
 import ytloom.build.ext.ProjectPrefix;
+import ytloom.build.res.Aapt2;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.ResourceIndex;
 import ytloom.runtime.data.VersionData;
 import ytloom.testing.FixtureWorld;
 
@@ -23,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class LoomDataBuilderTest {
 	static final ProjectPrefix PREFIX = ProjectPrefix.of("com.example", "test");
@@ -33,7 +36,7 @@ class LoomDataBuilderTest {
 		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++),
 				Map.of("com.example.test.HideAdsMixin", mixinSource), w.namedJar());
 		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
-				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks());
+				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), null, "test_", null, null);
 	}
 
 	static final String MIXIN = "package com.example.test;\nimport ytloom.api.*;\nimport com.example.*;\n"
@@ -130,5 +133,93 @@ class LoomDataBuilderTest {
 		assertEquals(List.of("1.1.0"), catalog(out).patches().get(0).versions());
 		assertEquals(List.of(), version(out, "1.0.0").injects());
 		assertEquals(1, version(out, "1.1.0").injects().size());
+	}
+
+	static final String TRANSFORM = "package com.example.test;\nimport ytloom.api.res.*;\n"
+			+ "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n"
+			+ "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n";
+
+	/** An input with resources and transforms; skips the test without an SDK that has aapt2. */
+	static LoomBuildInput resInput(Map<String, String> sources, Path resDir) {
+		FixtureWorld w = World.get();
+		assumeTrue(w.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");
+		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, w.namedJar());
+		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
+				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), resDir, "test_",
+				Aapt2.locate(w.androidJar()), Path.of("build/data-builder-test/res-cache"));
+	}
+
+	static Path resDir(Map<String, String> files) throws Exception {
+		Path res = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "res");
+		for (Map.Entry<String, String> e : files.entrySet()) {
+			Path file = res.resolve(e.getKey());
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, e.getValue());
+		}
+		return res;
+	}
+
+	@Test
+	void builderPackagesResources() throws Exception {
+		Path res = resDir(Map.of(
+				"drawable/test_icon.xml", "<vector/>",
+				"values/strings.xml", "<resources><string name=\"test_hello\">Hello</string></resources>",
+				"values-de/strings.xml", "<resources><string name=\"test_hello\">Hallo</string></resources>"));
+
+		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN), res));
+
+		assertTrue(catalog(out).hasResources());
+		ResourceIndex index;
+		try (Reader r = Files.newBufferedReader(out.resolve(LoomDataCodec.resourceIndexPath(PREFIX.id())))) {
+			index = LoomDataCodec.readResourceIndex(r);
+		}
+		assertEquals(List.of("res/drawable/test_icon.xml"), index.files());
+		assertEquals(List.of("res/values/strings.xml", "res/values-de/strings.xml"), index.values());
+		Path root = out.resolve(LoomDataCodec.resRoot(PREFIX.id()));
+		assertEquals("<vector/>", Files.readString(root.resolve("res/drawable/test_icon.xml")));
+		assertTrue(Files.readString(root.resolve("res/values-de/strings.xml")).contains("Hallo"));
+	}
+
+	@Test
+	void transformNotInExtension() throws Exception {
+		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN, "com.example.test.Rename", TRANSFORM), null));
+
+		assertEquals(List.of("com/example/test/Rename"), catalog(out).patches().get(0).transforms());
+		assertTrue(Files.isRegularFile(out.resolve("transforms/com/example/test/Rename.class")));
+		for (String v : List.of("1.0.0", "1.1.0")) {
+			Set<String> classes = dexClasses(out, v);
+			assertTrue(classes.contains("Lcom/example/test/HideAdsMixin;"), classes.toString());
+			assertFalse(classes.contains("Lcom/example/test/Rename;"), classes.toString());
+			assertFalse(classes.stream().anyMatch(c -> c.contains("/api/res/")), classes.toString());
+		}
+	}
+
+	@Test
+	void noResNoFlag() throws Exception {
+		Path out = build(input(MIXIN));
+
+		assertFalse(catalog(out).hasResources());
+		assertFalse(Files.exists(out.resolve(LoomDataCodec.resourceIndexPath(PREFIX.id()))));
+	}
+
+	@Test
+	void clashFailsBuild() throws Exception {
+		Path res = resDir(Map.of("values/strings.xml", "<resources><string name=\"app_name\">Mine</string></resources>"));
+
+		LoomBuildException e = assertThrows(LoomBuildException.class,
+				() -> build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN), res)));
+
+		assertTrue(e.getMessage().contains("In 1.0.0: resource string/app_name"), e.getMessage());
+		assertTrue(e.getMessage().contains("In 1.1.0: resource string/app_name"), e.getMessage());
+	}
+
+	@Test
+	void unprefixedResourceWarns() throws Exception {
+		Path res = resDir(Map.of("values/strings.xml", "<resources><string name=\"hello\">Hi</string></resources>"));
+		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out");
+
+		List<String> warnings = LoomDataBuilder.build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN), res), out);
+
+		assertEquals(List.of("string/hello does not start with test_"), warnings);
 	}
 }
