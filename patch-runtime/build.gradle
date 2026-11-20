@@ -3,7 +3,7 @@ plugins {
 }
 
 // Runs inside the patchers (CLI and Android manager); they provide dexlib2.
-tasks.withType(JavaCompile).configureEach {
+tasks.named("compileJava") {
 	options.release = 11
 }
 
@@ -11,6 +11,10 @@ dependencies {
 	compileOnly "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
 
 	testImplementation "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
+	testImplementation "com.android.tools:r8:${r8_version}"
+	testImplementation "de.femtopedia.dex2jar:dex-translator:${dex2jar_version}"
+	testImplementation project(':api')
+	testImplementation project(':test-fixtures')
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
