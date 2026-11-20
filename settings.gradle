@@ -2,15 +2,28 @@ rootProject.name = 'yt-loom'
 
 dependencyResolutionManagement {
 	repositories {
-		// The yt-re named-jar library is published locally until it is on JitPack.
+		// Published locally: the yt-re named-jar library (until it is on JitPack) and the two patchers, built from
+		// their release commits (part 2 prerequisites).
 		mavenLocal {
-			content { includeGroup 'com.github.Crafter-Y.yt-re' }
+			content {
+				includeGroup 'com.github.Crafter-Y.yt-re'
+				includeGroup 'app.revanced'
+				includeGroup 'app.morphe'
+			}
 		}
 		mavenCentral()
 		google()
 		maven {
 			name = 'FabricMC'
 			url = 'https://maven.fabricmc.net/'
+		}
+		// Morphe's dependencies (its dexlib2 fork, arsclib).
+		maven {
+			name = 'JitPack'
+			url = 'https://jitpack.io'
+			content {
+				includeGroupByRegex 'com\\.github\\.(MorpheApp|REAndroid).*'
+			}
 		}
 	}
 }
@@ -20,3 +33,4 @@ include 'api'
 include 'test-fixtures'
 include 'patch-runtime'
 include 'build-core'
+include 'runtime-revanced'
