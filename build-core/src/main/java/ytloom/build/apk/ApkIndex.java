@@ -1,0 +1,125 @@
+package ytloom.build.apk;
+
+import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedClassDef;
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
+import com.android.tools.smali.dexlib2.iface.Field;
+import com.android.tools.smali.dexlib2.iface.Method;
+import org.objectweb.asm.Type;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/** Every class of an APK's {@code classes*.dex}, in internal names, with member lookup through the hierarchy. */
+public final class ApkIndex {
+	private static final String OBJECT = "java/lang/Object";
+	private static final Set<String> OBJECT_METHODS = objectMethods();
+
+	private final Map<String, ClassInfo> classes;
+
+	private ApkIndex(Map<String, ClassInfo> classes) {
+		this.classes = classes;
+	}
+
+	public static ApkIndex read(Path apk) {
+		Map<String, ClassInfo> classes = new HashMap<>();
+		try (ZipFile zip = new ZipFile(apk.toFile())) {
+			for (ZipEntry entry : java.util.Collections.list(zip.entries())) {
+				if (!entry.getName().matches("classes\\d*\\.dex")) continue;
+				byte[] bytes;
+				try (var in = zip.getInputStream(entry)) {
+					bytes = in.readAllBytes();
+				}
+				DexBackedDexFile dex = new DexBackedDexFile(Opcodes.getDefault(), bytes);
+				for (DexBackedClassDef def : dex.getClasses()) {
+					ClassInfo info = toInfo(def);
+					classes.putIfAbsent(info.name(), info);
+				}
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException("Could not read " + apk, e);
+		}
+		return new ApkIndex(classes);
+	}
+
+	public Optional<ClassInfo> cls(String internalName) {
+		return Optional.ofNullable(classes.get(internalName));
+	}
+
+	public Set<String> classNames() {
+		return classes.keySet();
+	}
+
+	public Resolution resolveMethod(String owner, String name, String desc) {
+		return resolve(owner, name + desc, true);
+	}
+
+	public Resolution resolveField(String owner, String name, String desc) {
+		return resolve(owner, name + ":" + desc, false);
+	}
+
+	/**
+	 * Walks the class, its superclasses and interfaces. A class outside the APK may hold the member (Android
+	 * platform), except {@code java/lang/Object}, whose members are known.
+	 */
+	private Resolution resolve(String owner, String key, boolean method) {
+		boolean platform = false;
+		Deque<String> queue = new ArrayDeque<>(List.of(owner));
+		Set<String> seen = new HashSet<>();
+		while (!queue.isEmpty()) {
+			String current = queue.poll();
+			if (!seen.add(current)) continue;
+			ClassInfo info = classes.get(current);
+			if (info == null) {
+				if (!current.equals(OBJECT) || (method && OBJECT_METHODS.contains(key))) platform = true;
+				continue;
+			}
+			MemberInfo member = (method ? info.methods() : info.fields()).get(key);
+			if (member != null) return Resolution.found(member);
+			if (info.superName() != null) queue.add(info.superName());
+			queue.addAll(info.interfaces());
+		}
+		return platform ? Resolution.PLATFORM : Resolution.MISSING;
+	}
+
+	static String internal(String dexType) {
+		return dexType.substring(1, dexType.length() - 1);
+	}
+
+	private static ClassInfo toInfo(DexBackedClassDef def) {
+		String name = internal(def.getType());
+		Map<String, MemberInfo> methods = new LinkedHashMap<>();
+		for (Method m : def.getMethods()) {
+			String desc = "(" + String.join("", m.getParameterTypes()) + ")" + m.getReturnType();
+			methods.put(m.getName() + desc, new MemberInfo(name, m.getName(), desc, m.getAccessFlags()));
+		}
+		Map<String, MemberInfo> fields = new LinkedHashMap<>();
+		for (Field f : def.getFields()) {
+			fields.put(f.getName() + ":" + f.getType(), new MemberInfo(name, f.getName(), f.getType(), f.getAccessFlags()));
+		}
+		String superName = def.getSuperclass() == null ? null : internal(def.getSuperclass());
+		List<String> interfaces = def.getInterfaces().stream().map(ApkIndex::internal).toList();
+		return new ClassInfo(name, def.getAccessFlags(), superName, interfaces, Map.copyOf(methods), Map.copyOf(fields));
+	}
+
+	private static Set<String> objectMethods() {
+		Set<String> keys = new HashSet<>();
+		for (java.lang.reflect.Method m : Object.class.getDeclaredMethods()) {
+			if (!java.lang.reflect.Modifier.isPrivate(m.getModifiers())) keys.add(m.getName() + Type.getMethodDescriptor(m));
+		}
+		keys.add("<init>()V");
+		return Set.copyOf(keys);
+	}
+}

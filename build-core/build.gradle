@@ -1,0 +1,20 @@
+plugins {
+	id 'java-library'
+}
+
+dependencies {
+	api project(':patch-runtime')
+	api "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
+	implementation "org.ow2.asm:asm:${asm_version}"
+	implementation "org.ow2.asm:asm-commons:${asm_version}"
+	implementation "org.ow2.asm:asm-tree:${asm_version}"
+	implementation "net.fabricmc:tiny-remapper:${tiny_remapper_version}"
+	implementation "net.fabricmc:mapping-io:${mappingio_version}"
+	implementation "com.android.tools:r8:${r8_version}"
+
+	testImplementation project(':test-fixtures')
+	testImplementation project(':api')
+	testImplementation platform("org.junit:junit-bom:${junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

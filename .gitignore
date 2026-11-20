@@ -1,6 +1,8 @@
 # Gradle
 .gradle/
 build/
+# ...but not source packages named build (ytloom/build)
+!**/src/**/build/
 out/
 
 # IntelliJ Idea
