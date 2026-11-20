@@ -1,8 +1,8 @@
 pluginManagement {
 	includeBuild('../..')
 	repositories {
-		// The yt-re named-jar library comes from mavenLocal until it is on GitHub Packages; tiny-remapper and mapping-io from
-		// Fabric; D8 and dexlib2 from Google.
+		// The yt-re named-jar library comes from mavenLocal until it is on GitHub Packages; mapping-io from Fabric; D8 and
+		// dexlib2 from Google.
 		mavenLocal {
 			content { includeGroup 'com.github.Crafter-Y.yt-re' }
 		}
