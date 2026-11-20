@@ -66,6 +66,30 @@ class TransformCheckerTest {
 	}
 
 	@Test
+	void staxFails() {
+		// Android has DOM, SAX, XPath and transform, but no javax.xml.stream.
+		List<String> problems = check(Map.of("t.T", HEADER
+				+ "@ResourceTransform public class T implements ResourceTransformer {\n"
+				+ "\tpublic void apply(ResourceContext res) { javax.xml.stream.XMLInputFactory.newInstance(); }\n}\n"));
+
+		assertEquals(1, problems.size(), problems.toString());
+		assertTrue(problems.get(0).contains("javax.xml.stream.XMLInputFactory"), problems.get(0));
+	}
+
+	@Test
+	void transformNestedInMixinPasses() {
+		Map<String, byte[]> classes = Compiled.classes(Map.of("t.M", "package t;\nimport ytloom.api.res.*;\n"
+				+ "@ytloom.api.Mixin(com.example.Player.class) public class M {\n"
+				+ "\t@ResourceTransform public static class T implements ResourceTransformer {\n"
+				+ "\t\tpublic void apply(ResourceContext res) {}\n\t}\n}\n"), World.get().namedJar());
+		Problems problems = new Problems();
+
+		TransformChecker.check("t/M$T", classes, problems);
+
+		assertEquals(List.of(), problems.list());
+	}
+
+	@Test
 	void transformWithoutInterfaceFails() {
 		List<String> problems = check(Map.of("t.T", HEADER
 				+ "@ResourceTransform public class T {\n\tT(int x) {}\n}\n"));

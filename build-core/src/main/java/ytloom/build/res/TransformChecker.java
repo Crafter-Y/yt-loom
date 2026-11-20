@@ -24,6 +24,8 @@ import java.util.TreeSet;
 public final class TransformChecker {
 	private static final List<String> ALLOWED = List.of("java/", "javax/xml/", "org/w3c/dom/", "org/xml/sax/",
 			"ytloom/api/res/");
+	/** Within {@link #ALLOWED} but missing on Android, where the managers run transforms. */
+	private static final List<String> MISSING_ON_ANDROID = List.of("javax/xml/stream/");
 	private static final String TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	private TransformChecker() {
@@ -59,17 +61,21 @@ public final class TransformChecker {
 				if (ref.equals(transformClass) || ref.equals(cls)) continue;
 				if (ref.startsWith(transformClass + "$")) {
 					queue.add(ref);
-				} else if (ALLOWED.stream().noneMatch(ref::startsWith)) {
+				} else if (ALLOWED.stream().noneMatch(ref::startsWith) || MISSING_ON_ANDROID.stream().anyMatch(ref::startsWith)) {
 					String via = cls.equals(transformClass) ? "" : " (in " + binary(cls) + ")";
 					problems.add("Resource transform " + binary(transformClass) + via + " references " + binary(ref)
-							+ "; transforms run inside the patcher and may only use the JDK, javax.xml, org.w3c.dom,"
-							+ " org.xml.sax and ytloom.api.res");
+							+ "; transforms run inside the patcher and may only use the JDK, javax.xml (without"
+							+ " javax.xml.stream, which Android lacks), org.w3c.dom, org.xml.sax and ytloom.api.res");
 				}
 			}
 		}
 	}
 
-	/** Every class a class file names: supertypes, descriptors, owners, constants, annotations. */
+	/**
+	 * Every class a class file uses: supertypes, descriptors, owners, constants, annotations. Nesting attributes
+	 * (InnerClasses, NestHost, NestMembers, EnclosingMethod) are skipped: they only say where a class is declared, so
+	 * a transform nested in a mixin is not a use of the mixin.
+	 */
 	private static Set<String> references(byte[] bytes) {
 		Set<String> refs = new TreeSet<>();
 		Remapper collector = new Remapper(Opcodes.ASM9) {
@@ -84,7 +90,7 @@ public final class TransformChecker {
 			}
 		};
 		// ClassRemapper only descends into members whose delegate visitor is non-null.
-		new ClassReader(bytes).accept(new ClassRemapper(new ClassVisitor(Opcodes.ASM9) {
+		ClassVisitor remapper = new ClassRemapper(new ClassVisitor(Opcodes.ASM9) {
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
 				return new MethodVisitor(Opcodes.ASM9) {
@@ -96,7 +102,24 @@ public final class TransformChecker {
 				return new FieldVisitor(Opcodes.ASM9) {
 				};
 			}
-		}, collector), 0);
+		}, collector);
+		new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9, remapper) {
+			@Override
+			public void visitInnerClass(String name, String outerName, String innerName, int access) {
+			}
+
+			@Override
+			public void visitNestHost(String nestHost) {
+			}
+
+			@Override
+			public void visitNestMember(String nestMember) {
+			}
+
+			@Override
+			public void visitOuterClass(String owner, String name, String descriptor) {
+			}
+		}, 0);
 		return refs;
 	}
 
