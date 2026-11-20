@@ -47,13 +47,17 @@ class BridgeGeneratorTest {
 
 	/** Named fixture classes, the mixin and its bridge, with the mixin field added to Player. */
 	static ClassLoader load(boolean privateHandler, boolean open, List<ResolvedInject> injects, List<BridgeMethod> out) throws IOException {
+		return load(MIXIN.replace("HANDLER_ACCESS", privateHandler ? "private" : ""), open, injects, out);
+	}
+
+	static ClassLoader load(String mixinSource, boolean open, List<ResolvedInject> injects, List<BridgeMethod> out) throws IOException {
 		Map<String, byte[]> classes = new HashMap<>();
 		try (ZipFile jar = new ZipFile(World.get().namedJar().toFile())) {
 			for (var e : Collections.list(jar.entries())) {
 				classes.put(e.getName().replace(".class", ""), jar.getInputStream(e).readAllBytes());
 			}
 		}
-		Map<String, byte[]> mixin = Compiled.classes(Map.of("t.M", MIXIN.replace("HANDLER_ACCESS", privateHandler ? "private" : "")),
+		Map<String, byte[]> mixin = Compiled.classes(Map.of("t.M", mixinSource),
 				World.get().namedJar());
 		byte[] m = mixin.get("t/M");
 		classes.put("t/M", open ? HandlerAccess.open(m) : m);
@@ -163,5 +167,29 @@ class BridgeGeneratorTest {
 		assertEquals("com_example_hide_ads", prefix.id());
 		assertEquals("ytloom/p/com_example_hide_ads", prefix.pkg());
 		assertEquals("$loom$com_example_hide_ads$a_b_M_Inner", FieldNames.mixinField(prefix, "a/b/M$Inner"));
+	}
+
+	static final String REENTRANT = "package t;\nimport ytloom.api.*;\nimport com.example.*;\nimport java.util.*;\n"
+			+ "@Mixin(Player.class)\npublic class M {\n"
+			+ "\tpublic static List<Object> seen = new ArrayList<>();\n\tpublic static boolean reenter = true;\n"
+			+ "\tpublic M(Player p) throws Exception {\n"
+			+ "\t\tif (reenter) {\n\t\t\treenter = false;\n"
+			+ "\t\t\tClass.forName(\"t.M$LoomBridge\", true, M.class.getClassLoader())"
+			+ ".getMethod(\"inject$0\", Player.class, Video.class).invoke(null, p, null);\n"
+			+ "\t\t}\n\t}\n"
+			+ "\t@Inject(method = \"play\", at = @At(\"HEAD\")) void onPlay(Video v, CallbackInfo ci) { seen.add(this); }\n"
+			+ "}\n";
+
+	@Test
+	void reentrantConstructionKeepsOneInstance() throws Exception {
+		// The mixin's constructor runs a target of the same mixin on the same object (the monitor is reentrant).
+		ClassLoader loader = load(REENTRANT, true, List.of(play(CtorKind.TARGET)), new ArrayList<>());
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		call(loader, "inject$0", player, null);
+		call(loader, "inject$0", player, null);
+		List<?> seen = (List<?>) field(loader, "seen");
+		assertEquals(3, seen.size());
+		assertSame(seen.get(0), seen.get(1), "the outer call must use the instance the inner call stored");
+		assertSame(seen.get(0), seen.get(2));
 	}
 }

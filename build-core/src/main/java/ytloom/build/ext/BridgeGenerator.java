@@ -106,6 +106,16 @@ public final class BridgeGenerator {
 				mv.visitMethodInsn(Opcodes.INVOKESPECIAL, mixin, "<init>", ctorDesc, false);
 			}
 			mv.visitVarInsn(Opcodes.ASTORE, mLocal);
+			// The constructor may have run a target of this mixin on the same object (the monitor is reentrant) and
+			// stored an instance already: keep that one, so the object never sees two instances.
+			loadField(mv, inject, field, mixinDesc);
+			mv.visitInsn(Opcodes.DUP);
+			Label store = new Label();
+			mv.visitJumpInsn(Opcodes.IFNULL, store);
+			mv.visitVarInsn(Opcodes.ASTORE, mLocal);
+			mv.visitJumpInsn(Opcodes.GOTO, unlock);
+			mv.visitLabel(store);
+			mv.visitInsn(Opcodes.POP);
 			if (inject.isStatic()) {
 				mv.visitVarInsn(Opcodes.ALOAD, mLocal);
 				mv.visitFieldInsn(Opcodes.PUTSTATIC, inject.namedOwner(), field, mixinDesc);
