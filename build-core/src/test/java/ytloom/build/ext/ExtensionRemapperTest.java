@@ -84,7 +84,7 @@ class ExtensionRemapperTest {
 		ProjectPrefix prefix = ProjectPrefix.of("g", "n");
 		ResolvedInject inject = new ResolvedInject("t/M", "onNop", "(Lytloom/api/CallbackInfo;)V", "com/example/Player",
 				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG);
-		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix, new ArrayList<>());
+		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix).classFile();
 		Map<String, byte[]> official = ExtensionRemapper.remap(Map.of("t/M$LoomBridge", bridge), mappings("1.1.0"),
 				World.get().namedJar(), null);
 		FieldInsnNode get = insns(official.get("t/M$LoomBridge")).stream()

@@ -1,8 +1,8 @@
 package ytloom.build.bundle;
 
-import org.objectweb.asm.ClassReader;
+import ytloom.build.ApiNames;
 import ytloom.build.ClassFiles;
-import ytloom.build.LoomDataBuilder;
+import ytloom.build.LoomDataWriter;
 import ytloom.build.dex.Dexer;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.ext.Relocator;
@@ -42,51 +42,62 @@ public final class BundleWriter {
 	public static void write(BackendSpec backend, ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar,
 			BundleInfo info, Path outFile) {
 		try {
-			Map<String, byte[]> patchCode = new TreeMap<>();
-			for (Path jar : runtimeJars) {
-				ClassFiles.forEach(jar, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
-			}
-			ClassFiles.forEach(apiJar, bytes -> {
-				String name = new ClassReader(bytes).getClassName();
-				if (name.startsWith("ytloom/api/res/")) patchCode.putIfAbsent(name, bytes);
-			});
-			Path transforms = dataDir.resolve(LoomDataBuilder.TRANSFORMS_DIR);
-			ClassFiles.forEach(transforms, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
-			Map<String, byte[]> classes = new TreeMap<>(Relocator.relocate(patchCode, Map.of(
-					PatchClassGenerator.RUNTIME_PACKAGE, prefix.pkg() + "/pt/",
-					"ytloom/api/", prefix.pkg() + "/api/")));
-			Catalog catalog;
-			try (Reader reader = Files.newBufferedReader(dataDir.resolve(LoomDataCodec.catalogPath(prefix.id())))) {
-				catalog = LoomDataCodec.readCatalog(reader);
-			}
-			classes.put(PatchClassGenerator.className(prefix), PatchClassGenerator.generate(prefix, catalog, backend));
-
+			Map<String, byte[]> classes = patchCode(prefix, dataDir, runtimeJars, apiJar);
+			classes.put(PatchClassGenerator.className(prefix), PatchClassGenerator.generate(prefix, readCatalog(dataDir, prefix), backend));
 			Map<String, byte[]> entries = new TreeMap<>();
 			classes.forEach((name, bytes) -> entries.put(name + ".class", bytes));
-			try (Stream<Path> files = Files.walk(dataDir)) {
-				for (Path file : files.filter(f -> Files.isRegularFile(f) && !f.startsWith(transforms)).toList()) {
-					entries.put(dataDir.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
-				}
-			}
+			entries.putAll(dataEntries(dataDir));
 			entries.put("classes.dex", Dexer.dex(classes, null));
-
-			Files.createDirectories(outFile.toAbsolutePath().getParent());
-			try (OutputStream out = Files.newOutputStream(outFile); JarOutputStream jar = new JarOutputStream(out)) {
-				JarEntry manifestEntry = new JarEntry("META-INF/MANIFEST.MF");
-				manifestEntry.setTime(FIXED_TIME);
-				jar.putNextEntry(manifestEntry);
-				manifest(info).write(jar);
-				jar.closeEntry();
-				for (Map.Entry<String, byte[]> e : entries.entrySet()) {
-					JarEntry entry = new JarEntry(e.getKey());
-					entry.setTime(FIXED_TIME);
-					jar.putNextEntry(entry);
-					jar.write(e.getValue());
-					jar.closeEntry();
-				}
-			}
+			writeJar(outFile, manifest(info), entries);
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not write the bundle " + outFile, e);
+		}
+	}
+
+	/** Backend runtime and resource API relocated under the project package, transforms as the data dir holds them. */
+	private static Map<String, byte[]> patchCode(ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar) {
+		Map<String, byte[]> patchCode = new TreeMap<>(ClassFiles.read(runtimeJars));
+		ClassFiles.read(List.of(apiJar), name -> name.startsWith(ApiNames.RES_PACKAGE)).forEach(patchCode::putIfAbsent);
+		ClassFiles.read(List.of(dataDir.resolve(LoomDataWriter.TRANSFORMS_DIR))).forEach(patchCode::putIfAbsent);
+		return new TreeMap<>(Relocator.relocate(patchCode, Map.of(
+				PatchClassGenerator.RUNTIME_PACKAGE, prefix.patchRuntime(),
+				ApiNames.PACKAGE, prefix.api())));
+	}
+
+	private static Catalog readCatalog(Path dataDir, ProjectPrefix prefix) throws IOException {
+		try (Reader reader = Files.newBufferedReader(dataDir.resolve(LoomDataCodec.catalogPath(prefix.id())))) {
+			return LoomDataCodec.readCatalog(reader);
+		}
+	}
+
+	/** Every data file by its path in the data dir, except the transforms, which ship as classes. */
+	private static Map<String, byte[]> dataEntries(Path dataDir) throws IOException {
+		Path transforms = dataDir.resolve(LoomDataWriter.TRANSFORMS_DIR);
+		Map<String, byte[]> entries = new TreeMap<>();
+		try (Stream<Path> files = Files.walk(dataDir)) {
+			for (Path file : files.filter(f -> Files.isRegularFile(f) && !f.startsWith(transforms)).toList()) {
+				entries.put(dataDir.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
+			}
+		}
+		return entries;
+	}
+
+	/** The manifest first, then the entries in their (sorted) order, all with {@link #FIXED_TIME}. */
+	private static void writeJar(Path outFile, Manifest manifest, Map<String, byte[]> entries) throws IOException {
+		Files.createDirectories(outFile.toAbsolutePath().getParent());
+		try (OutputStream out = Files.newOutputStream(outFile); JarOutputStream jar = new JarOutputStream(out)) {
+			JarEntry manifestEntry = new JarEntry("META-INF/MANIFEST.MF");
+			manifestEntry.setTime(FIXED_TIME);
+			jar.putNextEntry(manifestEntry);
+			manifest.write(jar);
+			jar.closeEntry();
+			for (Map.Entry<String, byte[]> e : entries.entrySet()) {
+				JarEntry entry = new JarEntry(e.getKey());
+				entry.setTime(FIXED_TIME);
+				jar.putNextEntry(entry);
+				jar.write(e.getValue());
+				jar.closeEntry();
+			}
 		}
 	}
 

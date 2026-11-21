@@ -31,34 +31,22 @@ import ytloom.build.res.ProjectResources;
 import ytloom.build.res.ResourceCheck;
 import ytloom.build.res.ResourceScanner;
 import ytloom.build.res.TransformChecker;
-import ytloom.build.Problems;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.resolve.TargetResolver;
 import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
-import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.PatchEntry;
-import ytloom.runtime.data.ResourceIndex;
 import ytloom.runtime.data.VersionData;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.io.Writer;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.DigestInputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -70,23 +58,70 @@ import java.util.TreeSet;
  * the project's resources and resource transforms; transforms are patch code and stay out of the extension.
  */
 public final class LoomDataBuilder {
-	/** Folder of the data dir holding transform class files; the bundle ships them as classes, not as data. */
-	public static final String TRANSFORMS_DIR = "transforms/";
+	private final LoomBuildInput input;
+	private final ProjectPrefix prefix;
+	private final ProjectModel model;
+	private final Map<String, MixinDecl> mixinsByName = new LinkedHashMap<>();
+	/** Problems that concern no single version. */
+	private final Problems general = new Problems();
+	private final List<String> warnings = new ArrayList<>();
 
-	private LoomDataBuilder() {
+	/** What every version ships before its bridges: project, api and library classes in named space. */
+	private record Extension(Map<String, byte[]> namedClasses, Map<String, String> relocation, Set<String> namedJarClasses) {
 	}
 
 	private record VersionOutput(VersionData data, byte[] dex) {
 	}
 
+	private LoomDataBuilder(LoomBuildInput input) {
+		this.input = input;
+		this.prefix = input.prefix();
+		this.model = ModelReader.read(input.classRoots());
+		model.mixins().forEach(m -> mixinsByName.put(m.className(), m));
+	}
+
 	/** @return warnings, e.g. resource names without the project prefix */
 	public static List<String> build(LoomBuildInput input, Path outDir) {
-		ProjectModel model = ModelReader.read(input.classRoots());
+		return new LoomDataBuilder(input).run(outDir);
+	}
+
+	private List<String> run(Path outDir) {
 		PatchPlan plan = PatchPlanner.plan(model, input.projectName(), input.projectDescription());
+		Map<String, List<String>> versionsOfMixin = versionsOfMixins();
+		Map<String, byte[]> projectClasses = ClassFiles.read(input.classRoots());
+		Map<String, byte[]> transformClasses = splitOffTransforms(projectClasses);
+		ProjectResources resources = checkResources();
+		Extension extension = extension(projectClasses);
+		Map<String, ApkIndex> apks = new LinkedHashMap<>();
+		for (String v : input.versions()) apks.put(v, ApkIndex.read(input.apks().get(v)));
+		Map<String, List<String>> fingerprints = fingerprints(apks);
+
 		Map<String, String> patchOfMixin = new HashMap<>();
 		for (PlannedPatch p : plan.patches()) p.mixins().forEach(m -> patchOfMixin.put(m, p.id()));
+		Map<String, Problems> problemsByVersion = new LinkedHashMap<>();
+		List<VersionOutput> outputs = new ArrayList<>();
+		for (String v : input.versions()) {
+			Problems problems = new Problems();
+			problemsByVersion.put(v, problems);
+			VersionOutput out = buildVersion(v, apks.get(v), fingerprints.getOrDefault(v, List.of()), extension, patchOfMixin,
+					problems);
+			if (out != null) outputs.add(out);
+		}
+		throwIfProblems(problemsByVersion);
 
-		Problems general = new Problems();
+		LoomDataWriter writer = new LoomDataWriter(outDir, prefix.id());
+		writer.writeCatalog(new Catalog(prefix.id(), input.projectName(), input.versions(), patchEntries(plan, versionsOfMixin),
+				!resources.isEmpty()));
+		outputs.forEach(out -> writer.writeVersion(out.data(), out.dex()));
+		writer.writeResources(resources, input.resDir());
+		Map<String, String> transformRelocation = new LinkedHashMap<>();
+		model.transforms().forEach(t -> transformRelocation.put(t.className(), prefix.transform(t.className())));
+		writer.writeTransforms(Relocator.relocate(transformClasses, transformRelocation));
+		return warnings;
+	}
+
+	/** The configured versions (in configured order) any inject of each mixin applies to. */
+	private Map<String, List<String>> versionsOfMixins() {
 		Map<String, List<String>> versionsOfMixin = new HashMap<>();
 		for (MixinDecl mixin : model.mixins()) {
 			Set<String> applies = new LinkedHashSet<>();
@@ -95,59 +130,122 @@ public final class LoomDataBuilder {
 			}
 			versionsOfMixin.put(mixin.className(), input.versions().stream().filter(applies::contains).toList());
 		}
+		return versionsOfMixin;
+	}
 
-		Map<String, byte[]> projectClasses = readClasses(input.classRoots());
-		for (TransformDecl t : model.transforms()) TransformChecker.check(t.className(), projectClasses, general);
+	/** Checks the resource transforms and removes them and their nested classes from {@code projectClasses}. */
+	private Map<String, byte[]> splitOffTransforms(Map<String, byte[]> projectClasses) {
 		Map<String, byte[]> transformClasses = new TreeMap<>();
 		for (TransformDecl t : model.transforms()) {
+			TransformChecker.check(t.className(), projectClasses, general);
 			projectClasses.forEach((name, bytes) -> {
 				if (name.equals(t.className()) || name.startsWith(t.className() + "$")) transformClasses.put(name, bytes);
 			});
 		}
 		projectClasses.keySet().removeAll(transformClasses.keySet());
+		return transformClasses;
+	}
 
-		List<String> warnings = new ArrayList<>();
+	/** Scans {@code src/main/res}; the resources must be new in every version, uniquely named and compile with aapt2. */
+	private ProjectResources checkResources() {
 		ProjectResources resources = input.resDir() == null ? new ProjectResources(List.of(), List.of())
 				: ResourceScanner.scan(input.resDir());
-		if (!resources.isEmpty()) {
-			Map<String, ApkResources> apkResources = new LinkedHashMap<>();
-			for (String v : input.versions()) {
-				Path apk = input.apks().get(v);
-				apkResources.put(v, ApkResources.read(input.aapt2(), apk, input.resourceCacheDir().resolve(md5(apk) + ".txt")));
-			}
-			ResourceCheck.check(resources, apkResources, input.resourcePrefix(), general, warnings);
-			general.addAll(Aapt2.check(input.aapt2(), input.resDir(), resources));
+		if (resources.isEmpty()) return resources;
+		Map<String, ApkResources> apkResources = new LinkedHashMap<>();
+		for (String v : input.versions()) {
+			Path cacheFile = input.resourceCacheDir().resolve(input.apkMd5s().get(v).toLowerCase(Locale.ROOT) + ".txt");
+			apkResources.put(v, ApkResources.read(input.aapt2(), input.apks().get(v), cacheFile));
 		}
+		ResourceCheck.check(resources, apkResources, input.resourcePrefix(), general, warnings);
+		general.addAll(Aapt2.check(input.aapt2(), input.resDir(), resources));
+		return resources;
+	}
 
-		Set<String> mixinNames = new TreeSet<>(versionsOfMixin.keySet());
-		projectClasses.replaceAll((name, bytes) -> mixinNames.contains(name) ? HandlerAccess.open(bytes) : bytes);
-		Map<String, byte[]> apiClasses = new TreeMap<>(readClasses(List.of(input.apiJar())));
-		apiClasses.values().removeIf(LoomDataBuilder::isAnnotation);
-		apiClasses.keySet().removeIf(name -> name.startsWith("ytloom/api/res/"));
-		Map<String, byte[]> libClasses = readClasses(input.runtimeJars());
-		Map<String, String> relocation = relocation(input, libClasses.keySet());
-		Set<String> namedJarClasses = readClasses(List.of(input.namedJar())).keySet();
+	/**
+	 * The classes every version ships: the project's (with mixin handlers opened for the bridges), yt-loom's api without
+	 * annotations and the resource API, and the runtime dependencies, all relocated under the project package.
+	 */
+	private Extension extension(Map<String, byte[]> projectClasses) {
+		Map<String, byte[]> named = new TreeMap<>(projectClasses);
+		named.replaceAll((name, bytes) -> mixinsByName.containsKey(name) ? HandlerAccess.open(bytes) : bytes);
+		Map<String, byte[]> api = ClassFiles.read(List.of(input.apiJar()), name -> !name.startsWith(ApiNames.RES_PACKAGE));
+		api.values().removeIf(LoomDataBuilder::isAnnotation);
+		named.putAll(api);
+		Map<String, byte[]> libs = ClassFiles.read(input.runtimeJars());
+		named.putAll(libs);
+		Set<String> namedJarClasses = ClassFiles.read(List.of(input.namedJar())).keySet();
+		return new Extension(named, relocation(libs.keySet()), namedJarClasses);
+	}
 
-		Map<String, ApkIndex> apks = new LinkedHashMap<>();
-		for (String v : input.versions()) apks.put(v, ApkIndex.read(input.apks().get(v)));
-		Map<String, List<String>> fingerprints;
+	/** {@code ytloom/api/} and every runtime-dependency package move under the project package. */
+	private Map<String, String> relocation(Set<String> libClasses) {
+		Map<String, String> map = new LinkedHashMap<>();
+		map.put(ApiNames.PACKAGE, prefix.api());
+		for (String cls : libClasses) {
+			int slash = cls.lastIndexOf('/');
+			if (slash < 0) continue;
+			String pkg = cls.substring(0, slash + 1);
+			map.putIfAbsent(pkg, prefix.lib(pkg));
+		}
+		return map;
+	}
+
+	private Map<String, List<String>> fingerprints(Map<String, ApkIndex> apks) {
 		try {
-			fingerprints = FingerprintGenerator.generate(apks);
+			return FingerprintGenerator.generate(apks);
 		} catch (LoomBuildException e) {
 			general.addAll(e.problems());
-			fingerprints = Map.of();
+			return Map.of();
 		}
+	}
 
-		Map<String, Problems> problemsByVersion = new LinkedHashMap<>();
-		Map<String, VersionOutput> outputs = new LinkedHashMap<>();
-		for (String v : input.versions()) {
-			Problems problems = new Problems();
-			problemsByVersion.put(v, problems);
-			VersionOutput out = buildVersion(input, v, apks.get(v), model, patchOfMixin, projectClasses, apiClasses, libClasses,
-					relocation, namedJarClasses, fingerprints.getOrDefault(v, List.of()), problems);
-			if (out != null) outputs.put(v, out);
+	/** @return null when the version has problems */
+	private VersionOutput buildVersion(String v, ApkIndex apk, List<String> fingerprint, Extension extension,
+			Map<String, String> patchOfMixin, Problems problems) {
+		VersionMappings mappings = VersionMappings.load(v, input.namedV2(), input.snapshots().get(v));
+		Map<String, byte[]> named = new TreeMap<>(extension.namedClasses());
+		List<BridgeMethod> bridges = new ArrayList<>();
+		for (MixinDecl mixin : model.mixins()) {
+			List<ResolvedInject> injects = TargetResolver.resolve(mixin, v, mappings, apk, problems);
+			if (injects.isEmpty()) continue;
+			BridgeGenerator.Bridge bridge = BridgeGenerator.generate(mixin.className(), injects, prefix);
+			named.put(bridge.name(), bridge.classFile());
+			bridges.addAll(bridge.methods());
 		}
+		Map<String, byte[]> relocated = Relocator.relocate(named, extension.relocation());
+		problems.addAll(ReferenceChecker.check(relocated, extension.namedJarClasses(), mappings, apk));
+		if (!problems.isEmpty()) return null;
 
+		Map<String, byte[]> remapped = ExtensionRemapper.remap(relocated, mappings, input.namedJar(), input.androidJar());
+		AccessorRewriter.Result rewritten = AccessorRewriter.rewrite(remapped, apk, prefix.id());
+		Map<String, byte[]> official = rewritten.classes();
+		TreeSet<AccessEntry> access = new TreeSet<>(AccessCollector.collect(official, apk));
+		access.addAll(rewritten.calls());
+		byte[] dex = Dexer.dex(official, input.androidJar());
+
+		Set<FieldEntry> fields = new LinkedHashSet<>();
+		List<InjectEntry> injects = new ArrayList<>();
+		for (BridgeMethod bridge : bridges) {
+			ResolvedInject r = bridge.inject();
+			String patchId = patchOfMixin.get(r.mixin());
+			fields.add(new FieldEntry(patchId, "L" + r.officialOwner() + ";", FieldNames.mixinField(prefix, r.mixin()),
+					"L" + r.mixin() + ";", r.isStatic()));
+			injects.add(injectEntry(patchId, bridge, mappings));
+		}
+		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects), dex);
+	}
+
+	/** The inject in dex form; the bridge's descriptor in official names with the relocated callback types. */
+	private InjectEntry injectEntry(String patchId, BridgeMethod bridge, VersionMappings mappings) {
+		ResolvedInject r = bridge.inject();
+		String bridgeDesc = mappings.officialDesc(bridge.namedDesc().replace("L" + ApiNames.PACKAGE, "L" + prefix.api()));
+		String callbackType = Type.getMethodType(bridgeDesc).getReturnType().getDescriptor();
+		return new InjectEntry(patchId, "L" + r.officialOwner() + ";", r.officialName(), r.officialDesc(), r.isStatic(),
+				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType);
+	}
+
+	/** Fails with the general problems first, then each version's under an "In V:" heading. */
+	private void throwIfProblems(Map<String, Problems> problemsByVersion) {
 		List<String> report = new ArrayList<>(general.list());
 		problemsByVersion.forEach((v, problems) -> {
 			if (problems.isEmpty()) return;
@@ -155,168 +253,29 @@ public final class LoomDataBuilder {
 			problems.list().forEach(p -> report.add("  " + p));
 		});
 		if (!report.isEmpty()) throw new LoomBuildException(report);
+	}
 
+	/**
+	 * A patch lists the versions its injects apply to; a patch without injects (only transforms or nothing) lists every
+	 * configured version.
+	 */
+	private List<PatchEntry> patchEntries(PatchPlan plan, Map<String, List<String>> versionsOfMixin) {
 		List<PatchEntry> patches = new ArrayList<>();
 		for (PlannedPatch p : plan.patches()) {
 			Set<String> versions = new LinkedHashSet<>();
 			boolean hasInjects = false;
 			for (String mixin : p.mixins()) {
-				MixinDecl decl = model.mixins().stream().filter(m -> m.className().equals(mixin)).findFirst().orElseThrow();
-				if (!decl.injects().isEmpty()) hasInjects = true;
+				if (!mixinsByName.get(mixin).injects().isEmpty()) hasInjects = true;
 				versions.addAll(versionsOfMixin.get(mixin));
 			}
 			List<String> listed = hasInjects ? input.versions().stream().filter(versions::contains).toList() : input.versions();
-			List<String> transforms = p.transforms().stream().map(t -> transformName(input.prefix(), t)).toList();
+			List<String> transforms = p.transforms().stream().map(prefix::transform).toList();
 			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, transforms));
 		}
-		String prefixId = input.prefix().id();
-		write(outDir, prefixId, new Catalog(prefixId, input.projectName(), input.versions(), patches, !resources.isEmpty()), outputs);
-		writeResources(outDir, prefixId, input.resDir(), resources);
-		Map<String, String> transformRelocation = new LinkedHashMap<>();
-		model.transforms().forEach(t -> transformRelocation.put(t.className(), transformName(input.prefix(), t.className())));
-		writeTransforms(outDir, Relocator.relocate(transformClasses, transformRelocation));
-		return warnings;
-	}
-
-	private static void writeResources(Path outDir, String prefixId, Path resDir, ProjectResources resources) {
-		if (resources.isEmpty()) return;
-		try {
-			Path root = outDir.resolve(LoomDataCodec.resRoot(prefixId));
-			Set<String> files = new LinkedHashSet<>();
-			Set<String> values = new LinkedHashSet<>();
-			resources.files().forEach(f -> files.add(f.path()));
-			resources.values().forEach(v -> values.add(v.path()));
-			for (String path : files) copy(resDir, path, root);
-			for (String path : values) copy(resDir, path, root);
-			try (Writer w = Files.newBufferedWriter(outDir.resolve(LoomDataCodec.resourceIndexPath(prefixId)))) {
-				LoomDataCodec.writeResourceIndex(new ResourceIndex(new ArrayList<>(files), new ArrayList<>(values)), w);
-			}
-		} catch (IOException e) {
-			throw new UncheckedIOException("Could not write resources to " + outDir, e);
-		}
-	}
-
-	/** @param path {@code res/<dir>/<file>} */
-	private static void copy(Path resDir, String path, Path root) throws IOException {
-		Path target = root.resolve(path);
-		Files.createDirectories(target.getParent());
-		Files.copy(resDir.resolve(path.substring("res/".length())), target);
-	}
-
-	/**
-	 * A transform's name in the bundle: under the project package, as all patch code, so two bundles with the same
-	 * transform class never clash. Its nested classes move with it.
-	 */
-	private static String transformName(ProjectPrefix prefix, String transform) {
-		return prefix.pkg() + "/t/" + transform;
-	}
-
-	private static void writeTransforms(Path outDir, Map<String, byte[]> transformClasses) {
-		try {
-			for (Map.Entry<String, byte[]> e : transformClasses.entrySet()) {
-				Path file = outDir.resolve(TRANSFORMS_DIR + e.getKey() + ".class");
-				Files.createDirectories(file.getParent());
-				Files.write(file, e.getValue());
-			}
-		} catch (IOException e) {
-			throw new UncheckedIOException("Could not write transforms to " + outDir, e);
-		}
-	}
-
-	private static String md5(Path file) {
-		try (InputStream in = new DigestInputStream(Files.newInputStream(file), MessageDigest.getInstance("MD5"))) {
-			in.transferTo(OutputStream.nullOutputStream());
-			return HexFormat.of().formatHex(((DigestInputStream) in).getMessageDigest().digest());
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	private static VersionOutput buildVersion(LoomBuildInput input, String v, ApkIndex apk, ProjectModel model,
-			Map<String, String> patchOfMixin, Map<String, byte[]> projectClasses, Map<String, byte[]> apiClasses,
-			Map<String, byte[]> libClasses, Map<String, String> relocation, Set<String> namedJarClasses, List<String> fingerprint,
-			Problems problems) {
-		VersionMappings mappings = VersionMappings.load(v, input.namedV2(), input.snapshots().get(v));
-
-		Map<String, byte[]> named = new TreeMap<>(projectClasses);
-		List<BridgeMethod> bridges = new ArrayList<>();
-		for (MixinDecl mixin : model.mixins()) {
-			List<ResolvedInject> injects = TargetResolver.resolve(mixin, v, mappings, apk, problems);
-			if (injects.isEmpty()) continue;
-			named.put(BridgeGenerator.bridgeName(mixin.className()),
-					BridgeGenerator.generate(mixin.className(), injects, input.prefix(), bridges));
-		}
-		named.putAll(apiClasses);
-		named.putAll(libClasses);
-		Map<String, byte[]> relocated = Relocator.relocate(named, relocation);
-
-		problems.addAll(ReferenceChecker.check(relocated, namedJarClasses, mappings, apk));
-		if (!problems.isEmpty()) return null;
-
-		Map<String, byte[]> remapped = ExtensionRemapper.remap(relocated, mappings, input.namedJar(), input.androidJar());
-		AccessorRewriter.Result rewritten = AccessorRewriter.rewrite(remapped, apk, input.prefix().id());
-		Map<String, byte[]> official = rewritten.classes();
-		TreeSet<AccessEntry> accessSet = new TreeSet<>(AccessCollector.collect(official, apk));
-		accessSet.addAll(rewritten.calls());
-		List<AccessEntry> access = new ArrayList<>(accessSet);
-		byte[] dex = Dexer.dex(official, input.androidJar());
-
-		String callbackPrefix = "L" + input.prefix().pkg() + "/api/";
-		Set<FieldEntry> fields = new LinkedHashSet<>();
-		List<InjectEntry> injects = new ArrayList<>();
-		for (BridgeMethod bridge : bridges) {
-			ResolvedInject r = bridge.inject();
-			String patchId = patchOfMixin.get(r.mixin());
-			String owner = "L" + r.officialOwner() + ";";
-			fields.add(new FieldEntry(patchId, owner, FieldNames.mixinField(input.prefix(), r.mixin()), "L" + r.mixin() + ";", r.isStatic()));
-			String bridgeDesc = mappings.officialDesc(bridge.namedDesc().replace("Lytloom/api/", callbackPrefix));
-			String callbackType = Type.getMethodType(bridgeDesc).getReturnType().getDescriptor();
-			injects.add(new InjectEntry(patchId, owner, r.officialName(), r.officialDesc(), r.isStatic(), r.cancellable(),
-					"L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType));
-		}
-		return new VersionOutput(new VersionData(v, fingerprint, access, new ArrayList<>(fields), injects), dex);
-	}
-
-	/** {@code ytloom/api/} and every runtime-dependency package move under the project package. */
-	private static Map<String, String> relocation(LoomBuildInput input, Set<String> libClasses) {
-		Map<String, String> map = new LinkedHashMap<>();
-		map.put("ytloom/api/", input.prefix().pkg() + "/api/");
-		for (String cls : libClasses) {
-			int slash = cls.lastIndexOf('/');
-			String pkg = slash < 0 ? "" : cls.substring(0, slash + 1);
-			if (pkg.isEmpty()) continue;
-			map.putIfAbsent(pkg, input.prefix().pkg() + "/lib/" + pkg);
-		}
-		return map;
+		return patches;
 	}
 
 	private static boolean isAnnotation(byte[] cls) {
 		return (new ClassReader(cls).getAccess() & Opcodes.ACC_ANNOTATION) != 0;
-	}
-
-	static Map<String, byte[]> readClasses(List<Path> roots) {
-		return ClassFiles.read(roots);
-	}
-
-	private static void write(Path outDir, String prefixId, Catalog catalog, Map<String, VersionOutput> outputs) {
-		try {
-			Path catalogFile = outDir.resolve(LoomDataCodec.catalogPath(prefixId));
-			Files.createDirectories(catalogFile.getParent());
-			try (Writer w = Files.newBufferedWriter(catalogFile)) {
-				LoomDataCodec.writeCatalog(catalog, w);
-			}
-			for (Map.Entry<String, VersionOutput> e : outputs.entrySet()) {
-				Path versionFile = outDir.resolve(LoomDataCodec.versionPath(prefixId, e.getKey()));
-				Files.createDirectories(versionFile.getParent());
-				try (Writer w = Files.newBufferedWriter(versionFile)) {
-					LoomDataCodec.writeVersion(e.getValue().data(), w);
-				}
-				Files.write(outDir.resolve(LoomDataCodec.extensionDexPath(prefixId, e.getKey())), e.getValue().dex());
-			}
-		} catch (IOException e) {
-			throw new UncheckedIOException("Could not write yt-loom data to " + outDir, e);
-		}
 	}
 }

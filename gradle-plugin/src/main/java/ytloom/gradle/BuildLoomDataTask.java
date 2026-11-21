@@ -72,6 +72,10 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Internal
 	public abstract MapProperty<String, File> getApks();
 
+	/** The verified MD5 of each version's APK; keys the resource name cache. */
+	@Input
+	public abstract MapProperty<String, String> getApkMd5s();
+
 	@Input
 	public abstract ListProperty<String> getVersions();
 
@@ -129,7 +133,7 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				paths(getRuntimeJars().getFiles().stream().filter(File::isFile).toList()),
 				getApiJar().getSingleFile().toPath(), getNamedJar().getSingleFile().toPath(),
 				getAndroidJar().get().getAsFile().toPath(), getNamedMappings().get().getAsFile().toPath(),
-				pathMap(getSnapshots().get()), pathMap(getApks().get()), path(getResDir()), getResourcePrefix().get(),
+				pathMap(getSnapshots().get()), pathMap(getApks().get()), getApkMd5s().get(), path(getResDir()), getResourcePrefix().get(),
 				getAapt2().isPresent() ? getAapt2().get().getAsFile().toPath() : null,
 				getResourceCacheDir().get().getAsFile().toPath());
 		Path warningsFile = getWarningsFile().get().getAsFile().toPath();

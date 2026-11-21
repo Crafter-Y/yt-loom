@@ -7,7 +7,6 @@ import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +64,7 @@ class ReferenceCheckerTest {
 		ProjectPrefix prefix = ProjectPrefix.of("g", "n");
 		var inject = new ResolvedInject("t/M", "onNop", "(Lytloom/api/CallbackInfo;)V", "com/example/Player",
 				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG);
-		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix, new ArrayList<>());
+		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix).classFile();
 		assertEquals(List.of(), ReferenceChecker.check(Map.of("t/M$LoomBridge", bridge), NAMED_JAR,
 				ExtensionRemapperTest.mappings("1.1.0"), ApkIndex.read(World.get().apks().get("1.1.0"))));
 	}

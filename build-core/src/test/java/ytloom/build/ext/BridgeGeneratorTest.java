@@ -65,7 +65,9 @@ class BridgeGeneratorTest {
 				World.get().namedJar());
 		byte[] m = mixin.get("t/M");
 		classes.put("t/M", open ? HandlerAccess.open(m) : m);
-		classes.put("t/M$LoomBridge", BridgeGenerator.generate("t/M", injects, PREFIX, out));
+		BridgeGenerator.Bridge bridge = BridgeGenerator.generate("t/M", injects, PREFIX);
+		out.addAll(bridge.methods());
+		classes.put(bridge.name(), bridge.classFile());
 		boolean anyStatic = injects.stream().anyMatch(ResolvedInject::isStatic);
 		boolean anyInstance = injects.stream().anyMatch(i -> !i.isStatic());
 		classes.put("com/example/Player", addField(classes.get("com/example/Player"), FieldNames.mixinField(PREFIX, "t/M"), anyStatic, anyInstance));

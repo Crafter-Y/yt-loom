@@ -8,12 +8,14 @@ import ytloom.build.model.TransformDecl;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 /**
  * Decides which patches a project produces. Without {@code @Patch}, the project is one patch. With it, each
@@ -33,10 +35,52 @@ public final class PatchPlanner {
 					projectDescription == null ? "" : projectDescription, allMixins, allTransforms, List.of())));
 		}
 
-		List<String> problems = new ArrayList<>();
-		Map<String, PatchDecl> patchesByClass = new LinkedHashMap<>();
-		model.patches().forEach(p -> patchesByClass.put(p.className(), p));
+		List<String> problems = validate(model);
+		Map<String, Set<String>> mixinOwners = owners(allMixins, "Mixin", model, problems);
+		Map<String, Set<String>> transformOwners = owners(allTransforms, "Resource transform", model, problems);
+		if (!problems.isEmpty()) throw new LoomBuildException(problems);
 
+		Map<String, List<String>> ownMixins = new HashMap<>();
+		Map<String, List<String>> ownTransforms = new HashMap<>();
+		Map<String, Shared> shared = new TreeMap<>();
+		group(mixinOwners, ownMixins, shared, Shared::mixins);
+		group(transformOwners, ownTransforms, shared, Shared::transforms);
+		List<Shared> hidden = new ArrayList<>(shared.values());
+
+		List<PlannedPatch> planned = new ArrayList<>();
+		for (PatchDecl p : model.patches()) {
+			List<String> deps = new ArrayList<>(p.dependsOn().stream().map(PatchPlanner::binary).toList());
+			for (int i = 0; i < hidden.size(); i++) {
+				if (hidden.get(i).owners().contains(p.className())) deps.add(sharedId(i));
+			}
+			planned.add(new PlannedPatch(binary(p.className()), p.name(), p.description(),
+					List.copyOf(ownMixins.getOrDefault(p.className(), List.of())),
+					List.copyOf(ownTransforms.getOrDefault(p.className(), List.of())), List.copyOf(deps)));
+		}
+		for (int i = 0; i < hidden.size(); i++) {
+			planned.add(new PlannedPatch(sharedId(i), null, "", List.copyOf(hidden.get(i).mixins()),
+					List.copyOf(hidden.get(i).transforms()), List.of()));
+		}
+		return new PatchPlan(List.copyOf(planned));
+	}
+
+	/** The classes an owner set of several patches shares; it becomes one hidden patch they all depend on. */
+	private record Shared(Set<String> owners, List<String> mixins, List<String> transforms) {
+		Shared(Set<String> owners) {
+			this(owners, new ArrayList<>(), new ArrayList<>());
+		}
+	}
+
+	/** Hidden patches are numbered in the order of their sorted owner-set keys. */
+	private static String sharedId(int index) {
+		return "shared-" + index;
+	}
+
+	/** Duplicate patch names and dependencies on classes that are no {@code @Patch}. */
+	private static List<String> validate(ProjectModel model) {
+		List<String> problems = new ArrayList<>();
+		Set<String> patchClasses = new HashSet<>();
+		model.patches().forEach(p -> patchClasses.add(p.className()));
 		Map<String, String> classByName = new HashMap<>();
 		for (PatchDecl p : model.patches()) {
 			String previous = classByName.putIfAbsent(p.name(), p.className());
@@ -44,42 +88,12 @@ public final class PatchPlanner {
 				problems.add("Duplicate patch name \"" + p.name() + "\": " + binary(previous) + " and " + binary(p.className()));
 			}
 			for (String dep : p.dependsOn()) {
-				if (!patchesByClass.containsKey(dep)) {
+				if (!patchClasses.contains(dep)) {
 					problems.add(binary(p.className()) + " depends on " + binary(dep) + ", which is not a @Patch class");
 				}
 			}
 		}
-
-		Map<String, Set<String>> owners = owners(allMixins, "Mixin", model, problems);
-		Map<String, Set<String>> transformOwners = owners(allTransforms, "Resource transform", model, problems);
-		if (!problems.isEmpty()) throw new LoomBuildException(problems);
-
-		// Hidden patches: one per distinct owner set of size > 1, numbered by the sorted key.
-		Map<String, List<String>> sharedByKey = new TreeMap<>();
-		Map<String, Set<String>> ownerSetByKey = new HashMap<>();
-		Map<String, List<String>> sharedTransformsByKey = new TreeMap<>();
-		Map<String, List<String>> ownMixins = new HashMap<>();
-		Map<String, List<String>> ownTransforms = new HashMap<>();
-		group(owners, ownMixins, sharedByKey, ownerSetByKey);
-		group(transformOwners, ownTransforms, sharedTransformsByKey, ownerSetByKey);
-		sharedTransformsByKey.keySet().forEach(key -> sharedByKey.computeIfAbsent(key, k -> new ArrayList<>()));
-		Map<String, String> sharedIdByKey = new LinkedHashMap<>();
-		int n = 0;
-		for (String key : sharedByKey.keySet()) sharedIdByKey.put(key, "shared-" + n++);
-
-		List<PlannedPatch> planned = new ArrayList<>();
-		for (PatchDecl p : model.patches()) {
-			List<String> deps = new ArrayList<>(p.dependsOn().stream().map(PatchPlanner::binary).toList());
-			sharedIdByKey.forEach((key, id) -> {
-				if (ownerSetByKey.get(key).contains(p.className())) deps.add(id);
-			});
-			planned.add(new PlannedPatch(binary(p.className()), p.name(), p.description(),
-					List.copyOf(ownMixins.getOrDefault(p.className(), List.of())),
-					List.copyOf(ownTransforms.getOrDefault(p.className(), List.of())), List.copyOf(deps)));
-		}
-		sharedIdByKey.forEach((key, id) -> planned.add(new PlannedPatch(id, null, "", List.copyOf(sharedByKey.get(key)),
-				List.copyOf(sharedTransformsByKey.getOrDefault(key, List.of())), List.of())));
-		return new PatchPlan(List.copyOf(planned));
+		return problems;
 	}
 
 	/** Class to owning patch classes (sorted); a class without owner is a problem. */
@@ -98,16 +112,17 @@ public final class PatchPlanner {
 		return owners;
 	}
 
-	/** Splits classes into those of a single owner and those shared by an owner set (keyed by the joined set). */
-	private static void group(Map<String, Set<String>> owners, Map<String, List<String>> own,
-			Map<String, List<String>> sharedByKey, Map<String, Set<String>> ownerSetByKey) {
+	/**
+	 * Puts each class of a single owner into {@code own}, and each class of several owners into the {@link Shared} of
+	 * that owner set (keyed by the joined set, so hidden patches are numbered in a stable order).
+	 */
+	private static void group(Map<String, Set<String>> owners, Map<String, List<String>> own, Map<String, Shared> shared,
+			Function<Shared, List<String>> list) {
 		owners.forEach((cls, owning) -> {
 			if (owning.size() == 1) {
 				own.computeIfAbsent(owning.iterator().next(), k -> new ArrayList<>()).add(cls);
 			} else {
-				String key = String.join(",", owning);
-				sharedByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(cls);
-				ownerSetByKey.put(key, owning);
+				list.apply(shared.computeIfAbsent(String.join(",", owning), k -> new Shared(owning))).add(cls);
 			}
 		});
 	}

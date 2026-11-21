@@ -56,7 +56,7 @@ class LoomDataBuilderTest {
 		classpath.add(w.namedJar());
 		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, classpath.toArray(Path[]::new));
 		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
-				runtimeJars, Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), null, "test_", null, null);
+				runtimeJars, Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), w.apkMd5(), null, "test_", null, null);
 	}
 
 	/** An input with resources and transforms; skips the test without an SDK that has aapt2. */
@@ -65,7 +65,7 @@ class LoomDataBuilderTest {
 		assumeTrue(w.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");
 		Path classes = Compiled.toDir(Path.of("build/data-builder-test/classes-" + counter++), sources, w.namedJar());
 		return new LoomBuildInput(PREFIX, "hide-ads", "Hides ads", w.versions(), FixtureWorld.COMPILE_VERSION, List.of(classes),
-				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), resDir, "test_",
+				List.of(), Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), w.apkMd5(), resDir, "test_",
 				Aapt2.locate(w.androidJar()), Path.of("build/data-builder-test/res-cache"));
 	}
 

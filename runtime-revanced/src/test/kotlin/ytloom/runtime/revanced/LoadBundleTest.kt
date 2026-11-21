@@ -58,7 +58,7 @@ class LoadBundleTest {
             LoomDataBuilder.build(
                 LoomBuildInput(
                     prefix, "Hide ads", "Hides ads", world.versions(), FixtureWorld.COMPILE_VERSION, listOf(classes),
-                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), resDir, "test_", aapt2, dir.resolve("res-cache"),
+                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), world.apkMd5(), resDir, "test_", aapt2, dir.resolve("res-cache"),
                 ),
                 data,
             )

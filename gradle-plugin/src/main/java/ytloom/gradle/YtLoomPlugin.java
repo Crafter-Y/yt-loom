@@ -57,6 +57,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getNamedMappings().fileProvider(resolved.map(r -> r.namedMappings().toFile()));
 			task.getSnapshots().set(resolved.map(r -> files(r.intermediaryByVersion())));
 			task.getApks().set(resolved.map(r -> files(r.apkByVersion())));
+			task.getApkMd5s().set(resolved.map(ResolvedMappings::apkMd5ByVersion));
 			task.getVersionFiles().from(task.getSnapshots().map(Map::values), task.getApks().map(Map::values));
 			task.getVersions().set(extension.getVersions());
 			task.getCompileVersion().set(extension.getCompileVersion());

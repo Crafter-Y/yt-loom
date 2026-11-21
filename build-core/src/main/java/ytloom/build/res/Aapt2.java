@@ -12,8 +12,6 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /** The SDK's {@code aapt2}: reads APK resource tables and checks that project resources compile. */
@@ -52,13 +50,10 @@ public final class Aapt2 {
 			Path work = Files.createTempDirectory("yt-loom-aapt2");
 			try {
 				Path res = work.resolve("res");
-				Set<String> paths = new TreeSet<>();
-				resources.files().forEach(f -> paths.add(f.path()));
-				resources.values().forEach(v -> paths.add(v.path()));
-				for (String path : paths) {
+				for (String path : resources.allPaths()) {
 					Path target = work.resolve(path);
 					Files.createDirectories(target.getParent());
-					Files.copy(resDir.resolve(path.substring("res/".length())), target);
+					Files.copy(ProjectResources.source(resDir, path), target);
 				}
 				Process process = new ProcessBuilder(aapt2.toString(), "compile", "--dir", res.toString(), "-o",
 						work.resolve("compiled.zip").toString()).redirectErrorStream(true).start();

@@ -106,7 +106,8 @@ public final class YtLoomSetup {
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));
 
 		return new ResolvedMappings(compileVersion, build, files.merged(), files.named(),
-				Map.copyOf(files.intermediaryByVersion()), Map.copyOf(apks), namedJar, androidJar);
+				Map.copyOf(files.intermediaryByVersion()), Map.copyOf(apks), files.metadata().apkMd5ByVersion(), namedJar,
+				androidJar);
 	}
 
 	private static boolean refreshRequested(Project project) {
