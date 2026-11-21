@@ -1,5 +1,6 @@
 package ytloom.gradle.jar;
 
+import ytloom.build.Dirs;
 import ytre.namedjar.NamedJar;
 
 import java.io.IOException;
@@ -14,7 +15,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -97,7 +97,7 @@ public final class NamedJarCache {
 				}
 				return target;
 			} finally {
-				deleteRecursively(work);
+				Dirs.deleteRecursively(work);
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not build the named jar " + target, e);
@@ -129,7 +129,7 @@ public final class NamedJarCache {
 			for (Path file : (Iterable<Path>) files::iterator) {
 				if (!file.getFileName().toString().endsWith(".tmp")) continue;
 				try {
-					if (now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS) deleteRecursively(file);
+					if (now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS) Dirs.deleteRecursively(file);
 				} catch (IOException ignored) {
 					// Held by another process; leave it.
 				}
@@ -137,12 +137,4 @@ public final class NamedJarCache {
 		}
 	}
 
-	private static void deleteRecursively(Path path) throws IOException {
-		if (!Files.exists(path)) return;
-		try (Stream<Path> walk = Files.walk(path)) {
-			for (Path p : (Iterable<Path>) walk.sorted(Comparator.reverseOrder())::iterator) {
-				Files.deleteIfExists(p);
-			}
-		}
-	}
 }

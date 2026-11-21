@@ -7,13 +7,13 @@ import com.android.tools.r8.D8Command;
 import com.android.tools.r8.JdkClassFileProvider;
 import com.android.tools.r8.OutputMode;
 import com.android.tools.r8.origin.Origin;
+import ytloom.build.Dirs;
 import ytloom.build.LoomBuildException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -65,8 +65,8 @@ public final class Dexer {
 	}
 
 	private static void delete(Path dir) {
-		try (Stream<Path> walk = Files.walk(dir)) {
-			walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+		try {
+			Dirs.deleteRecursively(dir);
 		} catch (IOException ignored) {
 			// temp folder
 		}

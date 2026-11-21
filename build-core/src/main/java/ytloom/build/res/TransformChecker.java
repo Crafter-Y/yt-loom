@@ -7,7 +7,8 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
-import ytloom.build.resolve.Problems;
+import ytloom.build.ApiNames;
+import ytloom.build.Problems;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -26,7 +27,6 @@ public final class TransformChecker {
 			"ytloom/api/res/");
 	/** Within {@link #ALLOWED} but missing on Android, where the managers run transforms. */
 	private static final List<String> MISSING_ON_ANDROID = List.of("javax/xml/stream/");
-	private static final String TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	private TransformChecker() {
 	}
@@ -41,7 +41,7 @@ public final class TransformChecker {
 		Shape shape = new Shape();
 		new ClassReader(bytes).accept(shape, ClassReader.SKIP_CODE);
 		if (!shape.implementsTransformer) {
-			problems.add("Resource transform " + binary(transformClass) + " must implement " + binary(TRANSFORMER));
+			problems.add("Resource transform " + binary(transformClass) + " must implement " + binary(ApiNames.RESOURCE_TRANSFORMER));
 		}
 		if (!shape.publicNoArgCtor) {
 			problems.add("Resource transform " + binary(transformClass) + " needs a public no-arg constructor");
@@ -137,7 +137,7 @@ public final class TransformChecker {
 
 		@Override
 		public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-			implementsTransformer = interfaces != null && List.of(interfaces).contains(TRANSFORMER);
+			implementsTransformer = interfaces != null && List.of(interfaces).contains(ApiNames.RESOURCE_TRANSFORMER);
 		}
 
 		@Override

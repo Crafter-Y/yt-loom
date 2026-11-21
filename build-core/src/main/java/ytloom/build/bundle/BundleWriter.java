@@ -1,11 +1,11 @@
 package ytloom.build.bundle;
 
 import org.objectweb.asm.ClassReader;
+import ytloom.build.ClassFiles;
 import ytloom.build.LoomDataBuilder;
 import ytloom.build.dex.Dexer;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.ext.Relocator;
-import ytloom.build.model.ModelReader;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.LoomDataCodec;
 
@@ -44,14 +44,14 @@ public final class BundleWriter {
 		try {
 			Map<String, byte[]> patchCode = new TreeMap<>();
 			for (Path jar : runtimeJars) {
-				ModelReader.forEachClass(jar, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
+				ClassFiles.forEach(jar, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
 			}
-			ModelReader.forEachClass(apiJar, bytes -> {
+			ClassFiles.forEach(apiJar, bytes -> {
 				String name = new ClassReader(bytes).getClassName();
 				if (name.startsWith("ytloom/api/res/")) patchCode.putIfAbsent(name, bytes);
 			});
 			Path transforms = dataDir.resolve(LoomDataBuilder.TRANSFORMS_DIR);
-			ModelReader.forEachClass(transforms, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
+			ClassFiles.forEach(transforms, bytes -> patchCode.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
 			Map<String, byte[]> classes = new TreeMap<>(Relocator.relocate(patchCode, Map.of(
 					PatchClassGenerator.RUNTIME_PACKAGE, prefix.pkg() + "/pt/",
 					"ytloom/api/", prefix.pkg() + "/api/")));

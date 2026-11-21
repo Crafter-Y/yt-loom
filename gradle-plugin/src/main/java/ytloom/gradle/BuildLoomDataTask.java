@@ -123,8 +123,7 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	public void build() {
 		Path out = getOutputDir().get().getAsFile().toPath();
 		clear(out);
-		String prefixId = getPrefixId().get();
-		LoomBuildInput input = new LoomBuildInput(new ProjectPrefix(prefixId, "ytloom/p/" + prefixId),
+		LoomBuildInput input = new LoomBuildInput(ProjectPrefix.ofId(getPrefixId().get()),
 				getProjectName().get(), getProjectDescription().getOrElse(""), getVersions().get(), getCompileVersion().get(),
 				paths(getClassesDirs().getFiles().stream().filter(File::exists).toList()),
 				paths(getRuntimeJars().getFiles().stream().filter(File::isFile).toList()),

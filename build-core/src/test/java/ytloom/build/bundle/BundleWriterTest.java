@@ -123,8 +123,8 @@ class BundleWriterTest {
 
 	@Test
 	void twoBundlesDisjoint() throws Exception {
-		Set<String> a = new HashSet<>(entries(bundle(new ProjectPrefix("a", "ytloom/p/a"))));
-		Set<String> b = new HashSet<>(entries(bundle(new ProjectPrefix("b", "ytloom/p/b"))));
+		Set<String> a = new HashSet<>(entries(bundle(ProjectPrefix.ofId("a"))));
+		Set<String> b = new HashSet<>(entries(bundle(ProjectPrefix.ofId("b"))));
 		a.retainAll(b);
 		assertEquals(Set.of("META-INF/MANIFEST.MF", "classes.dex"), a);
 	}

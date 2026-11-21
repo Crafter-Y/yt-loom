@@ -6,27 +6,18 @@ import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import ytloom.build.ApiNames;
+import ytloom.build.ClassFiles;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /** Reads {@code @Mixin}, {@code @Inject}, {@code @Patch} and {@code @ResourceTransform} from compiled classes (folders or jars) with ASM. */
 public final class ModelReader {
-	static final String MIXIN = "Lytloom/api/Mixin;";
-	static final String INJECT = "Lytloom/api/Inject;";
-	static final String PATCH = "Lytloom/api/Patch;";
-	static final String TRANSFORM = "Lytloom/api/res/ResourceTransform;";
-
 	private ModelReader() {
 	}
 
@@ -35,7 +26,7 @@ public final class ModelReader {
 		List<PatchDecl> patches = new ArrayList<>();
 		List<TransformDecl> transforms = new ArrayList<>();
 		for (Path root : classRoots) {
-			forEachClass(root, bytes -> {
+			ClassFiles.forEach(root, bytes -> {
 				Collector collector = new Collector();
 				new ClassReader(bytes).accept(collector, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 				if (collector.mixin != null) mixins.add(collector.mixinDecl());
@@ -47,35 +38,6 @@ public final class ModelReader {
 		patches.sort(Comparator.comparing(PatchDecl::className));
 		transforms.sort(Comparator.comparing(TransformDecl::className));
 		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), List.copyOf(transforms));
-	}
-
-	public interface ClassConsumer {
-		void accept(byte[] bytes) throws IOException;
-	}
-
-	/** Visits every {@code .class} under a folder or in a jar, in a stable order. */
-	public static void forEachClass(Path root, ClassConsumer consumer) {
-		try {
-			if (Files.isDirectory(root)) {
-				List<Path> files;
-				try (Stream<Path> walk = Files.walk(root)) {
-					files = walk.filter(p -> p.toString().endsWith(".class") && !p.getFileName().toString().equals("module-info.class")).sorted().toList();
-				}
-				for (Path file : files) consumer.accept(Files.readAllBytes(file));
-			} else if (Files.isRegularFile(root)) {
-				try (ZipFile zip = new ZipFile(root.toFile())) {
-					List<? extends ZipEntry> entries = zip.stream().filter(e -> e.getName().endsWith(".class") && !e.getName().startsWith("META-INF/") && !e.getName().endsWith("module-info.class"))
-							.sorted(Comparator.comparing(ZipEntry::getName)).toList();
-					for (ZipEntry entry : entries) {
-						try (var in = zip.getInputStream(entry)) {
-							consumer.accept(in.readAllBytes());
-						}
-					}
-				}
-			}
-		} catch (IOException e) {
-			throw new UncheckedIOException("Could not read classes from " + root, e);
-		}
 	}
 
 	private static final class Values extends AnnotationVisitor {
@@ -156,9 +118,9 @@ public final class ModelReader {
 
 		@Override
 		public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-			if (descriptor.equals(MIXIN)) return mixin = new Values();
-			if (descriptor.equals(PATCH)) return patch = new Values();
-			if (descriptor.equals(TRANSFORM)) transform = true;
+			if (descriptor.equals(ApiNames.MIXIN_DESC)) return mixin = new Values();
+			if (descriptor.equals(ApiNames.PATCH_DESC)) return patch = new Values();
+			if (descriptor.equals(ApiNames.TRANSFORM_DESC)) transform = true;
 			return null;
 		}
 
@@ -168,7 +130,7 @@ public final class ModelReader {
 			return new MethodVisitor(Opcodes.ASM9) {
 				@Override
 				public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
-					if (!annotation.equals(INJECT)) return null;
+					if (!annotation.equals(ApiNames.INJECT_DESC)) return null;
 					Values values = new Values();
 					return new AnnotationVisitor(Opcodes.ASM9, values) {
 						@Override

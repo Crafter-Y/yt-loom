@@ -84,7 +84,7 @@ public final class YtLoomSetup {
 			throw new GradleException("ytLoom.apkDir is not set; point it at the folder with youtube-<version>.apk files");
 		}
 		Path apkDir = extension.getApkDir().get().getAsFile().toPath();
-		Path cacheRoot = project.getGradle().getGradleUserHomeDir().toPath().resolve("caches").resolve("yt-loom");
+		Path cacheRoot = YtLoomPlugin.cacheRoot(project);
 		Md5Cache md5Cache = new Md5Cache(cacheRoot);
 		Map<String, Path> apks = new LinkedHashMap<>();
 		for (String version : versions) {

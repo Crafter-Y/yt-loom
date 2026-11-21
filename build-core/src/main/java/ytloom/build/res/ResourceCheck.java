@@ -2,7 +2,7 @@ package ytloom.build.res;
 
 import ytloom.build.res.ProjectResources.FileRes;
 import ytloom.build.res.ProjectResources.ValueRes;
-import ytloom.build.resolve.Problems;
+import ytloom.build.Problems;
 
 import java.util.ArrayList;
 import java.util.HashMap;

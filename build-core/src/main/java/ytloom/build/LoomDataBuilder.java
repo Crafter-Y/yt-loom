@@ -31,7 +31,7 @@ import ytloom.build.res.ProjectResources;
 import ytloom.build.res.ResourceCheck;
 import ytloom.build.res.ResourceScanner;
 import ytloom.build.res.TransformChecker;
-import ytloom.build.resolve.Problems;
+import ytloom.build.Problems;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.resolve.TargetResolver;
 import ytloom.runtime.data.AccessEntry;
@@ -297,11 +297,7 @@ public final class LoomDataBuilder {
 	}
 
 	static Map<String, byte[]> readClasses(List<Path> roots) {
-		Map<String, byte[]> classes = new TreeMap<>();
-		for (Path root : roots) {
-			ModelReader.forEachClass(root, bytes -> classes.putIfAbsent(new ClassReader(bytes).getClassName(), bytes));
-		}
-		return classes;
+		return ClassFiles.read(roots);
 	}
 
 	private static void write(Path outDir, String prefixId, Catalog catalog, Map<String, VersionOutput> outputs) {

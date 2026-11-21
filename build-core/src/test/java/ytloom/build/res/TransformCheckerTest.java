@@ -1,7 +1,7 @@
 package ytloom.build.res;
 
 import org.junit.jupiter.api.Test;
-import ytloom.build.resolve.Problems;
+import ytloom.build.Problems;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 

@@ -42,7 +42,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 	}
 
 	private static void registerMixinTasks(Project project, YtLoomExtension extension) {
-		Path cacheRoot = project.getGradle().getGradleUserHomeDir().toPath().resolve("caches").resolve("yt-loom");
+		Path cacheRoot = cacheRoot(project);
 		Provider<ResolvedMappings> resolved = extension.getResolved();
 		SourceSet main = project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets()
 				.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
@@ -68,7 +68,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getResourcePrefix().set(extension.getResourcePrefix());
 			task.getAapt2().fileProvider(resolved.map(r -> resDir.getAsFile().isDirectory()
 					? AndroidSdk.aapt2(project, r.androidJar(), cacheRoot).toFile() : null));
-			task.getResourceCacheDir().set(new File(project.getGradle().getGradleUserHomeDir(), "caches/yt-loom/resources"));
+			task.getResourceCacheDir().set(cacheRoot.resolve("resources").toFile());
 			task.getOutputDir().set(project.getLayout().getBuildDirectory().dir("yt-loom/data"));
 			task.getWarningsFile().set(project.getLayout().getBuildDirectory().file("yt-loom/warnings.txt"));
 		});
@@ -101,6 +101,11 @@ public class YtLoomPlugin implements Plugin<Project> {
 			task.getOutputFile().set(project.getLayout().getBuildDirectory().file(project.provider(
 					() -> "libs/" + project.getName() + "-" + project.getVersion() + "." + backend.extension())));
 		});
+	}
+
+	/** yt-loom's global cache, shared by every project of the user: {@code <gradleUserHome>/caches/yt-loom}. */
+	static Path cacheRoot(Project project) {
+		return project.getGradle().getGradleUserHomeDir().toPath().resolve("caches").resolve("yt-loom");
 	}
 
 	private static Map<String, File> files(Map<String, Path> paths) {

@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ytloom.build.res.ProjectResources.FileRes;
 import ytloom.build.res.ProjectResources.ValueRes;
-import ytloom.build.resolve.Problems;
+import ytloom.build.Problems;
 import ytloom.build.testing.World;
 import ytloom.testing.FixtureWorld;
 

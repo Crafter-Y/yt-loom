@@ -65,10 +65,9 @@ public abstract class GenerateBundleTask extends DefaultTask {
 
 	@TaskAction
 	public void generate() {
-		String prefixId = getPrefixId().get();
 		BundleInfo info = new BundleInfo(getBundleName().get(), getBundleDescription().getOrElse(""), getBundleVersion().get(),
 				"", "", "", "", "GPL-3.0-only", getPatcherVersion().get());
-		BundleWriter.write(BackendSpec.valueOf(getBackend().get()), new ProjectPrefix(prefixId, "ytloom/p/" + prefixId),
+		BundleWriter.write(BackendSpec.valueOf(getBackend().get()), ProjectPrefix.ofId(getPrefixId().get()),
 				getDataDir().get().getAsFile().toPath(), getRuntimeJars().getFiles().stream().map(File::toPath).toList(),
 				getApiJar().getSingleFile().toPath(), info,
 				getOutputFile().get().getAsFile().toPath());

@@ -15,7 +15,7 @@ import java.util.TreeMap;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PatchClassGeneratorTest {
-	static final ProjectPrefix X = new ProjectPrefix("x", "ytloom/p/x");
+	static final ProjectPrefix X = ProjectPrefix.ofId("x");
 
 	static Catalog catalog() {
 		return new Catalog("x", "x", List.of("1.0.0"), List.of(

@@ -26,9 +26,9 @@ public final class PatchClassGenerator {
 		return prefix.pkg() + "/LoomPatches";
 	}
 
-	/** The factory's name after relocating {@code ytloom/runtime/} to {@code <pkg>/pt/}. */
+	/** The factory's name after relocating {@code ytloom/runtime/} to {@link ProjectPrefix#patchRuntime()}. */
 	public static String relocatedFactory(ProjectPrefix prefix, BackendSpec backend) {
-		return prefix.pkg() + "/pt/" + backend.factory().substring(RUNTIME_PACKAGE.length());
+		return prefix.patchRuntime() + backend.factory().substring(RUNTIME_PACKAGE.length());
 	}
 
 	public static byte[] generate(ProjectPrefix prefix, Catalog catalog, BackendSpec backend) {

@@ -1,5 +1,6 @@
 package ytloom.build.res;
 
+import ytloom.build.Dirs;
 import ytloom.build.LoomBuildException;
 
 import java.io.File;
@@ -66,9 +67,7 @@ public final class Aapt2 {
 				return List.of("aapt2 cannot compile the project's resources:\n"
 						+ output.replace(res.toString() + File.separator, "res/").replace('\\', '/'));
 			} finally {
-				try (Stream<Path> walk = Files.walk(work)) {
-					walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
-				}
+				Dirs.deleteRecursively(work);
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);

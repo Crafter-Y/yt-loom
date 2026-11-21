@@ -6,13 +6,12 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
+import ytloom.build.ApiNames;
 
 import java.util.Arrays;
 
 /** Makes private {@code @Inject} handlers package-private in the shipped copy, so the bridge can call them. */
 public final class HandlerAccess {
-	private static final String INJECT = "Lytloom/api/Inject;";
-
 	private HandlerAccess() {
 	}
 
@@ -35,7 +34,7 @@ public final class HandlerAccess {
 		for (var list : Arrays.asList(method.invisibleAnnotations, method.visibleAnnotations)) {
 			if (list == null) continue;
 			for (AnnotationNode a : list) {
-				if (a.desc.equals(INJECT)) return true;
+				if (a.desc.equals(ApiNames.INJECT_DESC)) return true;
 			}
 		}
 		return false;

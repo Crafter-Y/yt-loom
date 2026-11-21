@@ -1,6 +1,4 @@
-package ytloom.build.resolve;
-
-import ytloom.build.LoomBuildException;
+package ytloom.build;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
