@@ -31,20 +31,11 @@ public final class YtLoomSetup {
 	public static ResolvedMappings run(Project project, YtLoomExtension extension) {
 		List<String> versions = extension.getVersions().get();
 		String compileVersion = extension.getCompileVersion().get();
-		Path lockFile = project.getProjectDir().toPath().resolve(MappingsLock.FILE_NAME);
 
 		// Repositories first: exclusive content may not change once any repository has resolved something.
 		LocalModuleRepository repository =
 				new LocalModuleRepository(project.getProjectDir().toPath().resolve(".gradle").resolve("yt-loom").resolve("repo"));
-		project.getRepositories().exclusiveContent(content -> {
-			MavenArtifactRepository maven = project.getRepositories().maven(repo -> {
-				repo.setName("ytLoomNamedJars");
-				repo.setUrl(repository.root().toUri());
-			});
-			content.forRepositories(maven);
-			content.filter(filter -> filter.includeGroup(LocalModuleRepository.GROUP));
-		});
-		AndroidSdk.registerRepositories(project);
+		registerRepositories(project, repository);
 
 		MappingsSource source;
 		MappingsBuild build;
@@ -56,22 +47,7 @@ public final class YtLoomSetup {
 		} else {
 			MavenMappingsSource maven = new MavenMappingsSource(project, URI.create(extension.getMappingsRepository().get()));
 			source = maven;
-			boolean refresh = refreshRequested(project);
-			// The lock only holds while it names the compile version, and refreshMappings must be able to repair a lock
-			// whose release is gone: setup runs before any task, so it re-resolves itself in both cases.
-			Optional<MappingsBuild> locked = refresh ? Optional.empty()
-					: MappingsLock.read(lockFile).filter(lockedBuild -> {
-						if (lockedBuild.version().equals(compileVersion)) return true;
-						project.getLogger().lifecycle("yt-loom: " + lockFile.getFileName() + " pins " + lockedBuild
-								+ ", but the compile version is " + compileVersion + "; resolving again");
-						return false;
-					});
-			build = pinned != null ? pinned : locked.orElseGet(() -> {
-				MappingsBuild latest = maven.latest(compileVersion, refresh);
-				MappingsLock.write(lockFile, latest);
-				project.getLogger().lifecycle("yt-loom: resolved mappings " + latest + ", recorded in " + lockFile.getFileName());
-				return latest;
-			});
+			build = pinned != null ? pinned : lockedOrLatest(project, maven, compileVersion);
 		}
 
 		ReleaseFiles files = source.fetch(build, versions);
@@ -108,6 +84,42 @@ public final class YtLoomSetup {
 		return new ResolvedMappings(compileVersion, build, files.merged(), files.named(),
 				Map.copyOf(files.intermediaryByVersion()), Map.copyOf(apks), files.metadata().apkMd5ByVersion(), namedJar,
 				androidJar);
+	}
+
+	/** The repository serving the named jar and api modules from {@code repository}, and those of the Android SDK. */
+	private static void registerRepositories(Project project, LocalModuleRepository repository) {
+		project.getRepositories().exclusiveContent(content -> {
+			MavenArtifactRepository maven = project.getRepositories().maven(repo -> {
+				repo.setName("ytLoomNamedJars");
+				repo.setUrl(repository.root().toUri());
+			});
+			content.forRepositories(maven);
+			content.filter(filter -> filter.includeGroup(LocalModuleRepository.GROUP));
+		});
+		AndroidSdk.registerRepositories(project);
+	}
+
+	/**
+	 * The build {@code yt-loom.lock} pins, else the latest build of the compile version, then recorded in the lock. The
+	 * lock only holds while it names the compile version, and refreshMappings must be able to repair a lock whose
+	 * release is gone: setup runs before any task, so it re-resolves itself in both cases.
+	 */
+	private static MappingsBuild lockedOrLatest(Project project, MavenMappingsSource maven, String compileVersion) {
+		Path lockFile = project.getProjectDir().toPath().resolve(MappingsLock.FILE_NAME);
+		boolean refresh = refreshRequested(project);
+		Optional<MappingsBuild> locked = refresh ? Optional.empty()
+				: MappingsLock.read(lockFile).filter(lockedBuild -> {
+					if (lockedBuild.version().equals(compileVersion)) return true;
+					project.getLogger().lifecycle("yt-loom: " + lockFile.getFileName() + " pins " + lockedBuild
+							+ ", but the compile version is " + compileVersion + "; resolving again");
+					return false;
+				});
+		return locked.orElseGet(() -> {
+			MappingsBuild latest = maven.latest(compileVersion, refresh);
+			MappingsLock.write(lockFile, latest);
+			project.getLogger().lifecycle("yt-loom: resolved mappings " + latest + ", recorded in " + lockFile.getFileName());
+			return latest;
+		});
 	}
 
 	private static boolean refreshRequested(Project project) {

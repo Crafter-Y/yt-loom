@@ -22,13 +22,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -184,19 +182,14 @@ public final class LoomPatchRuntime {
 					adapter.setFieldAccess(entry.owner(), entry.name(), entry.desc(), widen(field.getAccessFlags(), entry.nonFinal()));
 					break;
 				}
-				case METHOD: {
-					Method method = findMethod(cls, entry.name(), entry.desc());
-					if (method == null) throw missing(version, entry.owner(), entry.name() + entry.desc());
-					adapter.setMethodAccess(entry.owner(), entry.name(), entry.desc(), widen(method.getAccessFlags(), entry.nonFinal()));
+				case METHOD:
+					adapter.setMethodAccess(entry.owner(), entry.name(), entry.desc(),
+							widen(requireMethod(cls, entry, version).getAccessFlags(), entry.nonFinal()));
 					break;
-				}
-				case CALL: {
-					Method method = findMethod(cls, entry.name(), entry.desc());
-					if (method == null) throw missing(version, entry.owner(), entry.name() + entry.desc());
-					adapter.addMethod(entry.owner(), AccessorGenerator.generate(cls, method,
+				case CALL:
+					adapter.addMethod(entry.owner(), AccessorGenerator.generate(cls, requireMethod(cls, entry, version),
 							AccessorNames.of(prefixId, entry.name(), entry.desc())));
 					break;
-				}
 				default:
 					throw new IllegalStateException(entry.kind().toString());
 			}
@@ -225,6 +218,12 @@ public final class LoomPatchRuntime {
 	private static int widen(int flags, boolean nonFinal) {
 		int widened = (flags & ~WIDEN_CLEAR) | AccessFlags.PUBLIC.getValue();
 		return nonFinal ? widened & ~AccessFlags.FINAL.getValue() : widened;
+	}
+
+	private static Method requireMethod(ClassDef cls, AccessEntry entry, String version) {
+		Method method = findMethod(cls, entry.name(), entry.desc());
+		if (method == null) throw missing(version, entry.owner(), entry.name() + entry.desc());
+		return method;
 	}
 
 	private static LoomPatchException missing(String version, String owner, String member) {
@@ -265,37 +264,5 @@ public final class LoomPatchRuntime {
 		InputStream in = resources.getResourceAsStream(path);
 		if (in == null) throw new IOException("missing " + path);
 		return new InputStreamReader(in, StandardCharsets.UTF_8);
-	}
-
-	// Detected version per patching run. Keys are held weakly and compared by identity.
-
-	private static final List<Map.Entry<WeakReference<Object>, String>> DETECTED = new ArrayList<>();
-	private static volatile String lastDetected;
-
-	public static void remember(Object context, String version) {
-		synchronized (DETECTED) {
-			for (Iterator<Map.Entry<WeakReference<Object>, String>> it = DETECTED.iterator(); it.hasNext(); ) {
-				Object key = it.next().getKey().get();
-				if (key == null || key == context) it.remove();
-			}
-			DETECTED.add(Map.entry(new WeakReference<>(context), version));
-			lastDetected = version;
-		}
-	}
-
-	public static String detected(Object context) {
-		synchronized (DETECTED) {
-			for (Map.Entry<WeakReference<Object>, String> e : DETECTED) {
-				if (e.getKey().get() == context) return e.getValue();
-			}
-		}
-		throw new LoomPatchException("The yt-loom core patch has not run in this patching run; it detects the YouTube version");
-	}
-
-	/** The version the last core patch detected; for patcher hooks that get no context. */
-	public static String lastDetected() {
-		String version = lastDetected;
-		if (version == null) throw new LoomPatchException("The yt-loom core patch has not detected a YouTube version yet");
-		return version;
 	}
 }

@@ -3,6 +3,7 @@ package ytloom.runtime.revanced
 import app.revanced.patcher.patch.Patch
 import app.revanced.patcher.patch.bytecodePatch
 import app.revanced.patcher.patch.resourcePatch
+import ytloom.runtime.DetectedVersions
 import ytloom.runtime.LoomPatchRuntime
 import ytloom.runtime.res.LoomResourceRuntime
 
@@ -51,7 +52,7 @@ object LoomRevanced {
             apply {
                 val adapter = RevancedAdapter(this)
                 val version = runtime.detect(adapter, null)
-                LoomPatchRuntime.remember(this, version)
+                DetectedVersions.remember(this, version)
                 runtime.checkNoConflicts(adapter, version)
                 runtime.extensionClasses(version).forEach { classDefs.add(it) }
                 runtime.applyCore(adapter, version)
@@ -67,7 +68,7 @@ object LoomRevanced {
             dependsOn(core)
             compatibleWith(PACKAGE(*versions.toTypedArray()))
             apply {
-                resourceRuntime(prefixId).addResources(RevancedResourceAdapter(this), LoomPatchRuntime.lastDetected())
+                resourceRuntime(prefixId).addResources(RevancedResourceAdapter(this), DetectedVersions.lastDetected())
             }
         }
     }
@@ -80,7 +81,7 @@ object LoomRevanced {
             dependsOn(*dependencies.toTypedArray())
             compatibleWith(PACKAGE(*entry.versions().toTypedArray()))
             apply {
-                val version = LoomPatchRuntime.lastDetected()
+                val version = DetectedVersions.lastDetected()
                 if (version in entry.versions()) {
                     resourceRuntime(prefixId).runTransforms(RevancedResourceAdapter(this), version, entry.transforms())
                 }
@@ -98,7 +99,7 @@ object LoomRevanced {
             dependsOn(*dependencies.toTypedArray())
             compatibleWith(PACKAGE(*entry.versions().toTypedArray()))
             apply {
-                val version = LoomPatchRuntime.detected(this)
+                val version = DetectedVersions.detected(this)
                 if (version in entry.versions()) runtime.applyPatch(RevancedAdapter(this), version, patchId)
             }
         }

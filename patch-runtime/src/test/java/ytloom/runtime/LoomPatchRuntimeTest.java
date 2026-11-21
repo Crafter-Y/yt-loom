@@ -205,18 +205,6 @@ class LoomPatchRuntimeTest {
 	}
 
 	@Test
-	void detectedVersionIsRememberedPerPatchingRun() {
-		Object one = new Object();
-		Object two = new Object();
-		LoomPatchRuntime.remember(one, "1.0.0");
-		LoomPatchRuntime.remember(two, "1.1.0");
-		assertEquals("1.0.0", LoomPatchRuntime.detected(one));
-		assertEquals("1.1.0", LoomPatchRuntime.detected(two));
-		assertEquals("1.1.0", LoomPatchRuntime.lastDetected());
-		assertThrows(LoomPatchException.class, () -> LoomPatchRuntime.detected(new Object()));
-	}
-
-	@Test
 	void callEntryAddsAccessorAndKeepsTargetPrivate() throws Exception {
 		List<AccessEntry> access = List.of(new AccessEntry(AccessEntry.Kind.CALL, "Lc;", "c", "()I", false));
 		FakeAdapter adapter = apk("1.1.0");

@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import ytloom.runtime.LoomPatchException
+import ytloom.runtime.DetectedVersions
 import ytloom.runtime.LoomPatchRuntime
 import ytloom.runtime.res.LoomResourceRuntime
 import java.io.InputStream
@@ -63,7 +64,7 @@ object LoomMorphe {
             execute {
                 val adapter = MorpheAdapter(this)
                 val version = runtime.detect(adapter, packageMetadata.versionName)
-                LoomPatchRuntime.remember(this, version)
+                DetectedVersions.remember(this, version)
                 runtime.checkNoConflicts(adapter, version)
                 runtime.applyCore(adapter, version)
             }
@@ -77,13 +78,13 @@ object LoomMorphe {
         return bytecodePatch {
             dependsOn(detect)
             compatibleWith(compatibility(runtime.catalog().versions()))
-            extendWithAll(Supplier { listOf(Supplier<InputStream> { runtime.extensionDex(LoomPatchRuntime.lastDetected()) }) })
+            extendWithAll(Supplier { listOf(Supplier<InputStream> { runtime.extensionDex(DetectedVersions.lastDetected()) }) })
         }
     }
 
     /** The version the detect patch found, which must be the one Morphe patches. */
     private fun detectedVersion(context: ResourcePatchContext): String {
-        val version = LoomPatchRuntime.lastDetected()
+        val version = DetectedVersions.lastDetected()
         val reported = context.packageMetadata.versionName
         if (version != reported) {
             throw LoomPatchException("yt-loom detected YouTube $version, but Morphe reports version $reported")
@@ -130,7 +131,7 @@ object LoomMorphe {
             dependsOn(*dependencies.toTypedArray())
             compatibleWith(compatibility(entry.versions()))
             execute {
-                val version = LoomPatchRuntime.detected(this)
+                val version = DetectedVersions.detected(this)
                 if (version in entry.versions()) runtime.applyPatch(MorpheAdapter(this), version, patchId)
             }
         }
