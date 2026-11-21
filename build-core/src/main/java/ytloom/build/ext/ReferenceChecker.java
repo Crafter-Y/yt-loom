@@ -15,13 +15,9 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.MultiANewArrayInsnNode;
 import org.objectweb.asm.tree.TypeInsnNode;
 import ytloom.build.apk.ApkIndex;
-import ytloom.build.apk.ClassInfo;
 import ytloom.build.apk.Resolution;
 import ytloom.build.mappings.VersionMappings;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +30,15 @@ import java.util.function.Consumer;
  * remapper leaves such names unchanged, and the app would crash at runtime.
  */
 public final class ReferenceChecker {
-	private ReferenceChecker() {
+	private final Set<String> namedJarClasses;
+	private final VersionMappings mappings;
+	private final ApkIndex apk;
+	private final Set<String> problems = new LinkedHashSet<>();
+
+	private ReferenceChecker(Set<String> namedJarClasses, VersionMappings mappings, ApkIndex apk) {
+		this.namedJarClasses = namedJarClasses;
+		this.mappings = mappings;
+		this.apk = apk;
 	}
 
 	/**
@@ -43,53 +47,52 @@ public final class ReferenceChecker {
 	 */
 	public static List<String> check(Map<String, byte[]> namedClasses, Set<String> namedJarClasses, VersionMappings mappings,
 			ApkIndex apk) {
-		Set<String> problems = new LinkedHashSet<>();
-		String version = mappings.version();
-		for (Map.Entry<String, byte[]> entry : namedClasses.entrySet()) {
-			String ours = entry.getKey().replace('/', '.');
-			ClassNode node = new ClassNode();
-			new ClassReader(entry.getValue()).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-			Consumer<String> classRef = name -> {
-				if (!isYoutube(name, namedJarClasses, mappings)) return;
-				if (apk.cls(mappings.toOfficialClass(name)).isEmpty()) {
-					problems.add(ours + " references " + name.replace('/', '.') + ", which does not exist in " + version);
-				}
-			};
-			forEachClassRef(node, classRef);
-			for (MethodNode method : node.methods) {
-				for (AbstractInsnNode insn : method.instructions) {
-					if (insn instanceof MethodInsnNode m) {
-						checkMember(ours, m.owner, m.name, m.desc, true, namedJarClasses, mappings, apk, problems);
-					} else if (insn instanceof FieldInsnNode f && !f.name.startsWith(FieldNames.PREFIX)) {
-						checkMember(ours, f.owner, f.name, f.desc, false, namedJarClasses, mappings, apk, problems);
-					} else if (insn instanceof InvokeDynamicInsnNode indy) {
-						// Method references point at members; a lambda implements its interface's method.
-						for (Object argument : indy.bsmArgs) {
-							if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
-								checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true, namedJarClasses, mappings, apk, problems);
-							}
+		ReferenceChecker checker = new ReferenceChecker(namedJarClasses, mappings, apk);
+		namedClasses.forEach(checker::checkClass);
+		return List.copyOf(checker.problems);
+	}
+
+	private void checkClass(String internalName, byte[] bytes) {
+		String ours = internalName.replace('/', '.');
+		ClassNode node = new ClassNode();
+		new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		forEachClassRef(node, name -> checkClassRef(ours, name));
+		for (MethodNode method : node.methods) {
+			for (AbstractInsnNode insn : method.instructions) {
+				if (insn instanceof MethodInsnNode m) {
+					checkMember(ours, m.owner, m.name, m.desc, true);
+				} else if (insn instanceof FieldInsnNode f && !f.name.startsWith(FieldNames.PREFIX)) {
+					checkMember(ours, f.owner, f.name, f.desc, false);
+				} else if (insn instanceof InvokeDynamicInsnNode indy) {
+					// Method references point at members; a lambda implements its interface's method.
+					for (Object argument : indy.bsmArgs) {
+						if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
+							checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true);
 						}
-						if (ExtensionRemapper.isLambdaMetafactory(indy.bsm) && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
-							checkMember(ours, Type.getReturnType(indy.desc).getInternalName(), indy.name, sam.getDescriptor(), true,
-									namedJarClasses, mappings, apk, problems);
-						}
+					}
+					if (ExtensionRemapper.isLambdaMetafactory(indy.bsm) && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
+						checkMember(ours, Type.getReturnType(indy.desc).getInternalName(), indy.name, sam.getDescriptor(), true);
 					}
 				}
 			}
 		}
-		return List.copyOf(problems);
 	}
 
-	static boolean isYoutube(String name, Set<String> namedJarClasses, VersionMappings mappings) {
+	private boolean isYoutube(String name) {
 		return namedJarClasses.contains(name) || mappings.knowsNamedClass(name);
 	}
 
-	private static void checkMember(String ours, String owner, String name, String desc, boolean method, Set<String> namedJarClasses,
-			VersionMappings mappings, ApkIndex apk, Set<String> problems) {
-		if (owner.startsWith("[") || !isYoutube(owner, namedJarClasses, mappings)) return;
+	private void checkClassRef(String ours, String name) {
+		if (isYoutube(name) && apk.cls(mappings.toOfficialClass(name)).isEmpty()) {
+			problems.add(ours + " references " + name.replace('/', '.') + ", which does not exist in " + mappings.version());
+		}
+	}
+
+	private void checkMember(String ours, String owner, String name, String desc, boolean method) {
+		if (owner.startsWith("[") || !isYoutube(owner)) return;
 		String officialOwner = mappings.toOfficialClass(owner);
 		if (apk.cls(officialOwner).isEmpty()) return; // reported as a class reference
-		String officialName = officialName(officialOwner, name, desc, method, mappings, apk).orElse(name);
+		String officialName = officialName(officialOwner, name, desc, method).orElse(name);
 		String officialDesc = mappings.officialDesc(desc);
 		Resolution r = method ? apk.resolveMethod(officialOwner, officialName, officialDesc)
 				: apk.resolveField(officialOwner, officialName, officialDesc);
@@ -100,21 +103,12 @@ public final class ReferenceChecker {
 	}
 
 	/** The member's official name, looked up on the owner and then on its APK ancestors (members are inherited). */
-	static Optional<String> officialName(String officialOwner, String name, String namedDesc, boolean method,
-			VersionMappings mappings, ApkIndex apk) {
-		Deque<String> queue = new ArrayDeque<>(List.of(officialOwner));
-		Set<String> seen = new HashSet<>();
-		while (!queue.isEmpty()) {
-			String current = queue.poll();
-			if (!seen.add(current)) continue;
+	private Optional<String> officialName(String officialOwner, String name, String namedDesc, boolean method) {
+		for (String current : apk.ancestors(officialOwner)) {
 			String namedOwner = mappings.toNamedClass(current);
 			Optional<String> mapped = method ? mappings.officialMethodName(namedOwner, name, namedDesc)
 					: mappings.officialFieldName(namedOwner, name, namedDesc);
 			if (mapped.isPresent()) return mapped;
-			Optional<ClassInfo> info = apk.cls(current);
-			if (info.isEmpty()) continue;
-			if (info.get().superName() != null) queue.add(info.get().superName());
-			queue.addAll(info.get().interfaces());
 		}
 		return Optional.empty();
 	}

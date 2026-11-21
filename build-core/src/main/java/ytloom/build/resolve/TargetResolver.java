@@ -1,8 +1,9 @@
 package ytloom.build.resolve;
 
-import ytloom.build.Problems;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import ytloom.build.ApiNames;
+import ytloom.build.Problems;
 import ytloom.build.apk.ApkIndex;
 import ytloom.build.apk.ClassInfo;
 import ytloom.build.apk.MemberInfo;
@@ -17,9 +18,6 @@ import java.util.stream.Collectors;
 
 /** Resolves each mixin's inject targets against one version's mappings and APK, and checks the handlers. */
 public final class TargetResolver {
-	static final String CALLBACK_INFO = "ytloom/api/CallbackInfo";
-	static final String CALLBACK_RETURNABLE = "ytloom/api/CallbackInfoReturnable";
-
 	private TargetResolver() {
 	}
 
@@ -94,19 +92,48 @@ public final class TargetResolver {
 			problems.add(where + ": target class " + binary(namedOwner) + " does not exist in " + version);
 			return Optional.empty();
 		}
-		String method = inject.method();
+		Optional<MemberInfo> found = findTarget(cls.get(), inject.method(), where, namedOwner, version, mappings, problems);
+		if (found.isEmpty()) return Optional.empty();
+		MemberInfo target = found.get();
+		String namedDesc = mappings.namedDesc(target.desc());
+		boolean isStatic = (target.access() & Opcodes.ACC_STATIC) != 0;
+		if (!handlerMatches(inject, namedDesc, where, namedOwner, version, problems)) return Optional.empty();
+
+		Optional<CtorKind> ctor = ctorKind(mixin, namedOwner, isStatic, multiTarget);
+		if (ctor.isEmpty()) {
+			String need = isStatic ? "a public no-arg constructor (static target)"
+					: multiTarget ? "a public no-arg or (Object) constructor (several targets)"
+					: "a public constructor taking " + simple(Type.getObjectType(namedOwner)) + " (or Object), or a public no-arg one";
+			problems.add(binary(mixin.className()) + ": invalid constructor; needs " + need);
+			return Optional.empty();
+		}
+		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
+				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
+				ctor.get()));
+	}
+
+	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */
+	private static String methodName(String method) {
 		int paren = method.indexOf('(');
-		String methodName = paren < 0 ? method : method.substring(0, paren);
-		String methodDesc = paren < 0 ? null : method.substring(paren);
+		return paren < 0 ? method : method.substring(0, paren);
+	}
+
+	/**
+	 * The one method of {@code cls} that {@code method} (a named name, optionally with a named descriptor) names; a
+	 * constructor, no match or several matches is a problem.
+	 */
+	private static Optional<MemberInfo> findTarget(ClassInfo cls, String method, String where, String namedOwner, String version,
+			VersionMappings mappings, Problems problems) {
+		String methodName = methodName(method);
+		String methodDesc = method.length() == methodName.length() ? null : method.substring(methodName.length());
 		if (methodName.startsWith("<")) {
 			problems.add(where + ": cannot inject into " + methodName + " of " + binary(namedOwner) + "; only methods are supported");
 			return Optional.empty();
 		}
-
 		List<MemberInfo> candidates = new ArrayList<>();
-		for (MemberInfo m : cls.get().methods().values()) {
+		for (MemberInfo m : cls.methods().values()) {
 			if (m.name().startsWith("<")) continue;
-			if (!mappings.namedMethodName(officialOwner, m.name(), m.desc()).equals(methodName)) continue;
+			if (!mappings.namedMethodName(cls.name(), m.name(), m.desc()).equals(methodName)) continue;
 			if (methodDesc != null && !mappings.namedDesc(m.desc()).equals(methodDesc)) continue;
 			candidates.add(m);
 		}
@@ -121,32 +148,22 @@ public final class TargetResolver {
 					.collect(Collectors.joining(", ")));
 			return Optional.empty();
 		}
-		MemberInfo target = candidates.get(0);
-		String namedDesc = mappings.namedDesc(target.desc());
-		boolean isStatic = (target.access() & Opcodes.ACC_STATIC) != 0;
+		return Optional.of(candidates.get(0));
+	}
 
-		Type targetType = Type.getMethodType(namedDesc);
+	/** Whether the handler takes the target's parameters plus the matching callback and returns void; else a problem. */
+	private static boolean handlerMatches(InjectDecl inject, String targetNamedDesc, String where, String namedOwner,
+			String version, Problems problems) {
+		Type targetType = Type.getMethodType(targetNamedDesc);
 		boolean isVoid = targetType.getReturnType().getSort() == Type.VOID;
 		List<Type> expectedArgs = new ArrayList<>(List.of(targetType.getArgumentTypes()));
-		expectedArgs.add(Type.getObjectType(isVoid ? CALLBACK_INFO : CALLBACK_RETURNABLE));
+		expectedArgs.add(Type.getObjectType(ApiNames.callback(isVoid)));
 		String expectedDesc = Type.getMethodDescriptor(Type.VOID_TYPE, expectedArgs.toArray(Type[]::new));
-		if (!inject.handlerDesc().equals(expectedDesc)) {
-			problems.add(where + ": handler for " + binary(namedOwner) + "." + methodName + " in " + version + " must be void "
-					+ inject.handlerName() + expectedSignature(targetType, isVoid) + ", but is " + inject.handlerName()
-					+ readable(Type.getMethodType(inject.handlerDesc())));
-			return Optional.empty();
-		}
-
-		Optional<CtorKind> ctor = ctorKind(mixin, namedOwner, isStatic, multiTarget);
-		if (ctor.isEmpty()) {
-			String need = isStatic ? "a public no-arg constructor (static target)"
-					: multiTarget ? "a public no-arg or (Object) constructor (several targets)"
-					: "a public constructor taking " + simple(Type.getObjectType(namedOwner)) + " (or Object), or a public no-arg one";
-			problems.add(binary(mixin.className()) + ": invalid constructor; needs " + need);
-			return Optional.empty();
-		}
-		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
-				methodName, namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(), ctor.get()));
+		if (inject.handlerDesc().equals(expectedDesc)) return true;
+		problems.add(where + ": handler for " + binary(namedOwner) + "." + methodName(inject.method()) + " in " + version
+				+ " must be void " + inject.handlerName() + expectedSignature(targetType, isVoid) + ", but is "
+				+ inject.handlerName() + readable(Type.getMethodType(inject.handlerDesc())));
+		return false;
 	}
 
 	private static Optional<CtorKind> ctorKind(MixinDecl mixin, String namedOwner, boolean isStatic, boolean multiTarget) {

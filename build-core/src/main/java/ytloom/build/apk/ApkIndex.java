@@ -13,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -74,16 +75,32 @@ public final class ApkIndex {
 	}
 
 	/**
-	 * Walks the class, its superclasses and interfaces. A class outside the APK may hold the member (Android
-	 * platform), except {@code java/lang/Object}, whose members are known.
+	 * {@code owner} first, then its superclasses and interfaces breadth-first. Classes outside the APK (the Android
+	 * platform, or missing) are listed but not expanded.
 	 */
-	private Resolution resolve(String owner, String key, boolean method) {
-		boolean platform = false;
+	public List<String> ancestors(String owner) {
+		List<String> order = new ArrayList<>();
 		Deque<String> queue = new ArrayDeque<>(List.of(owner));
 		Set<String> seen = new HashSet<>();
 		while (!queue.isEmpty()) {
 			String current = queue.poll();
 			if (!seen.add(current)) continue;
+			order.add(current);
+			ClassInfo info = classes.get(current);
+			if (info == null) continue;
+			if (info.superName() != null) queue.add(info.superName());
+			queue.addAll(info.interfaces());
+		}
+		return order;
+	}
+
+	/**
+	 * The first of {@link #ancestors} declaring the member. A class outside the APK may hold it (Android platform),
+	 * except {@code java/lang/Object}, whose members are known.
+	 */
+	private Resolution resolve(String owner, String key, boolean method) {
+		boolean platform = false;
+		for (String current : ancestors(owner)) {
 			ClassInfo info = classes.get(current);
 			if (info == null) {
 				if (!current.equals(OBJECT) || (method && OBJECT_METHODS.contains(key))) platform = true;
@@ -91,8 +108,6 @@ public final class ApkIndex {
 			}
 			MemberInfo member = (method ? info.methods() : info.fields()).get(key);
 			if (member != null) return Resolution.found(member);
-			if (info.superName() != null) queue.add(info.superName());
-			queue.addAll(info.interfaces());
 		}
 		return platform ? Resolution.PLATFORM : Resolution.MISSING;
 	}
