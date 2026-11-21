@@ -26,8 +26,7 @@ class PatchPlannerTest {
 	}
 
 	private static ProjectModel model(List<MixinDecl> mixins, List<PatchDecl> patches, List<String> transforms) {
-		return new ProjectModel(mixins, patches, Set.of(),
-				transforms.stream().map(t -> new TransformDecl(t, true, true)).toList());
+		return new ProjectModel(mixins, patches, transforms.stream().map(TransformDecl::new).toList());
 	}
 
 	@Test

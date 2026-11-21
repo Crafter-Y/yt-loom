@@ -15,7 +15,6 @@ public enum BackendSpec {
 		this.factory = factory;
 	}
 
-	/** Bundle file extension. */
 	public String extension() {
 		return extension;
 	}

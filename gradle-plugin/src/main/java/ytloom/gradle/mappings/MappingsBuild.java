@@ -28,11 +28,6 @@ public record MappingsBuild(String version, String build) {
 		return text != null && FORMAT.matcher(text).matches();
 	}
 
-	/** The numeric build, or -1 for {@code local}. */
-	public int number() {
-		return build.equals("local") ? -1 : Integer.parseInt(build);
-	}
-
 	@Override
 	public String toString() {
 		return version + "+build." + build;

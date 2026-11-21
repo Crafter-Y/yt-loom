@@ -31,7 +31,6 @@ class ModelReaderTest {
 				World.get().namedJar());
 
 		ProjectModel model = ModelReader.read(List.of(dir));
-		assertEquals(Set.of("m/HideAds", "m/Helper", "m/P"), model.classes());
 		MixinDecl mixin = model.mixins().get(0);
 		assertEquals("m/HideAds", mixin.className());
 		assertEquals(List.of("com/example/Player"), mixin.targetClasses());
@@ -64,7 +63,6 @@ class ModelReaderTest {
 
 		ProjectModel model = ModelReader.read(List.of(dir));
 
-		assertEquals(List.of(new TransformDecl("t/Broken", false, false), new TransformDecl("t/Rename", true, true)),
-				model.transforms());
+		assertEquals(List.of(new TransformDecl("t/Broken"), new TransformDecl("t/Rename")), model.transforms());
 	}
 }

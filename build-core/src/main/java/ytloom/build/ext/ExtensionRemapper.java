@@ -31,9 +31,9 @@ import java.util.zip.ZipFile;
  *
  * <p>Only what our classes reference is resolved: classes through the mappings, members by walking the owner's named
  * hierarchy (our classes, then the named jar) up to the first class whose mappings name the member. tiny-remapper
- * propagates one version's names over the whole compile version's hierarchy, and that fails wherever the hierarchy
- * changed between versions, also in classes the extension never touches: a class 20.21.37 has implements two
- * interfaces whose methods 20.40.45, which dropped that class, gives one name.
+ * propagates names over the whole compile version's hierarchy and fails wherever it changed between versions, also
+ * in classes the extension never touches: a class of 20.21.37 implements two interfaces whose methods 20.40.45, which
+ * dropped that class, gives one name.
  */
 public final class ExtensionRemapper {
 	private ExtensionRemapper() {

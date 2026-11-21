@@ -15,7 +15,6 @@ public abstract class YtLoomExtension {
 	/** Folder holding {@code youtube-<version>.apk} for every configured version. */
 	public abstract DirectoryProperty getApkDir();
 
-	/** YouTube versions the project supports. */
 	public abstract ListProperty<String> getVersions();
 
 	/** Version whose named jar is on the compile classpath; defaults to the newest configured version. */

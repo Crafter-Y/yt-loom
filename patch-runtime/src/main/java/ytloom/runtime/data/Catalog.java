@@ -27,7 +27,6 @@ public final class Catalog {
 		return prefixId;
 	}
 
-	/** The project name, shown in messages. */
 	public String name() {
 		return name;
 	}

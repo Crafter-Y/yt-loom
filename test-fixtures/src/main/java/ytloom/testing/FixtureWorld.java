@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 
 /**
  * A two-version YouTube stand-in for tests: APKs of "1.0.0" (the compile version) and "1.1.0", the named jar of
- * 1.0.0, and mappings in yt-re's formats. Generated on first use under the given folder.
+ * 1.0.0, and mappings in yt-re's formats, written by {@link #create} into the given folder.
  *
  * <pre>
  * Named (1.0.0)                 Intermediary  1.0.0  1.1.0

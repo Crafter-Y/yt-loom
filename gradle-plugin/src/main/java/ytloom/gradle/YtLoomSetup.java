@@ -46,7 +46,6 @@ public final class YtLoomSetup {
 		});
 		AndroidSdk.registerRepositories(project);
 
-		// 1-2. Which build, from where.
 		MappingsSource source;
 		MappingsBuild build;
 		MappingsBuild pinned = extension.getMappings().isPresent() ? MappingsBuild.parse(extension.getMappings().get()) : null;
@@ -75,14 +74,12 @@ public final class YtLoomSetup {
 			});
 		}
 
-		// 3. Fetch the release.
 		ReleaseFiles files = source.fetch(build, versions);
 		if (!files.metadata().compileVersion().equals(compileVersion)) {
 			throw new GradleException("Mappings release " + build + " names YouTube " + files.metadata().compileVersion()
 					+ ", but ytLoom.compileVersion is " + compileVersion + "; use a release of " + compileVersion);
 		}
 
-		// 4. Verify every configured APK.
 		if (!extension.getApkDir().isPresent()) {
 			throw new GradleException("ytLoom.apkDir is not set; point it at the folder with youtube-<version>.apk files");
 		}
@@ -94,20 +91,17 @@ public final class YtLoomSetup {
 			apks.put(version, ApkVerifier.verify(apkDir, version, files.metadata().apkMd5ByVersion().get(version), md5Cache));
 		}
 
-		// 5. Named jar of the compile version only.
+		// Only the compile version gets a named jar: several on the classpath would clash.
 		NamedJarCache cache = new NamedJarCache(cacheRoot, project.getLogger()::lifecycle);
 		Path namedJar = cache.get(compileVersion, files.metadata().apkMd5ByVersion().get(compileVersion).toLowerCase(),
 				apks.get(compileVersion), files.merged());
 
-		// 6. Expose it as a module (its repository was registered at the top).
 		String notation = repository.install(namedJar, compileVersion, NamedJarCache.mappingsHash(files.merged()));
 		project.getDependencies().add("compileOnly", notation);
 
-		// The mixin api (annotations, CallbackInfo), shipped inside the plugin.
 		project.getDependencies().add("compileOnly", repository.installModule(LocalModuleRepository.GROUP, "api",
 				EmbeddedJars.pluginVersion(), EmbeddedJars.extract(cacheRoot, EmbeddedJars.API)));
 
-		// 7. Android platform classes: the SDK's android.jar, or android-all from Maven Central without an SDK.
 		Path androidJar = AndroidSdk.androidJar(project, extension.getCompileSdk().get());
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));
 

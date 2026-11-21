@@ -40,7 +40,6 @@ import java.util.stream.Stream;
 /** Build pipeline steps 1-6: per-version extension dex and patch data under {@code build/yt-loom/data}. */
 @CacheableTask
 public abstract class BuildLoomDataTask extends DefaultTask {
-	/** The project's compiled classes. */
 	@Classpath
 	public abstract ConfigurableFileCollection getClassesDirs();
 
@@ -98,7 +97,7 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Input
 	public abstract Property<String> getResourcePrefix();
 
-	/** The SDK's aapt2; set only when {@link #getResDir()} is. */
+	/** aapt2 (the SDK's or Google's); set only when {@link #getResDir()} is. */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.NONE)
@@ -136,6 +135,7 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				getResourceCacheDir().get().getAsFile().toPath());
 		Path warningsFile = getWarningsFile().get().getAsFile().toPath();
 		try {
+			// Cleared first, so a failing build leaves no warnings of an earlier run behind.
 			Files.write(warningsFile, List.of());
 			Files.write(warningsFile, LoomDataBuilder.build(input, out));
 		} catch (IOException e) {

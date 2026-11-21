@@ -30,8 +30,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Finds references from our (named) classes to YouTube classes and members that don't exist in a version.
- * tiny-remapper would leave such names unchanged without complaint, and the app would crash at runtime.
+ * Finds references from our (named) classes to YouTube classes and members that don't exist in a version. The
+ * remapper leaves such names unchanged, and the app would crash at runtime.
  */
 public final class ReferenceChecker {
 	private ReferenceChecker() {

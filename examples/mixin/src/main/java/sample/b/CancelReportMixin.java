@@ -6,7 +6,7 @@ import ytloom.api.CallbackInfo;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
-/** Cancels setVideoId, so the state holder below is never called. */
+/** Cancels setVideoId, so the call StateHolderMixin hooks is never made. */
 @Mixin(AdSignalsPlaybackStateReporter.class)
 public class CancelReportMixin {
 	public CancelReportMixin(AdSignalsPlaybackStateReporter target) {

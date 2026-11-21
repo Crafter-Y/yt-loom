@@ -73,9 +73,4 @@ public final class ApkResources {
 	public boolean contains(String type, String name) {
 		return all.contains(type + "/" + name);
 	}
-
-	/** All {@code type/name} entries. */
-	public Set<String> all() {
-		return all;
-	}
 }

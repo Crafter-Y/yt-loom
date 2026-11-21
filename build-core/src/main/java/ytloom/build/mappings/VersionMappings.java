@@ -61,12 +61,6 @@ public final class VersionMappings {
 		return name != null ? name : namedClass;
 	}
 
-	/** Whether V's official class exists for this named class. */
-	public boolean hasOfficialClass(String namedClass) {
-		MappingTree.ClassMapping cls = tree.getClass(namedClass, named);
-		return cls != null && cls.getDstName(official) != null;
-	}
-
 	public String toNamedClass(String officialClass) {
 		MappingTree.ClassMapping cls = tree.getClass(officialClass, official);
 		String name = cls == null ? null : cls.getDstName(named);

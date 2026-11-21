@@ -16,7 +16,6 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -27,7 +26,6 @@ public final class ModelReader {
 	static final String INJECT = "Lytloom/api/Inject;";
 	static final String PATCH = "Lytloom/api/Patch;";
 	static final String TRANSFORM = "Lytloom/api/res/ResourceTransform;";
-	static final String TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	private ModelReader() {
 	}
@@ -36,12 +34,10 @@ public final class ModelReader {
 		List<MixinDecl> mixins = new ArrayList<>();
 		List<PatchDecl> patches = new ArrayList<>();
 		List<TransformDecl> transforms = new ArrayList<>();
-		Set<String> classes = new TreeSet<>();
 		for (Path root : classRoots) {
 			forEachClass(root, bytes -> {
 				Collector collector = new Collector();
 				new ClassReader(bytes).accept(collector, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-				classes.add(collector.name);
 				if (collector.mixin != null) mixins.add(collector.mixinDecl());
 				if (collector.patch != null) patches.add(collector.patchDecl());
 				if (collector.transform) transforms.add(collector.transformDecl());
@@ -50,7 +46,7 @@ public final class ModelReader {
 		mixins.sort(Comparator.comparing(MixinDecl::className));
 		patches.sort(Comparator.comparing(PatchDecl::className));
 		transforms.sort(Comparator.comparing(TransformDecl::className));
-		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), Set.copyOf(classes), List.copyOf(transforms));
+		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), List.copyOf(transforms));
 	}
 
 	public interface ClassConsumer {
@@ -82,7 +78,6 @@ public final class ModelReader {
 		}
 	}
 
-	/** Values of one annotation. */
 	private static final class Values extends AnnotationVisitor {
 		final List<String> classes = new ArrayList<>();
 		final List<String> strings = new ArrayList<>();
@@ -147,7 +142,6 @@ public final class ModelReader {
 		Values mixin;
 		Values patch;
 		boolean transform;
-		boolean implementsTransformer;
 		final List<InjectDecl> injects = new ArrayList<>();
 		final Set<String> publicCtors = new LinkedHashSet<>();
 
@@ -158,7 +152,6 @@ public final class ModelReader {
 		@Override
 		public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
 			this.name = name;
-			implementsTransformer = interfaces != null && List.of(interfaces).contains(TRANSFORMER);
 		}
 
 		@Override
@@ -194,7 +187,7 @@ public final class ModelReader {
 		}
 
 		TransformDecl transformDecl() {
-			return new TransformDecl(name, implementsTransformer, publicCtors.contains("()V"));
+			return new TransformDecl(name);
 		}
 
 		PatchDecl patchDecl() {

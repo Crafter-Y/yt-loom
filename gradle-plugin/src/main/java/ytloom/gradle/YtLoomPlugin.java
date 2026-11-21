@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Puts a named YouTube jar on the compile classpath; see docs/01-gradle-plugin.md. */
+/** Puts a named YouTube jar on the compile classpath (docs/01) and registers the bundle tasks (docs/02, docs/03). */
 public class YtLoomPlugin implements Plugin<Project> {
 	@Override
 	public void apply(Project project) {

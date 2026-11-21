@@ -50,7 +50,6 @@ public final class LoomResourceRuntime {
 		this.bundleName = bundleName;
 	}
 
-	/** One resource the bundle adds. */
 	private static final class Declared {
 		final String type;
 		final String name;

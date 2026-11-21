@@ -166,7 +166,10 @@ public final class LoomPatchRuntime {
 		}
 	}
 
-	/** Makes every listed class and member public, and non-final where we extend or override it. */
+	/**
+	 * Makes every listed class and member public, and non-final where we extend or override it; a {@code CALL} entry
+	 * gets an accessor instead, so its method keeps its access.
+	 */
 	public void applyCore(PatcherAdapter adapter, String version) {
 		for (AccessEntry entry : versionData(version).access()) {
 			ClassDef cls = adapter.findClass(entry.owner());

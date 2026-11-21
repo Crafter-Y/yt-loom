@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Everything the setup resolved, for later tasks (part 2): the one mappings release, every configured version's
- * snapshot and verified APK, the named jar of the compile version, and the SDK's {@code android.jar}.
+ * What the setup resolved, for the tasks: the one mappings release, every configured version's snapshot and verified
+ * APK, the named jar of the compile version, and the Android platform jar.
  *
  * @param mergedMappings        official, intermediary, named of the compile version (Tiny v2)
  * @param namedMappings         intermediary to named (Tiny v2)

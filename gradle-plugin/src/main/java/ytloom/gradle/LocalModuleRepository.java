@@ -36,10 +36,7 @@ public final class LocalModuleRepository {
 		return installModule(GROUP, NAMED_MODULE, version + "+" + mappingsHash, jar);
 	}
 
-	/**
-	 * Installs {@code jar} as module {@code group:name:version} (Maven layout, {@code group} without dots); returns its
-	 * dependency notation.
-	 */
+	/** Installs {@code jar} as module {@code group:name:version} in Maven layout; returns its dependency notation. */
 	public String installModule(String group, String name, String moduleVersion, Path jar) {
 		Path dir = repoRoot.resolve(group.replace('.', '/')).resolve(name).resolve(moduleVersion);
 		String base = name + "-" + moduleVersion;

@@ -178,7 +178,6 @@ public final class LoomDataBuilder {
 		return warnings;
 	}
 
-	/** Copies {@code resDir} verbatim under the resource root and writes the index. */
 	private static void writeResources(Path outDir, String prefixId, Path resDir, ProjectResources resources) {
 		if (resources.isEmpty()) return;
 		try {
@@ -212,7 +211,6 @@ public final class LoomDataBuilder {
 		return prefix.pkg() + "/t/" + transform;
 	}
 
-	/** Transform class files, for the bundle's patch code. */
 	private static void writeTransforms(Path outDir, Map<String, byte[]> transformClasses) {
 		try {
 			for (Map.Entry<String, byte[]> e : transformClasses.entrySet()) {

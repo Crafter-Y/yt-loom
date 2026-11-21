@@ -26,7 +26,6 @@ public final class PatchEntry {
 		return id;
 	}
 
-	/** Null for a hidden patch. */
 	public String name() {
 		return name;
 	}

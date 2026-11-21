@@ -22,7 +22,6 @@ final class FixtureRelease {
 		}
 	}
 
-	/** Copies the release assets into {@code target}. */
 	static Path copyTo(Path target) {
 		try (Stream<Path> files = Files.list(resourceDir())) {
 			Files.createDirectories(target);
