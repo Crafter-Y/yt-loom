@@ -3,8 +3,7 @@ package ytloom.build.res;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ytloom.build.LoomBuildException;
-import ytloom.build.res.ProjectResources.FileRes;
-import ytloom.build.res.ProjectResources.ValueRes;
+import ytloom.build.res.ProjectResources.Resource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,12 +30,12 @@ class ResourceScannerTest {
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new FileRes("drawable", "loom_icon", "res/drawable/loom_icon.xml"),
-				new FileRes("interpolator", "loom_ease", "res/interpolator/loom_ease.xml")), scanned.files());
+		assertEquals(List.of(new Resource("drawable", "loom_icon", "res/drawable/loom_icon.xml"),
+				new Resource("interpolator", "loom_ease", "res/interpolator/loom_ease.xml")), scanned.files());
 		assertEquals(List.of(
-				new ValueRes("string", "loom_a", "res/values/strings.xml"),
-				new ValueRes("string", "loom_b", "res/values/strings.xml"),
-				new ValueRes("string", "loom_a", "res/values-de/strings.xml")), scanned.values());
+				new Resource("string", "loom_a", "res/values/strings.xml"),
+				new Resource("string", "loom_b", "res/values/strings.xml"),
+				new Resource("string", "loom_a", "res/values-de/strings.xml")), scanned.values());
 	}
 
 	@Test
@@ -45,8 +44,8 @@ class ResourceScannerTest {
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new ValueRes("id", "loom_id", "res/values/ids.xml"),
-				new ValueRes("array", "loom_list", "res/values/ids.xml")), scanned.values());
+		assertEquals(List.of(new Resource("id", "loom_id", "res/values/ids.xml"),
+				new Resource("array", "loom_list", "res/values/ids.xml")), scanned.values());
 	}
 
 	@Test
@@ -59,7 +58,7 @@ class ResourceScannerTest {
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new FileRes("drawable", "loom_icon", "res/drawable/loom_icon.xml")), scanned.files());
+		assertEquals(List.of(new Resource("drawable", "loom_icon", "res/drawable/loom_icon.xml")), scanned.files());
 	}
 
 	@Test
@@ -68,8 +67,8 @@ class ResourceScannerTest {
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new ValueRes("attr", "loomColor", "res/values/attrs.xml"),
-				new ValueRes("style", "Theme.Loom", "res/values/attrs.xml")), scanned.values());
+		assertEquals(List.of(new Resource("attr", "loomColor", "res/values/attrs.xml"),
+				new Resource("style", "Theme.Loom", "res/values/attrs.xml")), scanned.values());
 	}
 
 	@Test
@@ -79,7 +78,7 @@ class ResourceScannerTest {
 
 		ProjectResources scanned = ResourceScanner.scan(res);
 
-		assertEquals(List.of(new ValueRes("string", "loom_a", "res/values/strings.xml")), scanned.values());
+		assertEquals(List.of(new Resource("string", "loom_a", "res/values/strings.xml")), scanned.values());
 	}
 
 	@Test

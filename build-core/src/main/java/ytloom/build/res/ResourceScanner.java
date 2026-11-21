@@ -4,9 +4,9 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
-import ytloom.build.res.ProjectResources.FileRes;
-import ytloom.build.res.ProjectResources.ValueRes;
 import ytloom.build.Problems;
+import ytloom.build.res.ProjectResources.Resource;
+import ytloom.runtime.res.ResourceTypes;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -25,8 +25,6 @@ import java.util.stream.Stream;
 public final class ResourceScanner {
 	private static final Set<String> TYPES = Set.of("anim", "animator", "color", "drawable", "font", "interpolator",
 			"layout", "menu", "mipmap", "raw", "transition", "values", "xml");
-	/** Elements in values files that declare nothing. */
-	private static final Set<String> NOT_RESOURCES = Set.of("eat-comment", "skip", "public");
 	private static final Set<String> SYSTEM_FILES = Set.of("thumbs.db", "desktop.ini");
 	/** aapt2 needs lowercase file names; value names may use capitals and dots ({@code Theme.Loom}, {@code loomColor}). */
 	private static final Pattern FILE_NAME = Pattern.compile("[a-z0-9_]+");
@@ -40,8 +38,8 @@ public final class ResourceScanner {
 	 * @throws ytloom.build.LoomBuildException listing every unknown directory, malformed values file and invalid name
 	 */
 	public static ProjectResources scan(Path resDir) {
-		List<FileRes> files = new ArrayList<>();
-		List<ValueRes> values = new ArrayList<>();
+		List<Resource> files = new ArrayList<>();
+		List<Resource> values = new ArrayList<>();
 		if (!Files.isDirectory(resDir)) return new ProjectResources(files, values);
 		Problems problems = new Problems();
 		for (Path entry : sorted(resDir)) {
@@ -63,11 +61,9 @@ public final class ResourceScanner {
 				} else if (type.equals("values")) {
 					readValues(file, path, values, problems);
 				} else {
-					String fileName = file.getFileName().toString();
-					int dot = fileName.indexOf('.');
-					String name = dot < 0 ? fileName : fileName.substring(0, dot);
+					String name = ResourceTypes.fileName(path);
 					checkName(path, name, FILE_NAME, "a-z, 0-9 and _", problems);
-					files.add(new FileRes(type, name, path));
+					files.add(new Resource(type, name, path));
 				}
 			}
 		}
@@ -75,7 +71,7 @@ public final class ResourceScanner {
 		return new ProjectResources(files, values);
 	}
 
-	private static void readValues(Path file, String path, List<ValueRes> values, Problems problems) {
+	private static void readValues(Path file, String path, List<Resource> values, Problems problems) {
 		Document doc;
 		try {
 			doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file.toFile());
@@ -96,24 +92,10 @@ public final class ResourceScanner {
 			if (!(node instanceof Element)) continue;
 			Element element = (Element) node;
 			String tag = element.getTagName();
-			if (NOT_RESOURCES.contains(tag)) continue;
+			if (!ResourceTypes.declaresResource(tag)) continue;
 			String name = element.getAttribute("name");
 			checkName(path, name, VALUE_NAME, "letters, digits, _ and .", problems);
-			values.add(new ValueRes(type(element), name, path));
-		}
-	}
-
-	private static String type(Element element) {
-		switch (element.getTagName()) {
-			case "item":
-				return element.getAttribute("type");
-			case "string-array":
-			case "integer-array":
-				return "array";
-			case "declare-styleable":
-				return "styleable";
-			default:
-				return element.getTagName();
+			values.add(new Resource(ResourceTypes.valueType(tag, element.getAttribute("type")), name, path));
 		}
 	}
 

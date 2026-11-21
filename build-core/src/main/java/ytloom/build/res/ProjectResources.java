@@ -4,8 +4,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The resources a project adds from {@code src/main/res}. Paths start with {@code res/}. */
-public record ProjectResources(List<FileRes> files, List<ValueRes> values) {
+/**
+ * The resources a project adds from {@code src/main/res}. Paths start with {@code res/}.
+ *
+ * @param files  files outside {@code values*}, e.g. {@code res/drawable/ic.png} is {@code drawable/ic}
+ * @param values elements of {@code values*} files, e.g. {@code <string name="x">} in {@code res/values-de/strings.xml}
+ */
+public record ProjectResources(List<Resource> files, List<Resource> values) {
 	public ProjectResources {
 		files = List.copyOf(files);
 		values = List.copyOf(values);
@@ -17,12 +22,12 @@ public record ProjectResources(List<FileRes> files, List<ValueRes> values) {
 
 	/** The paths of the file resources, each once. */
 	public List<String> filePaths() {
-		return files.stream().map(FileRes::path).distinct().toList();
+		return files.stream().map(Resource::path).distinct().toList();
 	}
 
 	/** The paths of the values files, each once (a file declares several values). */
 	public List<String> valuePaths() {
-		return values.stream().map(ValueRes::path).distinct().toList();
+		return values.stream().map(Resource::path).distinct().toList();
 	}
 
 	/** Every path to ship: {@link #filePaths()}, then {@link #valuePaths()}. */
@@ -37,12 +42,19 @@ public record ProjectResources(List<FileRes> files, List<ValueRes> values) {
 		return resDir.resolve(path.substring("res/".length()));
 	}
 
-	/** A file outside {@code values*}, e.g. {@code res/drawable/ic.png} is {@code drawable/ic}. */
-	public record FileRes(String type, String name, String path) {
+	/** One resource declaration and the file it is declared in. */
+	public record Resource(String type, String name, String path) {
+		/** {@code type/name}, as resource tables name it. */
+		public String key() {
+			return type + "/" + name;
+		}
 	}
 
-	/** An element of a {@code values*} file, e.g. {@code <string name="x">} in {@code res/values-de/strings.xml}. */
-	public record ValueRes(String type, String name, String path) {
+	/** {@link #files()}, then {@link #values()}. */
+	public List<Resource> all() {
+		List<Resource> all = new ArrayList<>(files);
+		all.addAll(values);
+		return all;
 	}
 
 	/** The qualifiers of the directory of a {@code res/<dir>/<file>} path: {@code "de"} for {@code values-de}. */

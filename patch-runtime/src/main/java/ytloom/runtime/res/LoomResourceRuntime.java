@@ -23,7 +23,6 @@ import java.io.Reader;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,9 +32,6 @@ import java.util.Set;
  * transforms, on a {@link ResourceAdapter} per patcher.
  */
 public final class LoomResourceRuntime {
-	/** Elements in values files that declare nothing. */
-	private static final Set<String> NOT_RESOURCES = new HashSet<>(Arrays.asList("eat-comment", "skip", "public"));
-
 	/** Comment before each merged value, naming the bundle that added it, for conflict messages. */
 	private static final String MARKER = " added by yt-loom bundle ";
 
@@ -69,46 +65,50 @@ public final class LoomResourceRuntime {
 	public void addResources(ResourceAdapter adapter, String version) {
 		ResourceIndex index = index();
 		List<Declared> declared = new ArrayList<>();
-		for (String path : index.files()) declared.add(new Declared(fileType(path), fileName(path), path));
+		for (String path : index.files()) declared.add(new Declared(fileType(path), ResourceTypes.fileName(path), path));
 		List<Document> valueDocs = new ArrayList<>();
 		for (String path : index.values()) {
 			Document doc = bundleXml(path);
 			valueDocs.add(doc);
 			for (Element element : resourceElements(doc)) {
-				declared.add(new Declared(valueType(element.getTagName(), element.getAttribute("type")),
+				declared.add(new Declared(ResourceTypes.valueType(element.getTagName(), element.getAttribute("type")),
 						element.getAttribute("name"), path));
 			}
 		}
+		checkNotPresent(adapter, version, declared);
+		for (String path : index.files()) ResourceContextImpl.write(adapter.file(path), bundleBytes(path));
+		for (int i = 0; i < index.values().size(); i++) mergeValues(adapter, index.values().get(i), valueDocs.get(i));
+	}
 
+	/** Fails on the first declared resource the app already has, naming the bundle that added it if one did. */
+	private void checkNotPresent(ResourceAdapter adapter, String version, List<Declared> declared) {
 		Set<String> existing = existingResources(adapter);
 		for (Declared d : declared) {
-			if (existing.contains(d.type + "/" + d.name)) {
-				String other = addedBy(adapter, d.type, d.name);
-				String cause = other != null ? "patch bundle " + other + " already added it."
-						: "the app already has it. YouTube " + version + " does not have it, so another patch bundle or"
-						+ " patch added it.";
-				throw new LoomPatchException("Patch bundle " + bundleName + " cannot add resource " + d.type + "/" + d.name
-						+ " (" + d.path + "): " + cause + " Resource names must be unique; start them with the project's"
-						+ " resource prefix.");
-			}
+			if (!existing.contains(d.type + "/" + d.name)) continue;
+			String other = addedBy(adapter, d.type, d.name);
+			String cause = other != null ? "patch bundle " + other + " already added it."
+					: "the app already has it. YouTube " + version + " does not have it, so another patch bundle or"
+					+ " patch added it.";
+			throw new LoomPatchException("Patch bundle " + bundleName + " cannot add resource " + d.type + "/" + d.name
+					+ " (" + d.path + "): " + cause + " Resource names must be unique; start them with the project's"
+					+ " resource prefix.");
 		}
+	}
 
-		for (String path : index.files()) ResourceContextImpl.write(adapter.file(path), bundleBytes(path));
-		for (int i = 0; i < index.values().size(); i++) {
-			String path = index.values().get(i);
-			File target = adapter.file(path);
-			try {
-				Document doc = target.exists() ? Xml.parse(target) : Xml.parse(Xml.EMPTY_RESOURCES);
-				Element root = doc.getDocumentElement();
-				copyNamespaceDeclarations(valueDocs.get(i).getDocumentElement(), root);
-				for (Element element : resourceElements(valueDocs.get(i))) {
-					root.appendChild(doc.createComment(MARKER + bundleName + " "));
-					root.appendChild(doc.importNode(element, true));
-				}
-				Xml.write(doc, target);
-			} catch (IOException e) {
-				throw new LoomPatchException("Could not merge " + path + " of bundle " + bundleName + " into the app", e);
+	/** Appends the elements of one bundle values file to the app's file at the same path, each after a marker comment. */
+	private void mergeValues(ResourceAdapter adapter, String path, Document values) {
+		File target = adapter.file(path);
+		try {
+			Document doc = target.exists() ? Xml.parse(target) : Xml.parse(Xml.EMPTY_RESOURCES);
+			Element root = doc.getDocumentElement();
+			copyNamespaceDeclarations(values.getDocumentElement(), root);
+			for (Element element : resourceElements(values)) {
+				root.appendChild(doc.createComment(MARKER + bundleName + " "));
+				root.appendChild(doc.importNode(element, true));
 			}
+			Xml.write(doc, target);
+		} catch (IOException e) {
+			throw new LoomPatchException("Could not merge " + path + " of bundle " + bundleName + " into the app", e);
 		}
 	}
 
@@ -192,7 +192,7 @@ public final class LoomResourceRuntime {
 				}
 				for (Element element : resourceElements(doc)) {
 					if (!element.getAttribute("name").equals(name)
-							|| !valueType(element.getTagName(), element.getAttribute("type")).equals(type)) continue;
+							|| !ResourceTypes.valueType(element.getTagName(), element.getAttribute("type")).equals(type)) continue;
 					Node previous = element.getPreviousSibling();
 					while (previous instanceof Text && previous.getNodeValue().trim().isEmpty()) previous = previous.getPreviousSibling();
 					if (previous instanceof Comment && previous.getNodeValue().startsWith(MARKER)) {
@@ -218,7 +218,7 @@ public final class LoomResourceRuntime {
 	private static List<Element> resourceElements(Document doc) {
 		List<Element> elements = new ArrayList<>();
 		for (Node node = doc.getDocumentElement().getFirstChild(); node != null; node = node.getNextSibling()) {
-			if (node instanceof Element && !NOT_RESOURCES.contains(((Element) node).getTagName())) elements.add((Element) node);
+			if (node instanceof Element && ResourceTypes.declaresResource(((Element) node).getTagName())) elements.add((Element) node);
 		}
 		return elements;
 	}
@@ -236,7 +236,7 @@ public final class LoomResourceRuntime {
 				if (type.equals("values")) {
 					if (file.getName().endsWith(".xml")) readValueNames(file, names);
 				} else {
-					names.add(type + "/" + fileName(file.getName()));
+					names.add(type + "/" + ResourceTypes.fileName(file.getName()));
 				}
 			}
 		}
@@ -250,8 +250,8 @@ public final class LoomResourceRuntime {
 
 				@Override
 				public void startElement(String uri, String localName, String qName, Attributes attributes) {
-					if (++depth == 2 && !NOT_RESOURCES.contains(qName)) {
-						names.add(valueType(qName, attributes.getValue("type")) + "/" + attributes.getValue("name"));
+					if (++depth == 2 && ResourceTypes.declaresResource(qName)) {
+						names.add(ResourceTypes.valueType(qName, attributes.getValue("type")) + "/" + attributes.getValue("name"));
 					}
 				}
 
@@ -265,30 +265,8 @@ public final class LoomResourceRuntime {
 		}
 	}
 
-	/** The resource type a values element declares, as aapt2 names it. */
-	static String valueType(String tag, String typeAttribute) {
-		switch (tag) {
-			case "item":
-				return typeAttribute == null ? "" : typeAttribute;
-			case "string-array":
-			case "integer-array":
-				return "array";
-			case "declare-styleable":
-				return "styleable";
-			default:
-				return tag;
-		}
-	}
-
 	/** {@code res/drawable-hdpi/x.9.png} → {@code drawable}. */
 	private static String fileType(String path) {
 		return path.split("/")[1].split("-", 2)[0];
-	}
-
-	/** {@code res/drawable/x.9.png} or {@code x.9.png} → {@code x}. */
-	private static String fileName(String path) {
-		String file = path.substring(path.lastIndexOf('/') + 1);
-		int dot = file.indexOf('.');
-		return dot < 0 ? file : file.substring(0, dot);
 	}
 }
