@@ -1,5 +1,7 @@
 # Gradle
 .gradle/
+# Kotlin compiler daemon sessions
+.kotlin/
 build/
 # ...but not source packages named build (ytloom/build)
 !**/src/**/build/
