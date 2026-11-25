@@ -88,4 +88,23 @@ class TransformCheckerTest {
 		assertTrue(problems.get(0).contains("ResourceTransformer"), problems.get(0));
 		assertTrue(problems.get(1).contains("public no-arg constructor"), problems.get(1));
 	}
+
+	@Test
+	void nestedClassNewerThanJava17Fails() {
+		Map<String, byte[]> classes = new java.util.HashMap<>(Compiled.classes(Map.of("t.T", HEADER
+				+ "@ResourceTransform public class T implements ResourceTransformer {\n"
+				+ "\tstatic class Inner {}\n"
+				+ "\tpublic void apply(ResourceContext res) { new Inner(); }\n}\n"), World.get().namedJar()));
+		byte[] inner = classes.get("t/T$Inner").clone();
+		inner[6] = 0;
+		inner[7] = 65; // Java 21
+		classes.put("t/T$Inner", inner);
+		Problems problems = new Problems();
+
+		TransformChecker.check("t/T", classes, problems);
+
+		assertEquals(1, problems.list().size(), problems.list().toString());
+		String problem = problems.list().get(0);
+		assertTrue(problem.contains("t.T$Inner") && problem.contains("Java 21") && problem.contains("Java 17"), problem);
+	}
 }

@@ -8,6 +8,7 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
+import org.gradle.api.tasks.compile.JavaCompile;
 import ytloom.build.bundle.BackendSpec;
 import ytloom.build.ext.ProjectPrefix;
 
@@ -25,6 +26,10 @@ public class YtLoomPlugin implements Plugin<Project> {
 		project.getPluginManager().apply(JavaPlugin.class);
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
 		extension.getApkDir().convention(project.getLayout().getProjectDirectory());
+		// Resource transforms run inside the patchers, which load Java 17 class files at most; extension code runs on
+		// Android, which lacks newer JDK APIs.
+		project.getTasks().named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class,
+				task -> task.getOptions().getRelease().convention(17));
 		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
 
 		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {

@@ -27,6 +27,8 @@ public final class TransformChecker {
 			"ytloom/api/res/");
 	/** Within {@link #ALLOWED} but missing on Android, where the managers run transforms. */
 	private static final List<String> MISSING_ON_ANDROID = List.of("javax/xml/stream/");
+	/** Morphe's patcher refuses bundles with newer class files, since its Android manager cannot load them. */
+	public static final int MAX_JAVA = 17;
 
 	private TransformChecker() {
 	}
@@ -56,6 +58,12 @@ public final class TransformChecker {
 			if (classBytes == null) {
 				problems.add("Resource transform " + binary(transformClass) + " uses " + binary(cls) + ", which is missing");
 				continue;
+			}
+			int javaVersion = new ClassReader(classBytes).readUnsignedShort(6) - 44;
+			if (javaVersion > MAX_JAVA) {
+				problems.add("Resource transform class " + binary(cls) + " is compiled for Java " + javaVersion
+						+ "; transforms run inside the patcher, which loads Java " + MAX_JAVA + " at most. Compile the"
+						+ " project for Java " + MAX_JAVA + " (yt-loom's default; check compileJava's options.release)");
 			}
 			for (String ref : references(classBytes)) {
 				if (ref.equals(transformClass) || ref.equals(cls)) continue;

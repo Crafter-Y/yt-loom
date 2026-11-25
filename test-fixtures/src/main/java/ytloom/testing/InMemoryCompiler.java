@@ -57,7 +57,8 @@ public final class InMemoryCompiler {
 				return text;
 			}
 		}));
-		List<String> options = new ArrayList<>(List.of("-g", "-proc:none", "-nowarn"));
+		// Java 17, as the yt-loom plugin compiles projects: patchers load no newer patch code.
+		List<String> options = new ArrayList<>(List.of("-g", "-proc:none", "-nowarn", "--release", "17"));
 		if (!classpath.isEmpty()) {
 			options.add("-classpath");
 			options.add(classpath.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)));

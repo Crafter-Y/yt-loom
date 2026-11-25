@@ -78,6 +78,17 @@ class PluginFunctionalTest {
 	}
 
 	@Test
+	void compilesForJava17ByDefault() throws Exception {
+		FunctionalProject p = FunctionalProject.create("release");
+		p.writeRelease("1.0.0+build.3", "");
+		p.buildFile(localBlock("1.0.0+build.3"));
+
+		p.runner("compileJava").build();
+		byte[] uses = Files.readAllBytes(p.dir.resolve("build/classes/java/main/Uses.class"));
+		assertEquals(61, uses[7], "class file major version");
+	}
+
+	@Test
 	void offlineWithLock() throws Exception {
 		FunctionalProject p = FunctionalProject.create("offline");
 		p.publishRelease("1.0.0+build.3");
