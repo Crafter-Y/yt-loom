@@ -2,13 +2,10 @@ rootProject.name = 'yt-loom'
 
 dependencyResolutionManagement {
 	repositories {
-		// Published locally: the yt-re named-jar library and the two patchers, built from their release commits (part 2
-		// prerequisites).
+		// The yt-re named-jar library, published locally until yt-re publishes it.
 		mavenLocal {
 			content {
 				includeGroup 'com.github.Crafter-Y.yt-re'
-				includeGroup 'app.revanced'
-				includeGroup 'app.morphe'
 			}
 		}
 		// The same modules from GitHub Packages, for CI. GitHub Packages needs a token even for public packages: gpr.user

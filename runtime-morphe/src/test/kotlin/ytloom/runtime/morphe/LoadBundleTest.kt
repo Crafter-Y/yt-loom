@@ -146,9 +146,9 @@ class LoadBundleTest {
         assertEquals("inject\$0", ((first as Instruction3rc).reference as MethodReference).name)
     }
 
-    private fun closure(patch: Patch<*>): Set<Patch<*>> = setOf(patch) + patch.dependencies.flatMap { closure(it) }
+    private fun closure(patch: Patch): Set<Patch> = setOf(patch) + patch.dependencies.flatMap { closure(it) }
 
-    private fun resourcePatches(patch: Patch<*>) = closure(patch).filter { it is ResourcePatch }
+    private fun resourcePatches(patch: Patch) = closure(patch).filter { it is ResourcePatch }
 
     private fun load(bundle: File) = loadPatchesFromJar(setOf(bundle)).single()
 
@@ -156,7 +156,7 @@ class LoadBundleTest {
     fun resourcePatchesOnlyWhenNeeded() {
         val patch = load(bundle(ProjectPrefix.of("com.example", "plain")))
 
-        assertEquals(listOf<Patch<*>>(), resourcePatches(patch))
+        assertEquals(listOf<Patch>(), resourcePatches(patch))
     }
 
     @Test

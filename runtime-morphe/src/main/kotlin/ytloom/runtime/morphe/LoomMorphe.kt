@@ -26,12 +26,12 @@ object LoomMorphe {
     private const val RESOURCES = "\u0000resources"
     private const val COMPANION = "\$res"
 
-    private val patches = HashMap<Pair<String, String>, Patch<*>>()
+    private val patches = HashMap<Pair<String, String>, Patch>()
     private val runtimes = HashMap<String, LoomPatchRuntime>()
 
     @JvmStatic
     @Synchronized
-    fun patch(prefixId: String, patchId: String): Patch<*> {
+    fun patch(prefixId: String, patchId: String): Patch {
         patches[prefixId to patchId]?.let { return it }
         val created = when {
             patchId == DETECT -> detect(prefixId)
@@ -57,7 +57,7 @@ object LoomMorphe {
     )
 
     /** Hidden: detects and verifies the version, checks for clashing bundles, widens access. */
-    private fun detect(prefixId: String): Patch<*> {
+    private fun detect(prefixId: String): Patch {
         val runtime = runtime(prefixId)
         return bytecodePatch {
             compatibleWith(compatibility(runtime.catalog().versions()))
@@ -72,7 +72,7 @@ object LoomMorphe {
     }
 
     /** Hidden: adds the detected version's extension classes. */
-    private fun core(prefixId: String): Patch<*> {
+    private fun core(prefixId: String): Patch {
         val runtime = runtime(prefixId)
         val detect = patch(prefixId, DETECT)
         return bytecodePatch {
@@ -93,7 +93,7 @@ object LoomMorphe {
     }
 
     /** Hidden: adds the bundle's resources, shared by all its patches. */
-    private fun resourceCore(prefixId: String): Patch<*> {
+    private fun resourceCore(prefixId: String): Patch {
         val versions = runtime(prefixId).catalog().versions()
         val detect = patch(prefixId, DETECT)
         return resourcePatch {
@@ -106,7 +106,7 @@ object LoomMorphe {
     }
 
     /** Hidden: runs the resource transforms of one patch. */
-    private fun companion(prefixId: String, patchId: String): Patch<*> {
+    private fun companion(prefixId: String, patchId: String): Patch {
         val entry = entry(prefixId, patchId)
         val dependencies = listOf(patch(prefixId, DETECT)) + resourceCoreIfAny(prefixId)
         return resourcePatch {
@@ -121,7 +121,7 @@ object LoomMorphe {
         }
     }
 
-    private fun catalogPatch(prefixId: String, patchId: String): Patch<*> {
+    private fun catalogPatch(prefixId: String, patchId: String): Patch {
         val runtime = runtime(prefixId)
         val entry = entry(prefixId, patchId)
         val dependencies = listOf(patch(prefixId, CORE)) + resourceCoreIfAny(prefixId) +
