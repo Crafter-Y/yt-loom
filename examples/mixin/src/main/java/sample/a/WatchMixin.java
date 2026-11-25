@@ -15,6 +15,6 @@ public class WatchMixin {
 
 	@Inject(method = "setVideoId", at = @At("HEAD"))
 	private void onSetVideoId(String videoId, CallbackInfo ci) {
-		Log.i("yt-loom", "watch " + videoId);
+		Log.i("yt-loom", LogPatch.watchPrefix + " " + videoId);
 	}
 }
