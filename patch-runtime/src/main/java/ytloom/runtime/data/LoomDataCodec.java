@@ -38,7 +38,8 @@ public final class LoomDataCodec {
 	}
 
 	// Catalog: "catalog prefixId", "name projectName", "resources" (only when the bundle adds resources), "versions n v…",
-	// "patch id name description n deps… m versions… k transforms…"
+	// "patch id name description n deps… m versions… k transforms…",
+	// "option patchId key type owner field default title description required transformOwner" after its patch
 
 	public static void writeCatalog(Catalog catalog, Writer out) throws IOException {
 		List<String> versions = new ArrayList<>(List.of("versions"));
@@ -55,6 +56,10 @@ public final class LoomDataCodec {
 			addList(fields, p.versions());
 			addList(fields, p.transforms());
 			line(out, fields);
+			for (OptionEntry o : p.options()) {
+				line(out, nullable("option", p.id(), o.key(), o.type(), o.owner(), o.field(), OptionEntry.format(o.defaultValue()),
+						o.title(), o.description(), flag(o.required()), o.transformOwner()));
+			}
 		}
 		out.flush();
 	}
@@ -82,6 +87,21 @@ public final class LoomDataCodec {
 				case "patch":
 					patches.add(new PatchEntry(r.next(), r.next(), r.next(), r.list(), r.list(), r.list()));
 					break;
+				case "option": {
+					String patchId = r.next();
+					String key = r.next();
+					String type = r.next();
+					OptionEntry option = new OptionEntry(key, type, r.next(), r.next(), OptionEntry.parse(type, r.next()), r.next(),
+							r.next(), r.flag(), r.next());
+					int last = patches.size() - 1;
+					if (last < 0 || !patches.get(last).id().equals(patchId)) throw r.misplaced(patchId);
+					PatchEntry p = patches.get(last);
+					List<OptionEntry> options = new ArrayList<>(p.options());
+					options.add(option);
+					patches.set(last, new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), p.versions(),
+							p.transforms(), options));
+					break;
+				}
 				default:
 					throw r.unknown();
 			}
@@ -289,6 +309,10 @@ public final class LoomDataCodec {
 			List<String> values = new ArrayList<>(n);
 			for (int i = 0; i < n; i++) values.add(next());
 			return values;
+		}
+
+		IOException misplaced(String patchId) {
+			return new IOException("line " + line + ": option of patch " + patchId + " does not follow that patch");
 		}
 
 		IOException unknown() {

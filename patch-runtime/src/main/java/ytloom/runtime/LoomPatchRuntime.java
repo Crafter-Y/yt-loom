@@ -13,9 +13,12 @@ import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.OptionEntry;
+import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
 import ytloom.runtime.dex.AccessorGenerator;
 import ytloom.runtime.dex.EntryInjector;
+import ytloom.runtime.dex.OptionWriter;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -27,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -213,6 +217,38 @@ public final class LoomPatchRuntime {
 			if (target == null || target.getImplementation() == null) throw missing(version, inject.owner(), inject.name() + inject.desc());
 			adapter.replaceMethod(inject.owner(), target, EntryInjector.inject(target, inject));
 		}
+	}
+
+	/**
+	 * Writes the patch's option values into the extension: each option class's static initializer assigns them after
+	 * the defaults. Options of patches that are not applied keep their defaults.
+	 *
+	 * @param values key → value as the patcher holds it; a missing key keeps the default
+	 */
+	public void applyOptions(PatcherAdapter adapter, String patchId, Map<String, Object> values) {
+		Map<String, Map<OptionEntry, Object>> byOwner = new LinkedHashMap<>();
+		for (OptionEntry option : patch(patchId).options()) {
+			Object value = values.containsKey(option.key()) ? option.coerce(values.get(option.key())) : option.defaultValue();
+			byOwner.computeIfAbsent("L" + option.owner() + ";", k -> new LinkedHashMap<>()).put(option, value);
+		}
+		byOwner.forEach((type, assignments) -> {
+			ClassDef cls = adapter.findClass(type);
+			if (cls == null) throw new LoomPatchException("The extension class " + type + " with options is missing from the APK");
+			Method clinit = OptionWriter.clinit(cls, assignments);
+			Method old = null;
+			for (Method m : cls.getMethods()) {
+				if (m.getName().equals("<clinit>")) old = m;
+			}
+			if (old != null) adapter.replaceMethod(type, old, clinit);
+			else adapter.addMethod(type, clinit);
+		});
+	}
+
+	private PatchEntry patch(String patchId) {
+		for (PatchEntry p : catalog().patches()) {
+			if (p.id().equals(patchId)) return p;
+		}
+		throw new LoomPatchException("Bundle " + prefixId + " has no patch " + patchId);
 	}
 
 	private static int widen(int flags, boolean nonFinal) {

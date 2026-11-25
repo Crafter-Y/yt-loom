@@ -20,7 +20,8 @@ import java.util.TreeSet;
 
 /**
  * Checks that a {@code @ResourceTransform} is self-contained patch code: it and its nested classes reference only the
- * JDK, the XML APIs and {@code ytloom.api.res}, never YouTube classes, mixins or other extension code.
+ * JDK, the XML APIs, {@code ytloom.api.res} and the classes declaring options, never YouTube classes, mixins or other
+ * extension code. Of an option class, the bundle ships only the option fields.
  */
 public final class TransformChecker {
 	private static final List<String> ALLOWED = List.of("java/", "javax/xml/", "org/w3c/dom/", "org/xml/sax/",
@@ -35,6 +36,12 @@ public final class TransformChecker {
 
 	/** @param projectClasses internal name → class file, for the transform and its nested classes */
 	public static void check(String transformClass, Map<String, byte[]> projectClasses, Problems problems) {
+		check(transformClass, projectClasses, Set.of(), problems);
+	}
+
+	/** @param optionClasses classes declaring options, whose option fields a transform may read */
+	public static void check(String transformClass, Map<String, byte[]> projectClasses, Set<String> optionClasses,
+			Problems problems) {
 		byte[] bytes = projectClasses.get(transformClass);
 		if (bytes == null) {
 			problems.add("Resource transform " + binary(transformClass) + " is not among the project classes");
@@ -66,14 +73,14 @@ public final class TransformChecker {
 						+ " project for Java " + MAX_JAVA + " (yt-loom's default; check compileJava's options.release)");
 			}
 			for (String ref : references(classBytes)) {
-				if (ref.equals(transformClass) || ref.equals(cls)) continue;
+				if (ref.equals(transformClass) || ref.equals(cls) || optionClasses.contains(ref)) continue;
 				if (ref.startsWith(transformClass + "$")) {
 					queue.add(ref);
 				} else if (ALLOWED.stream().noneMatch(ref::startsWith) || MISSING_ON_ANDROID.stream().anyMatch(ref::startsWith)) {
 					String via = cls.equals(transformClass) ? "" : " (in " + binary(cls) + ")";
 					problems.add("Resource transform " + binary(transformClass) + via + " references " + binary(ref)
 							+ "; transforms run inside the patcher and may only use the JDK, javax.xml (without"
-							+ " javax.xml.stream, which Android lacks), org.w3c.dom, org.xml.sax and ytloom.api.res");
+							+ " javax.xml.stream, which Android lacks), org.w3c.dom, org.xml.sax, ytloom.api.res and option fields");
 				}
 			}
 		}

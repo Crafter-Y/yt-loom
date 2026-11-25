@@ -2,13 +2,20 @@ package ytloom.runtime.morphe
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.Option
 import app.morphe.patcher.patch.Patch
+import app.morphe.patcher.patch.PatchBuilder
+import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.intOption
+import app.morphe.patcher.patch.longOption
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.stringOption
 import ytloom.runtime.LoomPatchException
 import ytloom.runtime.DetectedVersions
 import ytloom.runtime.LoomPatchRuntime
+import ytloom.runtime.data.OptionEntry
 import ytloom.runtime.res.LoomResourceRuntime
 import java.io.InputStream
 import java.util.function.Supplier
@@ -28,6 +35,8 @@ object LoomMorphe {
 
     private val patches = HashMap<Pair<String, String>, Patch>()
     private val runtimes = HashMap<String, LoomPatchRuntime>()
+    /** The patcher options of each named patch, by key. */
+    private val options = HashMap<Pair<String, String>, Map<String, Option<*>>>()
 
     @JvmStatic
     @Synchronized
@@ -115,7 +124,9 @@ object LoomMorphe {
             execute {
                 val version = detectedVersion(this)
                 if (version in entry.versions()) {
-                    resourceRuntime(prefixId).runTransforms(MorpheResourceAdapter(this), version, entry.transforms())
+                    val resources = resourceRuntime(prefixId)
+                    resources.setOptions(runtime(prefixId).catalog().patches(), optionValues(prefixId))
+                    resources.runTransforms(MorpheResourceAdapter(this), version, entry.transforms())
                 }
             }
         }
@@ -130,12 +141,32 @@ object LoomMorphe {
         return bytecodePatch(entry.name(), entry.description().ifEmpty { null }) {
             dependsOn(*dependencies.toTypedArray())
             compatibleWith(compatibility(entry.versions()))
+            options[prefixId to patchId] = entry.options().associate { it.key() to register(it) }
             execute {
+                val adapter = MorpheAdapter(this)
+                runtime.applyOptions(adapter, patchId, optionValues(prefixId)[patchId] ?: mapOf())
                 val version = DetectedVersions.detected(this)
-                if (version in entry.versions()) runtime.applyPatch(MorpheAdapter(this), version, patchId)
+                if (version in entry.versions()) runtime.applyPatch(adapter, version, patchId)
             }
         }
     }
+
+    private fun PatchBuilder<*>.register(o: OptionEntry): Option<*> {
+        val description = o.description().ifEmpty { null }
+        return when (o.type()) {
+            OptionEntry.BOOLEAN -> booleanOption(key = o.key(), default = o.defaultValue() as Boolean, title = o.title(), description = description, required = o.required())
+            OptionEntry.INT -> intOption(key = o.key(), default = o.defaultValue() as Int, title = o.title(), description = description, required = o.required())
+            OptionEntry.LONG -> longOption(key = o.key(), default = o.defaultValue() as Long, title = o.title(), description = description, required = o.required())
+            else -> stringOption(key = o.key(), default = o.defaultValue() as String?, title = o.title(), description = description, required = o.required())
+        }
+    }
+
+    /** Patch id → key → the value the patcher holds; an option whose value is missing (required, unset) is left out. */
+    @Synchronized
+    private fun optionValues(prefixId: String): Map<String, Map<String, Any?>> =
+        options.filterKeys { it.first == prefixId }.entries.associate { (key, byKey) ->
+            key.second to byKey.mapNotNull { (k, option) -> runCatching { k to option.value }.getOrNull() }.toMap()
+        }
 
     private fun entry(prefixId: String, patchId: String) =
         runtime(prefixId).catalog().patches().firstOrNull { it.id() == patchId }

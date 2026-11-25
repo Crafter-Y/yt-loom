@@ -12,6 +12,8 @@ import org.xml.sax.helpers.DefaultHandler;
 import ytloom.api.res.ResourceTransformer;
 import ytloom.runtime.LoomPatchException;
 import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.OptionEntry;
+import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.ResourceIndex;
 
 import java.io.ByteArrayOutputStream;
@@ -25,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -117,6 +120,30 @@ public final class LoomResourceRuntime {
 	 *
 	 * @param transformClasses internal names
 	 */
+	/**
+	 * Sets the option fields transforms read (copies of the option classes among the transform classes). Every option
+	 * of the bundle is set, so a value from an earlier patching run in this process never remains.
+	 *
+	 * @param values patch id → key → value as the patcher holds it; a missing entry is the default
+	 */
+	public void setOptions(List<PatchEntry> patches, Map<String, Map<String, Object>> values) {
+		for (PatchEntry patch : patches) {
+			Map<String, Object> patchValues = values.getOrDefault(patch.id(), Map.of());
+			for (OptionEntry option : patch.options()) {
+				if (option.transformOwner() == null) continue;
+				Object value = patchValues.containsKey(option.key()) ? option.coerce(patchValues.get(option.key()))
+						: option.defaultValue();
+				try {
+					Class<?> cls = Class.forName(option.transformOwner().replace('/', '.'), true, resources);
+					cls.getField(option.field()).set(null, value);
+				} catch (ReflectiveOperationException | LinkageError e) {
+					throw new LoomPatchException("Could not set option " + option.key() + " for the resource transforms of "
+							+ bundleName, e);
+				}
+			}
+		}
+	}
+
 	public void runTransforms(ResourceAdapter adapter, String version, List<String> transformClasses) {
 		for (String internalName : transformClasses) {
 			String className = internalName.replace('/', '.');

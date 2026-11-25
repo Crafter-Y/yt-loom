@@ -1,6 +1,7 @@
 package ytloom.build;
 
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import ytloom.build.apk.ApkIndex;
@@ -20,6 +21,7 @@ import ytloom.build.mappings.VersionMappings;
 import ytloom.build.model.InjectDecl;
 import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ModelReader;
+import ytloom.build.model.OptionDecl;
 import ytloom.build.model.ProjectModel;
 import ytloom.build.model.TransformDecl;
 import ytloom.build.plan.PatchPlan;
@@ -37,6 +39,7 @@ import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
+import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
 
@@ -90,6 +93,7 @@ public final class LoomDataBuilder {
 		Map<String, List<String>> versionsOfMixin = versionsOfMixins();
 		Map<String, byte[]> projectClasses = ClassFiles.read(input.classRoots());
 		Map<String, byte[]> transformClasses = splitOffTransforms(projectClasses);
+		Map<String, byte[]> optionClasses = optionClassesForTransforms(projectClasses, transformClasses);
 		ProjectResources resources = checkResources();
 		Extension extension = extension(projectClasses);
 		Map<String, ApkIndex> apks = new LinkedHashMap<>();
@@ -110,12 +114,14 @@ public final class LoomDataBuilder {
 		throwIfProblems(problemsByVersion);
 
 		LoomDataWriter writer = new LoomDataWriter(outDir, prefix.id());
-		writer.writeCatalog(new Catalog(prefix.id(), input.projectName(), input.versions(), patchEntries(plan, versionsOfMixin),
-				!resources.isEmpty()));
+		writer.writeCatalog(new Catalog(prefix.id(), input.projectName(), input.versions(),
+				patchEntries(plan, versionsOfMixin, optionClasses.keySet()), !resources.isEmpty()));
 		outputs.forEach(out -> writer.writeVersion(out.data(), out.dex()));
 		writer.writeResources(resources, input.resDir());
 		Map<String, String> transformRelocation = new LinkedHashMap<>();
 		model.transforms().forEach(t -> transformRelocation.put(t.className(), prefix.transform(t.className())));
+		optionClasses.keySet().forEach(c -> transformRelocation.put(c, prefix.transform(c)));
+		transformClasses.putAll(optionClasses);
 		writer.writeTransforms(Relocator.relocate(transformClasses, transformRelocation));
 		return warnings;
 	}
@@ -136,14 +142,45 @@ public final class LoomDataBuilder {
 	/** Checks the resource transforms and removes them and their nested classes from {@code projectClasses}. */
 	private Map<String, byte[]> splitOffTransforms(Map<String, byte[]> projectClasses) {
 		Map<String, byte[]> transformClasses = new TreeMap<>();
+		Set<String> optionOwners = new TreeSet<>();
+		model.options().forEach(o -> optionOwners.add(o.className()));
 		for (TransformDecl t : model.transforms()) {
-			TransformChecker.check(t.className(), projectClasses, general);
+			TransformChecker.check(t.className(), projectClasses, optionOwners, general);
 			projectClasses.forEach((name, bytes) -> {
 				if (name.equals(t.className()) || name.startsWith(t.className() + "$")) transformClasses.put(name, bytes);
 			});
 		}
 		projectClasses.keySet().removeAll(transformClasses.keySet());
+		for (String owner : optionOwners) {
+			if (transformClasses.containsKey(owner)) {
+				general.add("Options of " + owner.replace('/', '.') + " are declared in a resource transform, which mixins"
+						+ " cannot read; declare them on the @Patch class or another class");
+			}
+		}
 		return transformClasses;
+	}
+
+	/**
+	 * Transforms run in the patcher, without the extension, so they read options from copies of the option classes
+	 * that hold only the option fields; the runtime sets them before running the transforms. None without transforms.
+	 */
+	private Map<String, byte[]> optionClassesForTransforms(Map<String, byte[]> projectClasses, Map<String, byte[]> transformClasses) {
+		Map<String, byte[]> copies = new TreeMap<>();
+		if (model.transforms().isEmpty()) return copies;
+		Map<String, List<OptionDecl>> byClass = new TreeMap<>();
+		model.options().forEach(o -> byClass.computeIfAbsent(o.className(), k -> new ArrayList<>()).add(o));
+		byClass.forEach((cls, options) -> {
+			if (transformClasses.containsKey(cls) || !projectClasses.containsKey(cls)) return;
+			ClassWriter cw = new ClassWriter(0);
+			cw.visit(Opcodes.V11, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, cls, null, "java/lang/Object", null);
+			for (OptionDecl o : options) {
+				int access = (o.access() & ~Opcodes.ACC_FINAL & ~Opcodes.ACC_PRIVATE & ~Opcodes.ACC_PROTECTED) | Opcodes.ACC_PUBLIC;
+				cw.visitField(access, o.field(), o.desc(), null, null).visitEnd();
+			}
+			cw.visitEnd();
+			copies.put(cls, cw.toByteArray());
+		});
+		return copies;
 	}
 
 	/** Scans {@code src/main/res}; the resources must be new in every version, uniquely named and compile with aapt2. */
@@ -259,7 +296,7 @@ public final class LoomDataBuilder {
 	 * A patch lists the versions its injects apply to; a patch without injects (only transforms or nothing) lists every
 	 * configured version.
 	 */
-	private List<PatchEntry> patchEntries(PatchPlan plan, Map<String, List<String>> versionsOfMixin) {
+	private List<PatchEntry> patchEntries(PatchPlan plan, Map<String, List<String>> versionsOfMixin, Set<String> optionCopies) {
 		List<PatchEntry> patches = new ArrayList<>();
 		for (PlannedPatch p : plan.patches()) {
 			Set<String> versions = new LinkedHashSet<>();
@@ -270,7 +307,10 @@ public final class LoomDataBuilder {
 			}
 			List<String> listed = hasInjects ? input.versions().stream().filter(versions::contains).toList() : input.versions();
 			List<String> transforms = p.transforms().stream().map(prefix::transform).toList();
-			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, transforms));
+			List<OptionEntry> options = p.options().stream().map(o -> new OptionEntry(o.key(), o.desc(), o.className(), o.field(),
+					o.defaultValue(), o.title(), o.description(), o.required(),
+					optionCopies.contains(o.className()) ? prefix.transform(o.className()) : null)).toList();
+			patches.add(new PatchEntry(p.id(), p.name(), p.description(), p.dependsOn(), listed, transforms, options));
 		}
 		return patches;
 	}
