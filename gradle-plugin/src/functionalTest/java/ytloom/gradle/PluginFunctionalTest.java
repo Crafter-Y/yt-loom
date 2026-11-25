@@ -63,6 +63,21 @@ class PluginFunctionalTest {
 	}
 
 	@Test
+	void versionsAloneFindApksInProjectDirectoryAndCompileAgainstNewest() throws Exception {
+		FunctionalProject p = FunctionalProject.create("defaults");
+		p.publishRelease("1.0.0+build.3");
+		for (String version : new String[] {"0.9.0", "1.0.0"}) {
+			String apk = "youtube-" + version + ".apk";
+			Files.move(p.apkDir.resolve(apk), p.dir.resolve(apk));
+		}
+		p.buildFile("\tversions = ['0.9.0', '1.0.0']\n\tmappingsRepository = '" + p.maven.toUri() + "'");
+
+		BuildResult result = p.runner("compileJava").build();
+		assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
+		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+	}
+
+	@Test
 	void offlineWithLock() throws Exception {
 		FunctionalProject p = FunctionalProject.create("offline");
 		p.publishRelease("1.0.0+build.3");

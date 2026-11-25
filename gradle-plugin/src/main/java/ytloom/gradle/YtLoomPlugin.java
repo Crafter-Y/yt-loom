@@ -24,6 +24,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 	public void apply(Project project) {
 		project.getPluginManager().apply(JavaPlugin.class);
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
+		extension.getApkDir().convention(project.getLayout().getProjectDirectory());
 		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
 
 		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {

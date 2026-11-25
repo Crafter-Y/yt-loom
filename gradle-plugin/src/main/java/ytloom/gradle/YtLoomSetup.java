@@ -56,9 +56,6 @@ public final class YtLoomSetup {
 					+ ", but ytLoom.compileVersion is " + compileVersion + "; use a release of " + compileVersion);
 		}
 
-		if (!extension.getApkDir().isPresent()) {
-			throw new GradleException("ytLoom.apkDir is not set; point it at the folder with youtube-<version>.apk files");
-		}
 		Path apkDir = extension.getApkDir().get().getAsFile().toPath();
 		Path cacheRoot = YtLoomPlugin.cacheRoot(project);
 		Md5Cache md5Cache = new Md5Cache(cacheRoot);

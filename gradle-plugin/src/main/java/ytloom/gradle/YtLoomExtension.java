@@ -12,7 +12,7 @@ import java.util.Locale;
 
 /** The {@code ytLoom { }} block. */
 public abstract class YtLoomExtension {
-	/** Folder holding {@code youtube-<version>.apk} for every configured version. */
+	/** Folder holding {@code youtube-<version>.apk} for every configured version; default the project directory. */
 	public abstract DirectoryProperty getApkDir();
 
 	public abstract ListProperty<String> getVersions();
