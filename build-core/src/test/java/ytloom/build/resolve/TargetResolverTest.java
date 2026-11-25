@@ -220,4 +220,33 @@ class TargetResolverTest {
 		LoomBuildException e = assertThrows(LoomBuildException.class, problems::throwIfAny);
 		assertTrue(e.getMessage().contains("9.9.9"), e.getMessage());
 	}
+
+	private static String effectiveVersionsProblems(MixinDecl m) {
+		Problems problems = new Problems();
+		TargetResolver.effectiveVersions(m, m.injects().get(0), CONFIGURED, problems);
+		return problems.isEmpty() ? "" : problems.list().toString();
+	}
+
+	@Test
+	void cancelWithoutCancellableFails() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) { ci.cancel(); }");
+		String message = effectiveVersionsProblems(m);
+		assertTrue(message.contains("t.M.onNop") && message.contains("cancellable = true"), message);
+	}
+
+	@Test
+	void setReturnValueWithoutCancellableFails() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"volume\", at = @At(\"HEAD\")) void onVolume(CallbackInfoReturnable<Integer> ci) { ci.setReturnValue(3); }");
+		String message = effectiveVersionsProblems(m);
+		assertTrue(message.contains("t.M.onVolume") && message.contains("setReturnValue"), message);
+	}
+
+	@Test
+	void cancelWithCancellablePasses() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"nop\", at = @At(\"HEAD\"), cancellable = true) void onNop(CallbackInfo ci) { ci.cancel(); }");
+		assertEquals("", effectiveVersionsProblems(m));
+	}
 }

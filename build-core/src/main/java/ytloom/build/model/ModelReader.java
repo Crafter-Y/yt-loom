@@ -28,7 +28,7 @@ public final class ModelReader {
 		for (Path root : classRoots) {
 			ClassFiles.forEach(root, bytes -> {
 				Collector collector = new Collector();
-				new ClassReader(bytes).accept(collector, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+				new ClassReader(bytes).accept(collector, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 				if (collector.mixin != null) mixins.add(collector.mixinDecl());
 				if (collector.patch != null) patches.add(collector.patchDecl());
 				if (collector.transform) transforms.add(collector.transformDecl());
@@ -128,19 +128,33 @@ public final class ModelReader {
 		public MethodVisitor visitMethod(int access, String methodName, String descriptor, String signature, String[] exceptions) {
 			if (methodName.equals("<init>") && (access & Opcodes.ACC_PUBLIC) != 0) publicCtors.add(descriptor);
 			return new MethodVisitor(Opcodes.ASM9) {
+				Values inject;
+				String cancelCall;
+
 				@Override
 				public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
 					if (!annotation.equals(ApiNames.INJECT_DESC)) return null;
-					Values values = new Values();
-					return new AnnotationVisitor(Opcodes.ASM9, values) {
-						@Override
-						public void visitEnd() {
-							injects.add(new InjectDecl(methodName, descriptor, access, values.method, values.at,
-									values.cancellable, List.copyOf(values.versions)));
-						}
-					};
+					return inject = new Values();
+				}
+
+				@Override
+				public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
+					if (cancelCall == null && isCancelCall(owner, name, desc)) cancelCall = name;
+				}
+
+				@Override
+				public void visitEnd() {
+					if (inject == null) return;
+					injects.add(new InjectDecl(methodName, descriptor, access, inject.method, inject.at,
+							inject.cancellable, List.copyOf(inject.versions), cancelCall));
 				}
 			};
+		}
+
+		private static boolean isCancelCall(String owner, String name, String desc) {
+			boolean callback = owner.equals(ApiNames.CALLBACK_INFO) || owner.equals(ApiNames.CALLBACK_RETURNABLE);
+			return callback && (name.equals("cancel") && desc.equals("()V")
+					|| name.equals("setReturnValue") && desc.equals("(Ljava/lang/Object;)V"));
 		}
 
 		MixinDecl mixinDecl() {

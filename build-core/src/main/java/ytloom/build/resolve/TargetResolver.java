@@ -35,6 +35,11 @@ public final class TargetResolver {
 						+ ", which is not a configured version (" + String.join(", ", configured) + ")");
 			}
 		}
+		if (inject.cancelCall() != null && !inject.cancellable()) {
+			String call = inject.cancelCall().equals("cancel") ? "ci.cancel()" : "ci.setReturnValue(…), which cancels,";
+			problems.add(binary(mixin.className()) + "." + inject.handlerName() + ": calls " + call
+					+ " but the @Inject is not cancellable; add cancellable = true");
+		}
 		List<String> base = mixin.versions().isEmpty() ? configured : mixin.versions();
 		return configured.stream()
 				.filter(base::contains)
