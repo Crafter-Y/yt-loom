@@ -6,11 +6,10 @@ version = '0.1.0'
 description = 'yt-loom end-to-end sample: logs and cancels a playback reporter'
 
 ytLoom {
-	// Real yt-re checkout (branch loom-test-20.40.45 for the second version): APKs at its root, release assets from
-	// ./gradlew buildReleaseAssets.
-	apkDir = file('path/to/yt-re')
+	apkDir = file('../apks')
 	versions = ['20.21.37', '20.40.45']
 	compileVersion = '20.21.37'
-	mappingsSource = file('path/to/yt-re')
+	mappingsRepository = new File(System.getProperty('user.home'), '.m2/repository').toURI().toString()
+	mappings = '20.21.37+build.local'
 	resourcePrefix = 'sample_'
 }
