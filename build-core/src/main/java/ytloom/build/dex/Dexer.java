@@ -54,7 +54,7 @@ public final class Dexer {
 			if (dexes.size() != 1) {
 				throw new LoomBuildException(List.of("the extension produced " + dexes.size() + " dex files; it must fit in one"));
 			}
-			return Files.readAllBytes(dexes.get(0));
+			return Files.readAllBytes(dexes.getFirst());
 		} catch (CompilationFailedException e) {
 			throw new LoomBuildException(List.of("D8 failed: " + e.getMessage()));
 		} catch (IOException e) {

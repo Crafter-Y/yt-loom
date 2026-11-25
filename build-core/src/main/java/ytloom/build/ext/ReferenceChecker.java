@@ -59,19 +59,21 @@ public final class ReferenceChecker {
 		forEachClassRef(node, name -> checkClassRef(ours, name));
 		for (MethodNode method : node.methods) {
 			for (AbstractInsnNode insn : method.instructions) {
-				if (insn instanceof MethodInsnNode m) {
-					checkMember(ours, m.owner, m.name, m.desc, true);
-				} else if (insn instanceof FieldInsnNode f && !f.name.startsWith(FieldNames.PREFIX)) {
-					checkMember(ours, f.owner, f.name, f.desc, false);
-				} else if (insn instanceof InvokeDynamicInsnNode indy) {
-					// Method references point at members; a lambda implements its interface's method.
-					for (Object argument : indy.bsmArgs) {
-						if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
-							checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true);
+				switch (insn) {
+					case MethodInsnNode m -> checkMember(ours, m.owner, m.name, m.desc, true);
+					case FieldInsnNode f when !f.name.startsWith(FieldNames.PREFIX) -> checkMember(ours, f.owner, f.name, f.desc, false);
+					case InvokeDynamicInsnNode indy -> {
+						// Method references point at members; a lambda implements its interface's method.
+						for (Object argument : indy.bsmArgs) {
+							if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
+								checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true);
+							}
+						}
+						if (ExtensionRemapper.isLambdaMetafactory(indy.bsm) && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
+							checkMember(ours, Type.getReturnType(indy.desc).getInternalName(), indy.name, sam.getDescriptor(), true);
 						}
 					}
-					if (ExtensionRemapper.isLambdaMetafactory(indy.bsm) && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
-						checkMember(ours, Type.getReturnType(indy.desc).getInternalName(), indy.name, sam.getDescriptor(), true);
+					default -> {
 					}
 				}
 			}
@@ -124,15 +126,21 @@ public final class ReferenceChecker {
 				if (t.type != null) consumer.accept(t.type);
 			});
 			for (AbstractInsnNode insn : method.instructions) {
-				if (insn instanceof TypeInsnNode t) typeRefs(t.desc.startsWith("[") ? Type.getType(t.desc) : Type.getObjectType(t.desc), consumer);
-				else if (insn instanceof MethodInsnNode m) {
-					typeRefs(m.owner.startsWith("[") ? Type.getType(m.owner) : Type.getObjectType(m.owner), consumer);
-					typeRefs(Type.getMethodType(m.desc), consumer);
-				} else if (insn instanceof FieldInsnNode f) {
-					consumer.accept(f.owner);
-					typeRefs(Type.getType(f.desc), consumer);
-				} else if (insn instanceof LdcInsnNode l && l.cst instanceof Type t) typeRefs(t, consumer);
-				else if (insn instanceof MultiANewArrayInsnNode a) typeRefs(Type.getType(a.desc), consumer);
+				switch (insn) {
+					case TypeInsnNode t -> typeRefs(t.desc.startsWith("[") ? Type.getType(t.desc) : Type.getObjectType(t.desc), consumer);
+					case MethodInsnNode m -> {
+						typeRefs(m.owner.startsWith("[") ? Type.getType(m.owner) : Type.getObjectType(m.owner), consumer);
+						typeRefs(Type.getMethodType(m.desc), consumer);
+					}
+					case FieldInsnNode f -> {
+						consumer.accept(f.owner);
+						typeRefs(Type.getType(f.desc), consumer);
+					}
+					case LdcInsnNode l when l.cst instanceof Type t -> typeRefs(t, consumer);
+					case MultiANewArrayInsnNode a -> typeRefs(Type.getType(a.desc), consumer);
+					default -> {
+					}
+				}
 			}
 		}
 	}

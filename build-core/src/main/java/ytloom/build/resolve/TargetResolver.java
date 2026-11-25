@@ -148,7 +148,7 @@ public final class TargetResolver {
 					.collect(Collectors.joining(", ")));
 			return Optional.empty();
 		}
-		return Optional.of(candidates.get(0));
+		return Optional.of(candidates.getFirst());
 	}
 
 	/** Whether the handler takes the target's parameters plus the matching callback and returns void; else a problem. */

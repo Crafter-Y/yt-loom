@@ -41,7 +41,7 @@ public final class LocalMappingsSource implements MappingsSource {
 			throw new GradleException("Several mappings builds in " + assetsDir() + " (" + metadata.stream()
 					.map(p -> p.getFileName().toString()).toList() + "); pin one with ytLoom.mappings");
 		}
-		return ReleaseMetadata.read(metadata.get(0)).mappings();
+		return ReleaseMetadata.read(metadata.getFirst()).mappings();
 	}
 
 	@Override
