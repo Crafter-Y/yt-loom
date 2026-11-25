@@ -71,4 +71,46 @@ class ModelReaderTest {
 
 		assertEquals(List.of(new TransformDecl("t/Broken"), new TransformDecl("t/Rename")), model.transforms());
 	}
+
+	@Test
+	void readsOptionsWithTheirDefaults() {
+		Path dir = Compiled.toDir(Path.of("build/model-test/options"), Map.of(
+				"o.Opts", "package o;\n"
+						+ "import ytloom.api.Option;\n"
+						+ "public class Opts {\n"
+						+ "\t@Option(key = \"pkg\", title = \"Package\", description = \"d\", required = true)\n"
+						+ "\tpublic static String name = \"app.\" + \"x\";\n"
+						+ "\t@Option public static boolean on = true;\n"
+						+ "\t@Option public static int count = 300;\n"
+						+ "\t@Option public static long big = 1L << 40;\n"
+						+ "\t@Option public static String unset;\n"
+						+ "\tpublic static String plain = \"not an option\";\n"
+						+ "}\n"));
+
+		List<OptionDecl> options = ModelReader.read(List.of(dir)).options();
+
+		int access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC;
+		assertEquals(List.of(
+				new OptionDecl("o/Opts", "big", "J", access, "big", "", "", false, 1L << 40, true),
+				new OptionDecl("o/Opts", "count", "I", access, "count", "", "", false, 300, true),
+				new OptionDecl("o/Opts", "name", "Ljava/lang/String;", access, "pkg", "Package", "d", true, "app.x", true),
+				new OptionDecl("o/Opts", "on", "Z", access, "on", "", "", false, true, true),
+				new OptionDecl("o/Opts", "unset", "Ljava/lang/String;", access, "unset", "", "", false, null, true)), options);
+	}
+
+	@Test
+	void marksOptionsWithoutConstantInitializer() {
+		Path dir = Compiled.toDir(Path.of("build/model-test/option-init"), Map.of(
+				"o.Opts", "package o;\n"
+						+ "public class Opts {\n"
+						+ "\t@ytloom.api.Option public static String computed = String.valueOf(42);\n"
+						+ "\t@ytloom.api.Option public static int constant = 7;\n"
+						+ "}\n"));
+
+		List<OptionDecl> options = ModelReader.read(List.of(dir)).options();
+
+		assertFalse(options.get(0).constantInit(), options.get(0).toString());
+		assertTrue(options.get(1).constantInit());
+		assertEquals(7, options.get(1).defaultValue());
+	}
 }

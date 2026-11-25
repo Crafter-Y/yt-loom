@@ -14,7 +14,12 @@ class LoomDataCodecTest {
 	void catalogRoundTrip() throws IOException {
 		Catalog catalog = new Catalog("com_example_x", "Example X", List.of("1.0.0", "1.1.0"), List.of(
 				new PatchEntry("x", "Hide ads", "Tab\there,\nnewline and back\\slash", List.of("shared-0"),
-						List.of("1.0.0", "1.1.0"), List.of("t/Rename", "t/Other")),
+						List.of("1.0.0", "1.1.0"), List.of("t/Rename", "t/Other"), List.of(
+						new OptionEntry("pkg", OptionEntry.STRING, "a/P", "pkg", "app.x", "Package", "d", true, "t/a/P"),
+						new OptionEntry("none", OptionEntry.STRING, "a/P", "none", null, "", "", false, null),
+						new OptionEntry("on", OptionEntry.BOOLEAN, "a/P", "on", true, "", "", false, null),
+						new OptionEntry("n", OptionEntry.INT, "a/P", "n", -3, "", "", false, null),
+						new OptionEntry("big", OptionEntry.LONG, "a/P", "big", 1L << 40, "", "", false, null))),
 				new PatchEntry("shared-0", null, "", List.of(), List.of("1.1.0"), List.of())), true);
 		StringWriter out = new StringWriter();
 		LoomDataCodec.writeCatalog(catalog, out);

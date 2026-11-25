@@ -41,7 +41,7 @@ final class DexRoundTrip {
 		return run(source, injects, cls -> List.of());
 	}
 
-	/** @param extra methods to add to the target class, made from its (unpatched) class def */
+	/** @param extra methods to add to the target class, made from its (unpatched) class def; each replaces a method of the same signature */
 	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects, Function<ClassDef, List<Method>> extra)
 			throws Exception {
 		DexRoundTrip trip = new DexRoundTrip();
@@ -62,7 +62,11 @@ final class DexRoundTrip {
 				trip.injected.put(m.getName(), out);
 				methods.add(out);
 			}
-			methods.addAll(extra.apply(cls));
+			for (Method m : extra.apply(cls)) {
+				methods.removeIf(existing -> existing.getName().equals(m.getName())
+						&& String.join(",", existing.getParameterTypes()).equals(String.join(",", m.getParameterTypes())));
+				methods.add(m);
+			}
 			pool.internClass(new ImmutableClassDef(cls.getType(), cls.getAccessFlags(), cls.getSuperclass(), cls.getInterfaces(),
 					cls.getSourceFile(), cls.getAnnotations(), cls.getFields(), methods));
 		}

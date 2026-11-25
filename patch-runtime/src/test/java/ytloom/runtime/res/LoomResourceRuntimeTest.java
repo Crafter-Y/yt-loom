@@ -7,6 +7,8 @@ import ytloom.api.res.ResourceContext;
 import ytloom.api.res.ResourceTransformer;
 import ytloom.runtime.LoomPatchException;
 import ytloom.runtime.data.LoomDataCodec;
+import ytloom.runtime.data.OptionEntry;
+import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.ResourceIndex;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -372,5 +374,33 @@ class LoomResourceRuntimeTest {
 		factory.setNamespaceAware(true);
 		return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
 				.getDocumentElement();
+	}
+
+	public static class Options {
+		public static String greeting = "stale";
+		public static boolean shout = true;
+	}
+
+	public static class GreetFromOptions implements ResourceTransformer {
+		@Override
+		public void apply(ResourceContext res) {
+			res.strings("values").set("greeting", Options.shout ? Options.greeting.toUpperCase() : Options.greeting);
+		}
+	}
+
+	@Test
+	void transformsReadTheOptionValuesOrDefaults(@TempDir Path tmp) throws Exception {
+		FakeResourceAdapter app = FakeResourceAdapter.youtube(tmp.resolve("app"));
+		LoomResourceRuntime runtime = transformsOnly(tmp.resolve("data"));
+		String owner = internal(Options.class);
+		PatchEntry patch = new PatchEntry("x", "X", "", List.of(), List.of("1.0.0"), List.of(), List.of(
+				new OptionEntry("greeting", OptionEntry.STRING, "o/Options", "greeting", "Hi", "", "", false, owner),
+				new OptionEntry("shout", OptionEntry.BOOLEAN, "o/Options", "shout", false, "", "", false, owner)));
+
+		runtime.setOptions(List.of(patch), Map.of("x", Map.of("greeting", "Hello")));
+		runtime.runTransforms(app, "1.0.0", List.of(internal(GreetFromOptions.class)));
+
+		String strings = app.read("res/values/strings.xml");
+		assertTrue(strings.contains("<string name=\"greeting\">Hello</string>"), strings);
 	}
 }

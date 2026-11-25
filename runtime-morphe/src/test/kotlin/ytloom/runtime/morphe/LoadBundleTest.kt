@@ -178,4 +178,18 @@ class LoadBundleTest {
         assertTrue(resources.single() in patch.dependencies)
         assertTrue(resources.single().dependencies.any { it.name == null && it !is ResourcePatch }, "after the core patches")
     }
+
+    @Test
+    fun registersOptionsOnTheirPatch() {
+        val options = "package com.example.test;\npublic class Opts {\n" +
+            "\t@ytloom.api.Option(key = \"packageName\", title = \"Package name\", description = \"d\", required = true)\n" +
+            "\tpublic static String pkg = \"app.loom\";\n" +
+            "\t@ytloom.api.Option public static int count = 3;\n}\n"
+        val patch = loadPatchesFromJar(setOf(bundle(ProjectPrefix.of("com.example", "options"), mapOf("com.example.test.Opts" to options)))).single()
+        val pkg = patch.options["packageName"]!!
+        assertEquals("app.loom", pkg.default)
+        assertEquals("d", pkg.description)
+        assertTrue(pkg.required)
+        assertEquals(3, patch.options["count"]!!.default)
+    }
 }

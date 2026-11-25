@@ -5,6 +5,9 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.MethodVisitor;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.res.Aapt2;
 import ytloom.build.testing.Compiled;
@@ -235,6 +238,51 @@ class LoomDataBuilderTest {
 
 		assertFalse(catalog(out).hasResources());
 		assertFalse(Files.exists(out.resolve(LoomDataCodec.resourceIndexPath(PREFIX.id()))));
+	}
+
+	@Test
+	void transformsReadOptionsFromFieldOnlyCopies() throws Exception {
+		String options = "package com.example.test;\npublic class Opts {\n"
+				+ "\t@ytloom.api.Option public static String title = \"Loom\";\n"
+				+ "\tpublic static void use(com.example.Player p) {}\n}\n";
+		String transform = "package com.example.test;\nimport ytloom.api.res.*;\n"
+				+ "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n"
+				+ "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", Opts.title); }\n}\n";
+		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN, "com.example.test.Opts", options,
+				"com.example.test.Rename", transform), null));
+
+		String copy = PREFIX.pkg() + "/t/com/example/test/Opts";
+		assertEquals(copy, catalog(out).patches().get(0).options().get(0).transformOwner());
+		List<String> members = new ArrayList<>();
+		new ClassReader(Files.readAllBytes(out.resolve("transforms/" + copy + ".class"))).accept(new ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+			@Override
+			public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
+				members.add(name);
+				return null;
+			}
+
+			@Override
+			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+				members.add(name + descriptor);
+				return null;
+			}
+		}, 0);
+		assertEquals(List.of("title"), members);
+		List<String> read = new ArrayList<>();
+		String rename = PREFIX.pkg() + "/t/com/example/test/Rename";
+		new ClassReader(Files.readAllBytes(out.resolve("transforms/" + rename + ".class"))).accept(new ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+			@Override
+			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+				return new MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+					@Override
+					public void visitFieldInsn(int opcode, String owner, String field, String desc) {
+						read.add(owner + "." + field);
+					}
+				};
+			}
+		}, 0);
+		assertEquals(List.of(copy + ".title"), read);
+		assertTrue(dexClasses(out, "1.0.0").contains("Lcom/example/test/Opts;"));
 	}
 
 	@Test

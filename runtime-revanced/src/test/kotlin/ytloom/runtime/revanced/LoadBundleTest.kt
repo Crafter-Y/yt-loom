@@ -132,4 +132,20 @@ class LoadBundleTest {
         assertTrue(resources.single() in patch.dependencies)
         assertTrue(resources.single().dependencies.any { it.name == null && type(it) == "BYTECODE" }, "after the core patch")
     }
+
+    @Test
+    fun registersOptionsOnTheirPatch() {
+        val options = "package com.example.test;\npublic class Opts {\n" +
+            "\t@ytloom.api.Option(key = \"packageName\", title = \"Package name\", description = \"d\", required = true)\n" +
+            "\tpublic static String pkg = \"app.loom\";\n" +
+            "\t@ytloom.api.Option public static int count = 3;\n}\n"
+        val bundle = bundle(ProjectPrefix.of("com.example", "options"), mapOf("com.example.test.Opts" to options))
+        val patch = loadPatches(bundle) { file, e -> throw AssertionError(file.toString(), e) }.single()
+        // ReVanced keys options by name, which is the title.
+        val pkg = patch.options["Package name"]!!
+        assertEquals("app.loom", pkg.default)
+        assertEquals("d", pkg.description)
+        assertTrue(pkg.required)
+        assertEquals(3, patch.options["count"]!!.default)
+    }
 }
