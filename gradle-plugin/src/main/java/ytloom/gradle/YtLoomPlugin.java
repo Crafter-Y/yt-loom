@@ -3,6 +3,7 @@ package ytloom.gradle;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.file.Directory;
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
@@ -11,6 +12,7 @@ import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.compile.JavaCompile;
 import ytloom.build.bundle.BackendSpec;
 import ytloom.build.ext.ProjectPrefix;
+import ytloom.gradle.patch.PatcherCli;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 		project.getPluginManager().apply(JavaPlugin.class);
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
 		extension.getApkDir().convention(project.getLayout().getProjectDirectory());
+		extension.getPatchOutputDir().convention(extension.getApkDir());
 		// Resource transforms run inside the patchers, which load Java 17 class files at most; extension code runs on
 		// Android, which lacks newer JDK APIs.
 		project.getTasks().named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class,
@@ -83,15 +86,49 @@ public class YtLoomPlugin implements Plugin<Project> {
 				ReportLoomWarningsTask.class, task -> task.getWarningsFile().set(data.flatMap(BuildLoomDataTask::getWarningsFile)));
 		data.configure(task -> task.finalizedBy(warnings));
 
-		registerBundleTask(project, "generateRevancedPatch", BackendSpec.REVANCED, "22.0.1", EmbeddedJars.RUNTIME_REVANCED,
-				cacheRoot, data, prefixId);
-		registerBundleTask(project, "generateMorphePatch", BackendSpec.MORPHE, "1.14.0", EmbeddedJars.RUNTIME_MORPHE,
-				cacheRoot, data, prefixId);
+		TaskProvider<GenerateBundleTask> revanced = registerBundleTask(project, "generateRevancedPatch", BackendSpec.REVANCED,
+				PatcherCli.REVANCED.patcherVersion(), EmbeddedJars.RUNTIME_REVANCED, cacheRoot, data, prefixId);
+		TaskProvider<GenerateBundleTask> morphe = registerBundleTask(project, "generateMorphePatch", BackendSpec.MORPHE,
+				PatcherCli.MORPHE.patcherVersion(), EmbeddedJars.RUNTIME_MORPHE, cacheRoot, data, prefixId);
+		registerPatchTask(project, extension, "patchRevanced", PatcherCli.REVANCED, revanced, extension.getRevancedKeystore());
+		registerPatchTask(project, extension, "patchMorphe", PatcherCli.MORPHE, morphe, extension.getMorpheKeystore());
 	}
 
-	private static void registerBundleTask(Project project, String name, BackendSpec backend, String patcherVersion,
-			String runtimeModule, Path cacheRoot, TaskProvider<BuildLoomDataTask> data, Provider<String> prefixId) {
-		project.getTasks().register(name, GenerateBundleTask.class, task -> {
+	private static void registerPatchTask(Project project, YtLoomExtension extension, String name, PatcherCli cli,
+			TaskProvider<GenerateBundleTask> bundle, RegularFileProperty keystore) {
+		Provider<ResolvedMappings> resolved = extension.getResolved();
+		project.getTasks().register(name, PatchApkTask.class, task -> {
+			task.setGroup("yt-loom");
+			task.setDescription("Patches a YouTube APK with this project's bundle using the " + cli.displayName() + " CLI "
+					+ cli.version() + "; --youtube-version picks the version, --args passes arguments to the CLI.");
+			task.getPatcher().set(cli.id());
+			task.getBundle().set(bundle.flatMap(GenerateBundleTask::getOutputFile));
+			task.dependsOn(bundle);
+			task.getApks().set(resolved.map(r -> files(r.apkByVersion())));
+			task.getYoutubeVersion().convention(extension.getCompileVersion());
+			task.getOutputDir().set(extension.getPatchOutputDir());
+			task.getProjectName().set(project.getName());
+			task.getKeystore().set(keystore);
+			task.getPatchersDir().set(project.getProviders().gradleProperty("ytLoom.patchersDir")
+					.map(dir -> project.getLayout().getProjectDirectory().dir(dir))
+					.orElse(project.getLayout().dir(project.provider(() -> patchersDir(project).toFile()))));
+			task.getPatcherTempDir().set(project.getLayout().getBuildDirectory().dir("tmp/" + name));
+			task.getOffline().set(project.getGradle().getStartParameter().isOffline());
+		});
+	}
+
+	/**
+	 * Where the patcher CLIs are kept: {@code <gradleUserHome>/yt-loom/patchers}, outside Gradle's caches, since Morphe
+	 * keeps its default keystore next to its jar.
+	 */
+	static Path patchersDir(Project project) {
+		return project.getGradle().getGradleUserHomeDir().toPath().resolve("yt-loom").resolve("patchers");
+	}
+
+	private static TaskProvider<GenerateBundleTask> registerBundleTask(Project project, String name, BackendSpec backend,
+			String patcherVersion, String runtimeModule, Path cacheRoot, TaskProvider<BuildLoomDataTask> data,
+			Provider<String> prefixId) {
+		return project.getTasks().register(name, GenerateBundleTask.class, task -> {
 			task.setDescription("Writes the ." + backend.extension() + " patch bundle for " + backend.name().charAt(0)
 					+ backend.name().substring(1).toLowerCase(Locale.ROOT) + ".");
 			task.getDataDir().set(data.flatMap(BuildLoomDataTask::getOutputDir));

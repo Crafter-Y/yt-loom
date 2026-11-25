@@ -2,6 +2,7 @@ package ytloom.gradle;
 
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import ytloom.gradle.mappings.MappingsBuild;
@@ -41,6 +42,15 @@ public abstract class YtLoomExtension {
 	 * plus {@code _}.
 	 */
 	public abstract Property<String> getResourcePrefix();
+
+	/** Folder patchRevanced and patchMorphe write the patched APKs to; default {@link #getApkDir()}. */
+	public abstract DirectoryProperty getPatchOutputDir();
+
+	/** Keystore patchRevanced signs with; default ReVanced's: {@code <patched APK name>.keystore} next to the APK. */
+	public abstract RegularFileProperty getRevancedKeystore();
+
+	/** Keystore patchMorphe signs with; default Morphe's: {@code morphe.keystore} in the data folder next to its CLI. */
+	public abstract RegularFileProperty getMorpheKeystore();
 
 	/** Set by the plugin after evaluation; consumed by later tasks. Not for build scripts to set. */
 	public abstract Property<ResolvedMappings> getResolved();

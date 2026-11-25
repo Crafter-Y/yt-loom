@@ -39,20 +39,25 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// ytloom/embedded/<module>.jar plus ytloom/embedded/version.txt (the plugin version, used as the api module version).
+// ytloom/embedded/<module>.jar plus ytloom/embedded/version.txt (the plugin version, used as the api module version) and
+// ytloom/embedded/patchers.properties (the patcher versions the runtimes are built for, and the pinned patcher CLIs).
 def embeddedVersion = project.version.toString()
-def generatedResources = layout.buildDirectory.dir('generated/embedded-version')
-def writeEmbeddedVersion = tasks.register('writeEmbeddedVersion') {
+def patcherInfo = ['revanced_patcher_version', 'morphe_patcher_version', 'revanced_cli_version', 'revanced_cli_sha256',
+				   'morphe_cli_version', 'morphe_cli_sha256'].collectEntries { [(it): project.property(it).toString()] }
+def generatedResources = layout.buildDirectory.dir('generated/embedded-info')
+def writeEmbeddedInfo = tasks.register('writeEmbeddedInfo') {
 	def out = generatedResources
 	inputs.property('version', embeddedVersion)
+	inputs.property('patchers', patcherInfo)
 	outputs.dir(out)
 	doLast {
-		def file = out.get().file('ytloom/embedded/version.txt').asFile
-		file.parentFile.mkdirs()
-		file.text = embeddedVersion
+		def dir = out.get().dir('ytloom/embedded').asFile
+		dir.mkdirs()
+		new File(dir, 'version.txt').text = embeddedVersion
+		new File(dir, 'patchers.properties').text = patcherInfo.collect { k, v -> "$k=$v\n" }.join('')
 	}
 }
-sourceSets.main.resources.srcDir(writeEmbeddedVersion)
+sourceSets.main.resources.srcDir(writeEmbeddedInfo)
 
 tasks.named('processResources') {
 	from(configurations.embedded) {

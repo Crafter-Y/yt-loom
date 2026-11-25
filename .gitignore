@@ -17,8 +17,9 @@ out/
 .superpowers/
 local.properties
 
-# APKs never go into the repository
+# APKs and signing keys never go into the repository
 *.apk
+*.keystore
 
 # JVM heap dumps
 *.hprof
