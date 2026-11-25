@@ -3,6 +3,9 @@ package ytloom.build.model;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -12,11 +15,16 @@ import ytloom.build.ClassFiles;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Reads {@code @Mixin}, {@code @Inject}, {@code @Patch} and {@code @ResourceTransform} from compiled classes (folders or jars) with ASM. */
+/**
+ * Reads {@code @Mixin}, {@code @Inject}, {@code @Patch}, {@code @ResourceTransform} and {@code @Option} from compiled
+ * classes (folders or jars) with ASM.
+ */
 public final class ModelReader {
 	private ModelReader() {
 	}
@@ -25,6 +33,7 @@ public final class ModelReader {
 		List<MixinDecl> mixins = new ArrayList<>();
 		List<PatchDecl> patches = new ArrayList<>();
 		List<TransformDecl> transforms = new ArrayList<>();
+		List<OptionDecl> options = new ArrayList<>();
 		for (Path root : classRoots) {
 			ClassFiles.forEach(root, bytes -> {
 				Collector collector = new Collector();
@@ -32,12 +41,14 @@ public final class ModelReader {
 				if (collector.mixin != null) mixins.add(collector.mixinDecl());
 				if (collector.patch != null) patches.add(collector.patchDecl());
 				if (collector.transform) transforms.add(collector.transformDecl());
+				options.addAll(collector.optionDecls());
 			});
 		}
 		mixins.sort(Comparator.comparing(MixinDecl::className));
 		patches.sort(Comparator.comparing(PatchDecl::className));
 		transforms.sort(Comparator.comparing(TransformDecl::className));
-		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), List.copyOf(transforms));
+		options.sort(Comparator.comparing(OptionDecl::className).thenComparing(OptionDecl::field));
+		return new ProjectModel(List.copyOf(mixins), List.copyOf(patches), List.copyOf(transforms), List.copyOf(options));
 	}
 
 	private static final class Values extends AnnotationVisitor {
@@ -50,7 +61,10 @@ public final class ModelReader {
 		String name;
 		String description = "";
 		String at;
+		String key = "";
+		String title = "";
 		boolean cancellable;
+		boolean required;
 
 		Values() {
 			super(Opcodes.ASM9);
@@ -63,6 +77,9 @@ public final class ModelReader {
 				case "name" -> name = (String) value;
 				case "description" -> description = (String) value;
 				case "cancellable" -> cancellable = (Boolean) value;
+				case "key" -> this.key = (String) value;
+				case "title" -> title = (String) value;
+				case "required" -> required = (Boolean) value;
 				default -> {
 				}
 			}
@@ -99,6 +116,34 @@ public final class ModelReader {
 		}
 	}
 
+	/** An {@code @Option} field while its class is read. */
+	private static final class OptionField {
+		final int access;
+		final String desc;
+		final Values values = new Values();
+		/** The ConstantValue attribute, which only {@code static final} constants have. */
+		final Object constantValue;
+		Object assigned;
+		boolean constantInit = true;
+
+		OptionField(int access, String desc, Object constantValue) {
+			this.access = access;
+			this.desc = desc;
+			this.constantValue = constantValue;
+		}
+
+		/** javac pushes booleans as ints; a field nothing assigns has its type's zero. */
+		Object defaultValue() {
+			Object value = assigned != null ? assigned : constantValue;
+			return switch (desc) {
+				case "Z" -> value != null && value instanceof Integer i && i != 0;
+				case "I" -> value != null ? value : 0;
+				case "J" -> value != null ? value : 0L;
+				default -> value;
+			};
+		}
+	}
+
 	private static final class Collector extends ClassVisitor {
 		String name;
 		Values mixin;
@@ -106,6 +151,7 @@ public final class ModelReader {
 		boolean transform;
 		final List<InjectDecl> injects = new ArrayList<>();
 		final Set<String> publicCtors = new LinkedHashSet<>();
+		final Map<String, OptionField> options = new LinkedHashMap<>();
 
 		Collector() {
 			super(Opcodes.ASM9);
@@ -125,8 +171,22 @@ public final class ModelReader {
 		}
 
 		@Override
+		public FieldVisitor visitField(int access, String fieldName, String descriptor, String signature, Object value) {
+			return new FieldVisitor(Opcodes.ASM9) {
+				@Override
+				public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
+					if (!annotation.equals(ApiNames.OPTION_DESC)) return null;
+					OptionField option = new OptionField(access, descriptor, value);
+					options.put(fieldName, option);
+					return option.values;
+				}
+			};
+		}
+
+		@Override
 		public MethodVisitor visitMethod(int access, String methodName, String descriptor, String signature, String[] exceptions) {
 			if (methodName.equals("<init>") && (access & Opcodes.ACC_PUBLIC) != 0) publicCtors.add(descriptor);
+			if (methodName.equals("<clinit>")) return new InitializerReader();
 			return new MethodVisitor(Opcodes.ASM9) {
 				Values inject;
 				String cancelCall;
@@ -168,6 +228,100 @@ public final class ModelReader {
 
 		PatchDecl patchDecl() {
 			return new PatchDecl(name, patch.name, patch.description, List.copyOf(patch.include), List.copyOf(patch.dependsOn));
+		}
+
+		List<OptionDecl> optionDecls() {
+			List<OptionDecl> decls = new ArrayList<>();
+			options.forEach((field, o) -> decls.add(new OptionDecl(name, field, o.desc, o.access,
+					o.values.key.isEmpty() ? field : o.values.key, o.values.title, o.values.description, o.values.required,
+					o.defaultValue(), o.constantInit)));
+			return decls;
+		}
+
+		/**
+		 * Reads the option defaults from {@code <clinit>}: javac assigns a constant initializer with one instruction that
+		 * pushes the constant, then {@code putstatic}. Any other value marks the option as not constantly initialized.
+		 */
+		private final class InitializerReader extends MethodVisitor {
+			private static final Object NONE = new Object();
+			private Object pending = NONE;
+
+			InitializerReader() {
+				super(Opcodes.ASM9);
+			}
+
+			@Override
+			public void visitInsn(int opcode) {
+				if (opcode == Opcodes.ACONST_NULL) pending = null;
+				else if (opcode >= Opcodes.ICONST_M1 && opcode <= Opcodes.ICONST_5) pending = opcode - Opcodes.ICONST_0;
+				else if (opcode == Opcodes.LCONST_0 || opcode == Opcodes.LCONST_1) pending = (long) (opcode - Opcodes.LCONST_0);
+				else pending = NONE;
+			}
+
+			@Override
+			public void visitIntInsn(int opcode, int operand) {
+				pending = opcode == Opcodes.BIPUSH || opcode == Opcodes.SIPUSH ? (Object) operand : NONE;
+			}
+
+			@Override
+			public void visitLdcInsn(Object value) {
+				pending = value instanceof String || value instanceof Integer || value instanceof Long ? value : NONE;
+			}
+
+			@Override
+			public void visitFieldInsn(int opcode, String owner, String fieldName, String descriptor) {
+				OptionField option = options.get(fieldName);
+				if (opcode == Opcodes.PUTSTATIC && owner.equals(name) && option != null && option.desc.equals(descriptor)) {
+					if (pending == NONE) option.constantInit = false;
+					else option.assigned = pending;
+				}
+				pending = NONE;
+			}
+
+			@Override
+			public void visitVarInsn(int opcode, int varIndex) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitTypeInsn(int opcode, String type) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitMethodInsn(int opcode, String owner, String methodName, String descriptor, boolean itf) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitInvokeDynamicInsn(String methodName, String descriptor, Handle bootstrap, Object... args) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitJumpInsn(int opcode, Label label) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitIincInsn(int varIndex, int increment) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] labels) {
+				pending = NONE;
+			}
+
+			@Override
+			public void visitMultiANewArrayInsn(String descriptor, int numDimensions) {
+				pending = NONE;
+			}
 		}
 	}
 }

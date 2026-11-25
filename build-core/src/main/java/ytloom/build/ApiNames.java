@@ -14,6 +14,7 @@ public final class ApiNames {
 	public static final String INJECT_DESC = "Lytloom/api/Inject;";
 	public static final String PATCH_DESC = "Lytloom/api/Patch;";
 	public static final String TRANSFORM_DESC = "Lytloom/api/res/ResourceTransform;";
+	public static final String OPTION_DESC = "Lytloom/api/Option;";
 
 	private ApiNames() {
 	}
