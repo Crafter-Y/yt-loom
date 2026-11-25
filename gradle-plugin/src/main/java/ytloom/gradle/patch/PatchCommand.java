@@ -7,8 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The arguments of a patcher CLI's {@code patch} command: the project's bundle, the output and temporary files, then
- * the developer's own arguments, and the APK last. An option the developer passes replaces yt-loom's.
+ * The arguments of a patcher CLI's {@code patch} command: the output and temporary files, the project's bundle, then
+ * the developer's own arguments, and the APK last. An option the developer passes replaces yt-loom's; patch
+ * selections ({@code -e}, {@code -d}, {@code -O}) before the developer's first {@code -p} go with the project's bundle.
  */
 public final class PatchCommand {
 	private PatchCommand() {
@@ -17,11 +18,14 @@ public final class PatchCommand {
 	/** @param keystore null to let the patcher use its default keystore */
 	public static List<String> arguments(PatcherCli cli, Path bundle, Path apk, Path output, Path tempDir, Path keystore,
 			List<String> userArgs) {
-		List<String> args = new ArrayList<>(List.of("patch", "-p", bundle.toString()));
-		if (cli.bypassVerification()) args.add("-b");
+		List<String> args = new ArrayList<>(List.of("patch"));
 		addUnlessGiven(args, userArgs, output, "-o", "--out");
 		addUnlessGiven(args, userArgs, tempDir, "-t", "--temporary-files-path");
 		if (keystore != null) addUnlessGiven(args, userArgs, keystore, "--keystore");
+		// Right before the user's arguments: Morphe applies -e, -d and -O to the -p in front of them, so selections
+		// before the user's first -p apply to the project's bundle.
+		args.addAll(List.of("-p", bundle.toString()));
+		if (cli.bypassVerification()) args.add("-b");
 		args.addAll(userArgs);
 		args.add(apk.toString());
 		return args;

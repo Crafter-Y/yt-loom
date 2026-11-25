@@ -19,19 +19,27 @@ class PatchCommandTest {
 
 	@Test
 	void revancedBypassesVerificationOfOurBundleOnly() {
-		assertEquals(List.of("patch", "-p", "b.rvp", "-b", "-o", "out.apk", "-t", "tmp", "-p", "x.rvp", "-b", "youtube-1.0.0.apk"),
+		assertEquals(List.of("patch", "-o", "out.apk", "-t", "tmp", "-p", "b.rvp", "-b", "-p", "x.rvp", "-b", "youtube-1.0.0.apk"),
 				command(PatcherCli.REVANCED, null, List.of("-p", "x.rvp", "-b")));
 	}
 
 	@Test
 	void morpheTakesTheBundleAsIs() {
-		assertEquals(List.of("patch", "-p", "b.rvp", "-o", "out.apk", "-t", "tmp", "youtube-1.0.0.apk"),
+		assertEquals(List.of("patch", "-o", "out.apk", "-t", "tmp", "-p", "b.rvp", "youtube-1.0.0.apk"),
 				command(PatcherCli.MORPHE, null, List.of()));
 	}
 
 	@Test
+	void selectionsBeforeTheFirstUserBundleFollowOurBundle() {
+		// Morphe applies -e, -d and -O to the -p in front of them.
+		assertEquals(List.of("patch", "-o", "out.apk", "-t", "tmp", "-p", "b.rvp", "-e", "Ours", "-p", "x.mpp", "-e", "Theirs",
+						"youtube-1.0.0.apk"),
+				command(PatcherCli.MORPHE, null, List.of("-e", "Ours", "-p", "x.mpp", "-e", "Theirs")));
+	}
+
+	@Test
 	void configuredKeystoreIsPassed() {
-		assertEquals(List.of("patch", "-p", "b.rvp", "-o", "out.apk", "-t", "tmp", "--keystore", "k.keystore", "youtube-1.0.0.apk"),
+		assertEquals(List.of("patch", "-o", "out.apk", "-t", "tmp", "--keystore", "k.keystore", "-p", "b.rvp", "youtube-1.0.0.apk"),
 				command(PatcherCli.MORPHE, Path.of("k.keystore"), List.of()));
 	}
 

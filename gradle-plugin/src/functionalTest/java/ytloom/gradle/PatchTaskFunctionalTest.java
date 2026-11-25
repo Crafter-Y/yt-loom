@@ -60,9 +60,9 @@ class PatchTaskFunctionalTest {
 
 		List<String> args = recordedArgs(p, "patchRevanced");
 		Path apkDir = MixinFunctionalTest.WORLD.apks().get("1.0.0").getParent();
-		assertEquals(List.of("patch", "-p", p.dir.resolve("build/libs/consumer-1.0.rvp").toString(), "-b",
-				"-o", apkDir.resolve("consumer-1.0.0-revanced.apk").toString(),
+		assertEquals(List.of("patch", "-o", apkDir.resolve("consumer-1.0.0-revanced.apk").toString(),
 				"-t", p.dir.resolve("build/tmp/patchRevanced").toString(),
+				"-p", p.dir.resolve("build/libs/consumer-1.0.rvp").toString(), "-b",
 				"-d", "Some patch", "-p", "other.rvp", "-b",
 				MixinFunctionalTest.WORLD.apks().get("1.0.0").toString()), args);
 	}
@@ -75,10 +75,10 @@ class PatchTaskFunctionalTest {
 		p.runner("patchMorphe", "--youtube-version=1.1.0").build();
 
 		List<String> args = recordedArgs(p, "patchMorphe");
-		assertEquals(List.of("patch", "-p", p.dir.resolve("build/libs/consumer-1.0.mpp").toString(),
-				"-o", p.dir.resolve("patched/consumer-1.1.0-morphe.apk").toString(),
+		assertEquals(List.of("patch", "-o", p.dir.resolve("patched/consumer-1.1.0-morphe.apk").toString(),
 				"-t", p.dir.resolve("build/tmp/patchMorphe").toString(),
 				"--keystore", p.dir.resolve("my.keystore").toString(),
+				"-p", p.dir.resolve("build/libs/consumer-1.0.mpp").toString(),
 				MixinFunctionalTest.WORLD.apks().get("1.1.0").toString()), args);
 	}
 
