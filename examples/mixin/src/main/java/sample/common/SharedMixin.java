@@ -7,10 +7,7 @@ import ytloom.api.CallbackInfo;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
-/**
- * Logs every video id the ad-signals reporter is told about. Both patches include this mixin, so it becomes a hidden
- * shared patch applied once.
- */
+/** Both patches include this mixin, so it becomes a hidden shared patch that is applied once. */
 @Mixin(AdSignalsPlaybackStateReporter.class)
 public class SharedMixin {
 	public SharedMixin(AdSignalsPlaybackStateReporter target) {

@@ -6,6 +6,6 @@ import ytloom.api.Patch;
 
 @Patch(name = "CancelPatch", description = "Stops reporting video ids to the ad signals", include = SharedMixin.class)
 final class CancelPatch {
-	@Option(title = "General title", description = "Title of the General category in YouTube's settings")
-	static String generalTitle = "Loom's General";
+	@Option(title = "Log cancelled", description = "Logs each video id whose report is cancelled")
+	static boolean logCancelled = true;
 }

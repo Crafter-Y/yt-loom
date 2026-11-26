@@ -3,7 +3,7 @@ plugins {
 }
 
 version = '0.1.0'
-description = 'yt-loom end-to-end sample: logs and cancels a playback reporter'
+description = 'yt-loom mixin example: two patches that share one mixin'
 
 ytLoom {
 	apkDir = file('../apks')
@@ -11,5 +11,4 @@ ytLoom {
 	compileVersion = '20.21.37'
 	mappingsRepository = new File(System.getProperty('user.home'), '.m2/repository').toURI().toString()
 	mappings = '20.21.37+build.local'
-	resourcePrefix = 'sample_'
 }
