@@ -14,6 +14,7 @@ import ytloom.build.ext.BridgeMethod;
 import ytloom.build.ext.ExtensionRemapper;
 import ytloom.build.ext.FieldNames;
 import ytloom.build.ext.HandlerAccess;
+import ytloom.build.ext.LibraryCheck;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.ext.ReferenceChecker;
 import ytloom.build.ext.Relocator;
@@ -55,6 +56,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /**
  * Build pipeline steps 1-6: read the model, plan patches, and per version resolve targets, generate bridges,
@@ -72,7 +74,7 @@ public final class LoomDataBuilder {
 
 	/** Project, api and library classes in named space, plus the libraries' keep rules. */
 	private record Extension(Map<String, byte[]> namedClasses, Map<String, String> relocation, Set<String> namedJarClasses,
-			List<String> libraryRules) {
+			Set<String> libraryClasses, List<String> libraryRules) {
 	}
 
 	private record VersionOutput(VersionData data, byte[] dex) {
@@ -98,6 +100,7 @@ public final class LoomDataBuilder {
 		Map<String, byte[]> optionClasses = optionClassesForTransforms(projectClasses, transformClasses);
 		ProjectResources resources = checkResources();
 		Extension extension = extension(projectClasses);
+		checkLibraries(extension, transformClasses);
 		Map<String, ApkIndex> apks = new LinkedHashMap<>();
 		for (String v : input.versions()) apks.put(v, ApkIndex.read(input.apks().get(v)));
 		Map<String, List<String>> fingerprints = fingerprints(apks);
@@ -214,7 +217,21 @@ public final class LoomDataBuilder {
 		named.putAll(libs);
 		Set<String> namedJarClasses = ClassFiles.read(List.of(input.namedJar())).keySet();
 		Map<String, String> relocation = relocation(libs.keySet());
-		return new Extension(named, relocation, namedJarClasses, LibraryRules.read(input.runtimeJars(), relocation, prefix.libRoot()));
+		return new Extension(named, relocation, namedJarClasses, libs.keySet(), LibraryRules.read(input.runtimeJars(), relocation, prefix.libRoot()));
+	}
+
+	private void checkLibraries(Extension extension, Map<String, byte[]> transformClasses) {
+		warnings.addAll(LibraryCheck.checkFiles(input.runtimeJars()));
+		Predicate<String> platform = LibraryCheck.platform(input.androidJar());
+		Predicate<String> exists = name -> extension.namedClasses().containsKey(name) || platform.test(name)
+				|| extension.namedJarClasses().contains(name);
+		Map<String, byte[]> project = ClassFiles.read(input.classRoots());
+		project.keySet().removeAll(transformClasses.keySet());
+		warnings.addAll(LibraryCheck.checkMissing("The project", project, exists));
+		for (Path jar : input.runtimeJars()) {
+			warnings.addAll(LibraryCheck.checkMissing(jar.getFileName().toString(), ClassFiles.read(List.of(jar)), exists));
+		}
+		warnings.addAll(LibraryCheck.checkTransforms(transformClasses, extension.libraryClasses()));
 	}
 
 	/** {@code ytloom/api/} and every runtime-dependency package move under the project package. */

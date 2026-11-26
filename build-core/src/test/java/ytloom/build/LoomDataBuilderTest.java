@@ -191,6 +191,26 @@ class LoomDataBuilderTest {
 	}
 
 	@Test
+	void plainProjectHasNoWarnings() throws Exception {
+		assertEquals(List.of(), LoomDataBuilder.build(input(MIXIN),
+				Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out")));
+	}
+
+	@Test
+	void unsupportedLibraryContentWarnsButBuilds() throws Exception {
+		Path lib = Compiled.toDir(Path.of("build/data-builder-test/lib-" + counter++),
+				Map.of("lib.Util", "package lib;\npublic class Util {\n\tpublic static boolean skip() { return true; }\n}\n"));
+		Files.writeString(lib.resolve("lib/data.txt"), "x");
+		String mixin = MIXIN.replace("if (v.isAd())", "if (lib.Util.skip())");
+		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "out");
+
+		List<String> warnings = LoomDataBuilder.build(input(Map.of("com.example.test.HideAdsMixin", mixin), List.of(lib)), out);
+
+		assertTrue(warnings.stream().anyMatch(w -> w.contains("lib/data.txt")), warnings.toString());
+		assertTrue(dexClasses(out, "1.0.0").contains("L" + PREFIX.pkg() + "/lib/lib/Util;"));
+	}
+
+	@Test
 	void unusedLibraryClassesAreShrunkButProjectClassesStay() throws Exception {
 		Path lib = Compiled.toDir(Path.of("build/data-builder-test/lib-" + counter++), Map.of(
 				"lib.Util", "package lib;\npublic class Util {\n\tpublic static boolean skip() { return true; }\n"
