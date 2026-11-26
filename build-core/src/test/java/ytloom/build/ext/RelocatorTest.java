@@ -9,6 +9,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,7 +64,7 @@ class RelocatorTest {
 	private static List<Object> constants(byte[] cls) {
 		ClassNode node = new ClassNode();
 		new ClassReader(cls).accept(node, 0);
-		List<Object> out = new java.util.ArrayList<>();
+		List<Object> out = new ArrayList<>();
 		out.add(node.fields.getFirst().value);
 		for (var insn : node.methods.getFirst().instructions) {
 			if (insn instanceof LdcInsnNode ldc) out.add(ldc.cst);

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -104,7 +105,7 @@ class LoomDataBuilderTest {
 	static Set<String> dexMethods(Path out, String v, String type) throws Exception {
 		byte[] dex = Files.readAllBytes(out.resolve(LoomDataCodec.extensionDexPath(PREFIX.id(), v)));
 		return new DexBackedDexFile(Opcodes.forApi(26), dex).getClasses().stream().filter(c -> c.getType().equals(type))
-				.flatMap(c -> java.util.stream.StreamSupport.stream(c.getMethods().spliterator(), false))
+				.flatMap(c -> StreamSupport.stream(c.getMethods().spliterator(), false))
 				.map(m -> m.getName()).collect(Collectors.toSet());
 	}
 

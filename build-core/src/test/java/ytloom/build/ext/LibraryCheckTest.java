@@ -5,9 +5,11 @@ import ytloom.build.testing.Compiled;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,7 +54,7 @@ class LibraryCheckTest {
 
 	@Test
 	void missingClassesWarnByPackage() {
-		Map<String, byte[]> shipped = new java.util.HashMap<>(Compiled.classes(Map.of(
+		Map<String, byte[]> shipped = new HashMap<>(Compiled.classes(Map.of(
 				"a.Uses", "package a;\npublic class Uses {\n\tpublic Object f() { return new opt.Gone(); }\n"
 						+ "\tpublic String g(you.Tube t) { return t.toString() + new Shipped(); }\n}\n",
 				"a.Shipped", "package a;\npublic class Shipped {}\n",
@@ -61,7 +63,7 @@ class LibraryCheckTest {
 		shipped.remove("opt/Gone");
 		shipped.remove("you/Tube");
 
-		java.util.function.Predicate<String> platform = LibraryCheck.platform(null);
+		Predicate<String> platform = LibraryCheck.platform(null);
 
 		List<String> warnings = LibraryCheck.checkMissing("x.jar", shipped,
 				name -> shipped.containsKey(name) || platform.test(name) || name.equals("you/Tube"));
@@ -72,7 +74,7 @@ class LibraryCheckTest {
 
 	@Test
 	void transformsUsingLibrariesWarn() {
-		Map<String, byte[]> transforms = new java.util.HashMap<>(Compiled.classes(Map.of(
+		Map<String, byte[]> transforms = new HashMap<>(Compiled.classes(Map.of(
 				"t.T", "package t;\npublic class T {\n\tObject f() { return new lib.Util(); }\n}\n",
 				"lib.Util", "package lib;\npublic class Util {}\n")));
 		transforms.remove("lib/Util");
