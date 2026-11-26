@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Moves classes by package prefix ({@code ytloom/api/} → {@code ytloom/p/<id>/api/}) and rewrites every reference. */
+/** Moves classes by package prefix and rewrites every reference, including strings that name a moved class. */
 public final class Relocator {
 	private Relocator() {
 	}
@@ -27,6 +27,19 @@ public final class Relocator {
 					if (internalName.startsWith(e.getKey())) return e.getValue() + internalName.substring(e.getKey().length());
 				}
 				return internalName;
+			}
+
+			@Override
+			public Object mapValue(Object value) {
+				if (value instanceof String s && !s.isEmpty()) {
+					boolean dotted = s.indexOf('/') < 0;
+					String internal = s.replace('.', '/');
+					if (classes.containsKey(internal)) {
+						String moved = map(internal);
+						return dotted ? moved.replace('/', '.') : moved;
+					}
+				}
+				return super.mapValue(value);
 			}
 		};
 		Map<String, byte[]> out = new TreeMap<>();
