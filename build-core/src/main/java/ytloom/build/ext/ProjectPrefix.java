@@ -29,7 +29,12 @@ public record ProjectPrefix(String id, String pkg) {
 
 	/** Where a runtime dependency's package (with trailing {@code /}) is relocated to. */
 	public String lib(String packagePrefix) {
-		return pkg + "/lib/" + packagePrefix;
+		return libRoot() + packagePrefix;
+	}
+
+	/** Parent of every relocated runtime dependency, with trailing {@code /}. */
+	public String libRoot() {
+		return pkg + "/lib/";
 	}
 
 	/** A resource transform's name in the bundle; its nested classes move with it. */

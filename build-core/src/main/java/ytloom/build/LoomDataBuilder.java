@@ -6,6 +6,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import ytloom.build.apk.ApkIndex;
 import ytloom.build.dex.Dexer;
+import ytloom.build.dex.LibraryRules;
 import ytloom.build.ext.AccessCollector;
 import ytloom.build.ext.AccessorRewriter;
 import ytloom.build.ext.BridgeGenerator;
@@ -69,8 +70,9 @@ public final class LoomDataBuilder {
 	private final Problems general = new Problems();
 	private final List<String> warnings = new ArrayList<>();
 
-	/** What every version ships before its bridges: project, api and library classes in named space. */
-	private record Extension(Map<String, byte[]> namedClasses, Map<String, String> relocation, Set<String> namedJarClasses) {
+	/** Project, api and library classes in named space, plus the libraries' keep rules. */
+	private record Extension(Map<String, byte[]> namedClasses, Map<String, String> relocation, Set<String> namedJarClasses,
+			List<String> libraryRules) {
 	}
 
 	private record VersionOutput(VersionData data, byte[] dex) {
@@ -211,7 +213,8 @@ public final class LoomDataBuilder {
 		Map<String, byte[]> libs = ClassFiles.read(input.runtimeJars());
 		named.putAll(libs);
 		Set<String> namedJarClasses = ClassFiles.read(List.of(input.namedJar())).keySet();
-		return new Extension(named, relocation(libs.keySet()), namedJarClasses);
+		Map<String, String> relocation = relocation(libs.keySet());
+		return new Extension(named, relocation, namedJarClasses, LibraryRules.read(input.runtimeJars(), relocation, prefix.libRoot()));
 	}
 
 	/** {@code ytloom/api/} and every runtime-dependency package move under the project package. */
@@ -258,7 +261,7 @@ public final class LoomDataBuilder {
 		Map<String, byte[]> official = rewritten.classes();
 		TreeSet<AccessEntry> access = new TreeSet<>(AccessCollector.collect(official, apk));
 		access.addAll(rewritten.calls());
-		byte[] dex = Dexer.dex(official, input.androidJar());
+		byte[] dex = Dexer.shrink(official, input.androidJar(), prefix.libRoot(), extension.libraryRules());
 
 		Set<FieldEntry> fields = new LinkedHashSet<>();
 		List<InjectEntry> injects = new ArrayList<>();

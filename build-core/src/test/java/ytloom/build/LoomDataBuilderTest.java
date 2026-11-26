@@ -101,6 +101,13 @@ class LoomDataBuilderTest {
 		return new DexBackedDexFile(Opcodes.forApi(26), dex).getClasses().stream().map(ClassDef::getType).collect(Collectors.toSet());
 	}
 
+	static Set<String> dexMethods(Path out, String v, String type) throws Exception {
+		byte[] dex = Files.readAllBytes(out.resolve(LoomDataCodec.extensionDexPath(PREFIX.id(), v)));
+		return new DexBackedDexFile(Opcodes.forApi(26), dex).getClasses().stream().filter(c -> c.getType().equals(type))
+				.flatMap(c -> java.util.stream.StreamSupport.stream(c.getMethods().spliterator(), false))
+				.map(m -> m.getName()).collect(Collectors.toSet());
+	}
+
 	static Path resDir(Map<String, String> files) throws Exception {
 		Path res = Files.createTempDirectory(Files.createDirectories(Path.of("build/data-builder-test")), "res");
 		for (Map.Entry<String, String> e : files.entrySet()) {
@@ -181,6 +188,39 @@ class LoomDataBuilderTest {
 		Set<String> classes = dexClasses(out, "1.0.0");
 		assertTrue(classes.contains("L" + PREFIX.pkg() + "/lib/lib/Util;"), classes.toString());
 		assertFalse(classes.contains("Llib/Util;"), classes.toString());
+	}
+
+	@Test
+	void unusedLibraryClassesAreShrunkButProjectClassesStay() throws Exception {
+		Path lib = Compiled.toDir(Path.of("build/data-builder-test/lib-" + counter++), Map.of(
+				"lib.Util", "package lib;\npublic class Util {\n\tpublic static boolean skip() { return true; }\n"
+						+ "\tpublic static void unusedMethod() {}\n}\n",
+				"lib.Unused", "package lib;\npublic class Unused {}\n"));
+		String mixin = MIXIN.replace("if (v.isAd())", "if (lib.Util.skip())");
+		String helper = "package com.example.test;\npublic class Helper {\n\tpublic static void unused() {}\n}\n";
+
+		Path out = build(input(Map.of("com.example.test.HideAdsMixin", mixin, "com.example.test.Helper", helper), List.of(lib)));
+
+		Set<String> classes = dexClasses(out, "1.0.0");
+		assertTrue(classes.contains("L" + PREFIX.pkg() + "/lib/lib/Util;"), classes.toString());
+		assertFalse(classes.contains("L" + PREFIX.pkg() + "/lib/lib/Unused;"), classes.toString());
+		assertTrue(classes.contains("Lcom/example/test/Helper;"), "project classes are never shrunk: " + classes);
+		assertTrue(dexMethods(out, "1.0.0", "Lcom/example/test/Helper;").contains("unused"));
+		assertFalse(dexMethods(out, "1.0.0", "L" + PREFIX.pkg() + "/lib/lib/Util;").contains("unusedMethod"));
+	}
+
+	@Test
+	void libraryKeepRulesAreRelocatedAndApplied() throws Exception {
+		Path lib = Compiled.toDir(Path.of("build/data-builder-test/lib-" + counter++), Map.of(
+				"lib.Util", "package lib;\npublic class Util {\n\tpublic static boolean skip() { return true; }\n}\n",
+				"lib.impl.Reflective", "package lib.impl;\npublic class Reflective {}\n"));
+		Files.createDirectories(lib.resolve("META-INF/proguard"));
+		Files.writeString(lib.resolve("META-INF/proguard/lib.pro"), "-keep class lib.impl.** { *; }\n");
+		String mixin = MIXIN.replace("if (v.isAd())", "if (lib.Util.skip())");
+
+		Path out = build(input(Map.of("com.example.test.HideAdsMixin", mixin), List.of(lib)));
+
+		assertTrue(dexClasses(out, "1.0.0").contains("L" + PREFIX.pkg() + "/lib/lib/impl/Reflective;"));
 	}
 
 	@Test
