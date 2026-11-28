@@ -5,6 +5,7 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import ytloom.build.apk.ApkIndex;
+import ytloom.build.apk.MemberInfo;
 import ytloom.build.dex.Dexer;
 import ytloom.build.dex.LibraryRules;
 import ytloom.build.ext.AccessCollector;
@@ -21,6 +22,7 @@ import ytloom.build.ext.Relocator;
 import ytloom.build.fingerprint.FingerprintGenerator;
 import ytloom.build.mappings.VersionMappings;
 import ytloom.build.model.InjectorDecl;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ModelReader;
 import ytloom.build.model.OptionDecl;
@@ -57,6 +59,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -300,6 +303,7 @@ public final class LoomDataBuilder {
 		Map<String, byte[]> official = rewritten.classes();
 		TreeSet<AccessEntry> access = new TreeSet<>(AccessCollector.collect(official, apk));
 		access.addAll(rewritten.calls());
+		bridges.forEach(b -> overriddenByAdd(b.inject(), apk).ifPresent(access::add));
 		byte[] dex = Dexer.shrink(official, input.androidJar(), prefix.libRoot(), extension.libraryRules());
 
 		List<InterfaceEntry> interfaces = new ArrayList<>();
@@ -327,6 +331,19 @@ public final class LoomDataBuilder {
 			injects.add(injectEntry(patchId, bridge, mappings));
 		}
 		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects, interfaces), dex);
+	}
+
+	/** An {@code @Add} that overrides a final or non-public YouTube method needs that method widened, as subclass overrides do. */
+	private static Optional<AccessEntry> overriddenByAdd(ResolvedInject r, ApkIndex apk) {
+		if (r.kind() != InjectorKind.ADD) return Optional.empty();
+		List<String> ancestors = apk.ancestors(r.officialOwner());
+		for (String ancestor : ancestors.subList(1, ancestors.size())) {
+			MemberInfo m = apk.cls(ancestor).map(c -> c.methods().get(r.officialName() + r.officialDesc())).orElse(null);
+			if (m == null) continue;
+			boolean open = (m.access() & Opcodes.ACC_PUBLIC) != 0 && (m.access() & Opcodes.ACC_FINAL) == 0;
+			return open ? Optional.empty() : Optional.of(new AccessEntry(AccessEntry.Kind.METHOD, "L" + ancestor + ";", m.name(), m.desc(), true));
+		}
+		return Optional.empty();
 	}
 
 	/** The inject in dex form; the bridge's descriptor in official names with the relocated callback types. */

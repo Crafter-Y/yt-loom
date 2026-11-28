@@ -41,7 +41,8 @@ public final class FixtureSources {
 					+ "\t\tshown = off; seek(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
-			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n}\n",
+			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n\tpublic final String title() { return \"video\"; }\n}\n",
+			"com.example.Clip", "package com.example;\npublic class Clip extends Video {\n}\n",
 			"com.example.Gone", "package com.example;\npublic class Gone {\n\tpublic void run() {}\n}\n",
 			"com.example.Listener", "package com.example;\npublic interface Listener {\n\tvoid onEvent(Video video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);
@@ -74,7 +75,8 @@ public final class FixtureSources {
 					+ "\t\tb = off; e(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
-			"b", "public class b {\n\tpublic boolean a() { return false; }\n}\n",
+			"b", "public class b {\n\tpublic boolean a() { return false; }\n\tpublic final String b() { return \"video\"; }\n}\n",
+			"i", "public class i extends b {\n}\n",
 			"e", "public class e {\n\tpublic void a() {}\n}\n",
 			"g", "public interface g {\n\tvoid a(b video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);
@@ -106,7 +108,8 @@ public final class FixtureSources {
 					+ "\t\tb = off; f(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
-			"d", "public class d {\n\tpublic boolean a() { return false; }\n}\n",
+			"d", "public class d {\n\tpublic boolean a() { return false; }\n\tpublic final String b() { return \"video\"; }\n}\n",
+			"i", "public class i extends d {\n}\n",
 			"f", "public class f {\n\tpublic void a() {}\n}\n",
 			"h", "public interface h {\n\tvoid b(d video);\n}\n",
 			"com.example.KeptName", KEPT_NAME);

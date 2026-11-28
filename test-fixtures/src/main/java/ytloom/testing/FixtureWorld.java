@@ -45,6 +45,8 @@ import java.util.stream.Stream;
  *   level (int)                 field_4       d      d   (final in the APKs, as the publicizer strips it)
  * com/example/Video             class_2       b      d
  *   isAd()Z                     method_10     a      a
+ *   title()String (final)       method_16     b      b
+ * com/example/Clip extends Video class_5     i      i
  * com/example/Gone              class_3       e      -
  *   run()V                      method_12     a      -
  * (no name: class_9)            class_9       -      f
@@ -68,6 +70,7 @@ public final class FixtureWorld {
 			{"class_3", "com/example/Gone", "e", null},
 			{"class_4", "com/example/Listener", "g", "h"},
 			{"class_9", null, null, "f"},
+			{"class_5", "com/example/Clip", "i", "i"},
 	};
 
 	/** owner intermediary, intermediary, named, intermediary desc, official 1.0.0, official 1.1.0. */
@@ -84,6 +87,7 @@ public final class FixtureWorld {
 			{"class_1", "method_14", "flag", "(JZ)Z", "j", "j"},
 			{"class_1", "method_15", "render", "(Lclass_2;)V", "k", "k"},
 			{"class_2", "method_10", "isAd", "()Z", "a", "a"},
+			{"class_2", "method_16", "title", "()Ljava/lang/String;", "b", "b"},
 			{"class_3", "method_12", "run", "()V", "a", null},
 			{"class_9", "method_11", null, "()V", null, "a"},
 			{"class_4", "method_13", "onEvent", "(Lclass_2;)V", "a", "b"},

@@ -322,4 +322,13 @@ class InjectorEndToEndTest {
 		p.call(player, "f");
 		assertEquals(9, player.getClass().getField("d").get(player));
 	}
+
+	@Test
+	void addedMethodOverridesFinalSuperMethod() throws Exception {
+		String source = "package t;\nimport ytloom.api.*;\nimport com.example.*;\n@Mixin(Clip.class)\npublic class M {\n"
+				+ "\t@Add(method = \"title\") String title(Operation<String> superCall) { return \"clip \" + superCall.call(); }\n}\n";
+		Patched p = Patched.of(LoomDataBuilderTest.input(Map.of("t.M", source), List.of()), "1.0.0");
+		Object clip = p.create("i");
+		assertEquals("clip video", p.call(clip, "b"));
+	}
 }
