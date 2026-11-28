@@ -7,6 +7,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction12x;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c;
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c;
@@ -115,6 +116,16 @@ class SiteMatcherTest {
 		List<Integer> returns = match("returns", at(Point.RETURN, null));
 		assertEquals(2, returns.size());
 		assertEquals(List.of(returns.get(1)), match("returns", at(Point.TAIL, null)));
+	}
+
+	@Test
+	void realReturnRightAfterACancelPathStillMatches() {
+		// cancel path of an int method: getter, move-result, return; then the method's own return
+		MethodReference getter = new ImmutableMethodReference("Lb/api/CallbackInfoReturnable;", "getReturnValueI", List.of(), "I");
+		List<Instruction> insns = List.of(new ImmutableInstruction35c(Opcode.INVOKE_VIRTUAL, 1, 2, 0, 0, 0, 0, getter),
+				new ImmutableInstruction11x(Opcode.MOVE_RESULT, 0), new ImmutableInstruction11x(Opcode.RETURN, 0),
+				new ImmutableInstruction11x(Opcode.RETURN, 1));
+		assertEquals(List.of(3), SiteMatcher.match(insns, 0, at(Point.RETURN, null)));
 	}
 
 	@Test

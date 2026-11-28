@@ -204,7 +204,7 @@ class TargetResolverTest {
 		String problems = problemsOf(m, "1.0.0");
 		assertTrue(problems.contains("ordinal 2") && problems.contains("2 matches"), problems);
 		Problems newer = new Problems();
-		assertEquals(1, resolve(m, "1.1.0", newer).get(0).expectedMatches());
+		assertEquals(3, resolve(m, "1.1.0", newer).get(0).expectedMatches()); // counted before the ordinal picks one
 		newer.throwIfAny();
 	}
 

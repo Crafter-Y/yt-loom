@@ -59,7 +59,7 @@ class InjectApplierTest {
 
 	@Test
 	void tailInjectRunsBeforeLastReturnOnly() throws Exception {
-		DexRoundTrip trip = apply("two", entry("two", "(Z)I", "plusTen", "(ILjava/lang/Object;Z)I", at(AtEntry.Point.TAIL)));
+		DexRoundTrip trip = apply("two", entry("two", "(Z)I", "plusTen", "(ILjava/lang/Object;Z)I", at(AtEntry.Point.TAIL), 2));
 		assertEquals(1, SiteEditsTest.run(trip, "two", true));
 		assertEquals(12, SiteEditsTest.run(trip, "two", false));
 	}
@@ -103,5 +103,15 @@ class InjectApplierTest {
 		InjectEntry inject = entry("steps", "()V", "logSize", "(Ljava/lang/Object;)" + Bridges.CI, HELPER, 2);
 		LoomPatchException e = assertThrows(LoomPatchException.class, () -> apply("steps", inject));
 		assertTrue(e.getMessage().contains("2") && e.getMessage().contains("1") && e.getMessage().contains("helper"), e.getMessage());
+	}
+
+	@Test
+	void countIsTakenBeforeTailAndOrdinal() {
+		// the build saw one return; another patch added a second, so TAIL would silently pick a different one
+		InjectEntry tail = entry("two", "(Z)I", "plusTen", "(ILjava/lang/Object;Z)I", at(AtEntry.Point.TAIL), 1);
+		assertThrows(LoomPatchException.class, () -> apply("two", tail));
+		AtEntry first = new AtEntry(AtEntry.Point.RETURN, null, 0, null, 0, AtEntry.Shift.BEFORE, null, null);
+		InjectEntry ordinal = entry("two", "(Z)I", "plusTen", "(ILjava/lang/Object;Z)I", first, 1);
+		assertThrows(LoomPatchException.class, () -> apply("two", ordinal));
 	}
 }

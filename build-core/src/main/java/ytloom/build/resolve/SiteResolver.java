@@ -125,6 +125,12 @@ final class SiteResolver {
 		return "(" + String.join("", ref.getParameterTypes()) + ")V";
 	}
 
+	/** How many sites {@code at} matches in the target before TAIL and the ordinal pick one; patch time checks this count. */
+	int candidateCount(AtEntry at, MemberInfo target) {
+		if (at.point() == AtEntry.Point.HEAD) return 1;
+		return SiteMatcher.candidates(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation(), 0, at).size();
+	}
+
 	/** The sites {@code at} selects in the target, after checking them; empty after a problem. */
 	Optional<List<Integer>> sites(AtEntry at, AtDecl written, MemberInfo target, String namedTarget) {
 		if (at.point() == AtEntry.Point.HEAD) return Optional.of(List.of(0));
@@ -139,15 +145,14 @@ final class SiteResolver {
 					+ "; methods with more than 250 cannot be edited inside");
 			return Optional.empty();
 		}
-		List<Integer> sites = SiteMatcher.match(code, 0, at);
+		List<Integer> candidates = SiteMatcher.candidates(code, 0, at);
+		List<Integer> sites = SiteMatcher.select(candidates, at);
 		String described = "@At(\"" + written.point() + "\"" + (written.target() == null ? "" : ", " + written.target())
 				+ (written.constant() == null ? "" : ", constant " + written.constant()) + ")";
 		if (sites.isEmpty()) {
 			if (at.ordinal() >= 0) {
-				AtEntry all = new AtEntry(at.point(), at.target(), at.opcode(), at.constant(), -1, at.shift(), at.sliceFrom(), at.sliceTo());
-				int total = SiteMatcher.match(code, 0, all).size();
 				problems.add(where + ": " + described + " ordinal " + at.ordinal() + " is out of range in " + namedTarget + ": "
-						+ total + " matches in " + version);
+						+ candidates.size() + " matches in " + version);
 			} else {
 				problems.add(where + ": " + described + " matches nothing in " + namedTarget + " in " + version);
 			}

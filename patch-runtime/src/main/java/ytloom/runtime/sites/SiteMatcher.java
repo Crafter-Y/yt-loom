@@ -25,12 +25,28 @@ public final class SiteMatcher {
 
 	/** Indices of the matching instructions at or after {@code fromIndex}, in order. */
 	public static List<Integer> match(MethodImplementation code, int fromIndex, AtEntry at) {
+		return select(candidates(code, fromIndex, at), at);
+	}
+
+	/** Every site {@code at} matches before TAIL and the ordinal pick one; the count patch time compares with the build. */
+	public static List<Integer> candidates(MethodImplementation code, int fromIndex, AtEntry at) {
 		List<Instruction> insns = new ArrayList<>();
 		code.getInstructions().forEach(insns::add);
-		return match(insns, fromIndex, at);
+		return candidates(insns, fromIndex, at);
+	}
+
+	/** The sites of {@code candidates} that TAIL and the ordinal select. */
+	public static List<Integer> select(List<Integer> candidates, AtEntry at) {
+		List<Integer> found = at.point() == AtEntry.Point.TAIL && !candidates.isEmpty() ? List.of(candidates.get(candidates.size() - 1)) : candidates;
+		if (at.ordinal() < 0) return found;
+		return at.ordinal() < found.size() ? List.of(found.get(at.ordinal())) : List.of();
 	}
 
 	static List<Integer> match(List<Instruction> insns, int fromIndex, AtEntry at) {
+		return select(candidates(insns, fromIndex, at), at);
+	}
+
+	private static List<Integer> candidates(List<Instruction> insns, int fromIndex, AtEntry at) {
 		int lo = fromIndex;
 		int hi = insns.size();
 		if (at.sliceFrom() != null && at.sliceFrom().point() != AtEntry.Point.HEAD) {
@@ -51,10 +67,8 @@ public final class SiteMatcher {
 			for (int i = lo; i < hi; i++) {
 				if (matches(insns, lo, i, at, literal)) found.add(i);
 			}
-			if (at.point() == AtEntry.Point.TAIL && !found.isEmpty()) found = List.of(found.get(found.size() - 1));
 		}
-		if (at.ordinal() < 0) return found;
-		return at.ordinal() < found.size() ? List.of(found.get(at.ordinal())) : List.of();
+		return found;
 	}
 
 	private static boolean matches(List<Instruction> insns, int lo, int i, AtEntry at, Literal literal) {
@@ -95,13 +109,15 @@ public final class SiteMatcher {
 		return -1;
 	}
 
-	/** Whether the return at {@code i} is the early return a cancellable yt-loom inject added: it follows a callback call. */
+	/** Whether the return at {@code i} ends a cancel path yt-loom added: only its move-result, check-cast or if-eqz lead back to a callback call. */
 	private static boolean endsCancelPath(List<Instruction> insns, int i) {
-		for (int j = Math.max(0, i - 3); j < i; j++) {
+		for (int j = i - 1; j >= 0; j--) {
 			Instruction insn = insns.get(j);
-			if (!(insn instanceof ReferenceInstruction) || !(((ReferenceInstruction) insn).getReference() instanceof MethodReference)) continue;
+			Opcode op = insn.getOpcode();
+			if (op.name().startsWith("MOVE_RESULT") || op == Opcode.CHECK_CAST || op == Opcode.IF_EQZ) continue;
+			if (!(insn instanceof ReferenceInstruction) || !(((ReferenceInstruction) insn).getReference() instanceof MethodReference)) return false;
 			String owner = ((MethodReference) ((ReferenceInstruction) insn).getReference()).getDefiningClass();
-			if (owner.endsWith("/api/CallbackInfo;") || owner.endsWith("/api/CallbackInfoReturnable;")) return true;
+			return owner.endsWith("/api/CallbackInfo;") || owner.endsWith("/api/CallbackInfoReturnable;");
 		}
 		return false;
 	}
@@ -154,7 +170,7 @@ public final class SiteMatcher {
 		return false;
 	}
 
-	static int[] registers(Instruction insn) {
+	public static int[] registers(Instruction insn) {
 		if (insn instanceof RegisterRangeInstruction) {
 			RegisterRangeInstruction range = (RegisterRangeInstruction) insn;
 			int[] r = new int[range.getRegisterCount()];

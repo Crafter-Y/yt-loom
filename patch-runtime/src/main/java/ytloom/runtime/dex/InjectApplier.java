@@ -29,10 +29,11 @@ public final class InjectApplier {
 			for (int i = 0; i < registers.length; i++) registers[i] = frame.share(inject.shares().get(i), localRef);
 			frame.passShares(registers);
 		}
-		List<Integer> sites = SiteMatcher.match(frame.code(), frame.bodyStart(), inject.at());
-		if (sites.size() != inject.expectedMatches()) {
-			throw new LoomPatchException(describe(inject) + " matches " + sites.size() + " sites, but the build found " + inject.expectedMatches() + "; an earlier patch probably changed the method");
+		List<Integer> candidates = SiteMatcher.candidates(frame.code(), frame.bodyStart(), inject.at());
+		if (candidates.size() != inject.expectedMatches()) {
+			throw new LoomPatchException(describe(inject) + " matches " + candidates.size() + " sites, but the build found " + inject.expectedMatches() + "; an earlier patch probably changed the method");
 		}
+		List<Integer> sites = SiteMatcher.select(candidates, inject.at());
 		MethodReference bridge = bridge(inject);
 		String ret = target.getReturnType();
 		for (int i = sites.size() - 1; i >= 0; i--) {

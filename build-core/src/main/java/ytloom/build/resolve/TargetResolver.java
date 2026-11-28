@@ -160,7 +160,7 @@ public final class TargetResolver {
 		}
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site, inject.argIndex(), shareNames(inject)));
+				ctor.get(), inject.kind(), at.get(), staticHandler, sites.candidateCount(at.get(), target), site, inject.argIndex(), shareNames(inject)));
 	}
 
 	/** An {@code @Add}: the method must be new on the target; its official name is that of the member it overrides, if any. */
