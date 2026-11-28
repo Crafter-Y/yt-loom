@@ -34,28 +34,35 @@ public final class TargetResolver {
 
 	/** Versions an inject applies to: the mixin's versions (default: all configured), narrowed by the inject's. */
 	public static List<String> effectiveVersions(MixinDecl mixin, InjectorDecl inject, List<String> configured, Problems problems) {
-		for (String v : mixin.versions()) {
-			if (!configured.contains(v)) {
-				problems.add(binary(mixin.className()) + ": @Mixin(versions) names " + v + ", which is not a configured version ("
-						+ String.join(", ", configured) + ")");
-			}
-		}
-		for (String v : inject.versions()) {
-			if (!configured.contains(v)) {
-				problems.add(binary(mixin.className()) + "." + inject.handlerName() + ": @Inject(versions) names " + v
-						+ ", which is not a configured version (" + String.join(", ", configured) + ")");
-			}
-		}
+		checkVersions(binary(mixin.className()) + ": @Mixin(versions)", mixin.versions(), configured, problems);
+		checkVersions(binary(mixin.className()) + "." + inject.handlerName() + ": @Inject(versions)", inject.versions(), configured, problems);
 		if (inject.cancelCall() != null && !inject.cancellable()) {
 			String call = inject.cancelCall().equals("cancel") ? "ci.cancel()" : "ci.setReturnValue(…), which cancels,";
 			problems.add(binary(mixin.className()) + "." + inject.handlerName() + ": calls " + call
 					+ " but the @Inject is not cancellable; add cancellable = true");
 		}
-		List<String> base = mixin.versions().isEmpty() ? configured : mixin.versions();
-		return configured.stream()
-				.filter(base::contains)
-				.filter(v -> inject.versions().isEmpty() || inject.versions().contains(v))
-				.toList();
+		return configured.stream().filter(v -> applies(mixin, inject, v)).toList();
+	}
+
+	/** Whether the inject applies to {@code version}: the mixin's and the inject's entries both contain it. */
+	public static boolean applies(MixinDecl mixin, InjectorDecl inject, String version) {
+		return VersionRange.matches(mixin.versions(), version) && VersionRange.matches(inject.versions(), version);
+	}
+
+	/** Each entry must be well formed; an exact version must be configured, a range must contain one. */
+	private static void checkVersions(String where, List<String> entries, List<String> configured, Problems problems) {
+		for (String entry : entries) {
+			VersionRange range;
+			try {
+				range = VersionRange.parse(entry);
+			} catch (IllegalArgumentException e) {
+				problems.add(where + " names " + entry + ", which is neither a version nor a range like 20.26.46..");
+				continue;
+			}
+			if (configured.stream().anyMatch(range::contains)) continue;
+			problems.add(where + " names " + entry + (entry.contains("..") ? ", which contains no configured version ("
+					: ", which is not a configured version (") + String.join(", ", configured) + ")");
+		}
 	}
 
 	/** The injects of {@code mixin} that apply to {@code version}, one per target class. */
@@ -66,9 +73,7 @@ public final class TargetResolver {
 		List<ResolvedInject> resolved = new ArrayList<>();
 		checkShareTypes(mixin, mixinName, problems);
 		for (InjectorDecl inject : mixin.injects()) {
-			boolean applies = (mixin.versions().isEmpty() || mixin.versions().contains(version))
-					&& (inject.versions().isEmpty() || inject.versions().contains(version));
-			if (!applies) continue;
+			if (!applies(mixin, inject, version)) continue;
 			String where = mixinName + "." + inject.handlerName();
 			if (!SUPPORTED_POINTS.contains(inject.at().point())) {
 				problems.add(where + ": @At(\"" + inject.at().point() + "\") is not supported");

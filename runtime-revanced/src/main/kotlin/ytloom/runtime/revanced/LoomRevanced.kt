@@ -114,7 +114,7 @@ object LoomRevanced {
                 val adapter = RevancedAdapter(this)
                 runtime.applyOptions(adapter, patchId, optionValues(prefixId)[patchId] ?: mapOf())
                 val version = DetectedVersions.detected(this)
-                if (version in entry.versions()) runtime.applyPatch(adapter, version, patchId)
+                if (version in entry.versions()) runtime.applyPatch(adapter, version, patchId, optionValues(prefixId)[patchId] ?: mapOf())
             }
         }
     }

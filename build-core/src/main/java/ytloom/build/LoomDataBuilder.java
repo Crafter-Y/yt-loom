@@ -37,6 +37,7 @@ import ytloom.build.res.ResourceScanner;
 import ytloom.build.res.TransformChecker;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.resolve.TargetResolver;
+import ytloom.build.resolve.VersionRange;
 import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
@@ -55,6 +56,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -109,6 +111,7 @@ public final class LoomDataBuilder {
 
 		Map<String, String> patchOfMixin = new HashMap<>();
 		for (PlannedPatch p : plan.patches()) p.mixins().forEach(m -> patchOfMixin.put(m, p.id()));
+		checkIfOptions(plan);
 		Map<String, Problems> problemsByVersion = new LinkedHashMap<>();
 		List<VersionOutput> outputs = new ArrayList<>();
 		for (String v : input.versions()) {
@@ -131,6 +134,22 @@ public final class LoomDataBuilder {
 		transformClasses.putAll(optionClasses);
 		writer.writeTransforms(Relocator.relocate(transformClasses, transformRelocation));
 		return warnings;
+	}
+
+	/** An {@code @IfOption} names a boolean option of the patch that owns its mixin. */
+	private void checkIfOptions(PatchPlan plan) {
+		for (PlannedPatch p : plan.patches()) {
+			for (String mixin : p.mixins()) {
+				for (InjectorDecl inject : mixinsByName.get(mixin).injects()) {
+					if (inject.ifOption() == null) continue;
+					boolean found = p.options().stream().anyMatch(o -> o.key().equals(inject.ifOption()) && o.desc().equals("Z"));
+					if (!found) {
+						general.add(mixin.replace('/', '.') + "." + inject.handlerName() + ": @IfOption(\"" + inject.ifOption()
+								+ "\") names no boolean option of patch " + p.name());
+					}
+				}
+			}
+		}
 	}
 
 	/** The configured versions (in configured order) any inject of each mixin applies to. */
@@ -285,7 +304,7 @@ public final class LoomDataBuilder {
 
 		List<InterfaceEntry> interfaces = new ArrayList<>();
 		for (MixinDecl mixin : model.mixins()) {
-			if (mixin.interfaces().isEmpty() || (!mixin.versions().isEmpty() && !mixin.versions().contains(v))) continue;
+			if (mixin.interfaces().isEmpty() || !VersionRange.matches(mixin.versions(), v)) continue;
 			for (String target : TargetResolver.targets(mixin, v, mappings, problems)) {
 				for (String iface : mixin.interfaces()) {
 					String officialIface = mappings.toOfficialClass(iface);
@@ -316,8 +335,10 @@ public final class LoomDataBuilder {
 		String bridgeDesc = mappings.officialDesc(bridge.namedDesc().replace("L" + ApiNames.PACKAGE, "L" + prefix.api()));
 		boolean voidTarget = Type.getMethodType(r.namedDesc()).getReturnType().getSort() == Type.VOID;
 		String callbackType = "L" + ApiNames.callback(voidTarget).replace(ApiNames.PACKAGE, prefix.api()) + ";";
+		String ifOption = mixinsByName.get(r.mixin()).injects().stream().filter(i -> i.handlerName().equals(r.handlerName()))
+				.map(InjectorDecl::ifOption).filter(Objects::nonNull).findFirst().orElse(null);
 		return new InjectEntry(patchId, "L" + r.officialOwner() + ";", r.officialName(), r.officialDesc(), r.isStatic(),
-				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), r.argIndex(), null,
+				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), r.argIndex(), ifOption,
 				r.expectedMatches(), r.shares().stream().map(name -> MethodFrame.SHARE_PREFIX + prefix.id() + "$" + name).toList());
 	}
 

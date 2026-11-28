@@ -204,8 +204,13 @@ public final class LoomPatchRuntime {
 		}
 	}
 
-	/** Adds the patch's fields and injects its bridge calls, for {@code version} only. */
+	/** Adds the patch's fields and injects its bridge calls, for {@code version} only, with the options at their defaults. */
 	public void applyPatch(PatcherAdapter adapter, String version, String patchId) {
+		applyPatch(adapter, version, patchId, Map.of());
+	}
+
+	/** As {@link #applyPatch(PatcherAdapter, String, String)}; injects gated by {@code @IfOption} follow {@code values}. */
+	public void applyPatch(PatcherAdapter adapter, String version, String patchId, Map<String, Object> values) {
 		VersionData data = versionData(version);
 		for (FieldEntry f : data.fields()) {
 			if (!f.patchId().equals(patchId)) continue;
@@ -223,6 +228,7 @@ public final class LoomPatchRuntime {
 		for (InjectEntry inject : data.injects()) if (inject.patchId().equals(patchId) && inject.kind().equals("OVERWRITE")) injects.add(inject);
 		for (InjectEntry inject : data.injects()) if (inject.patchId().equals(patchId) && !inject.kind().equals("OVERWRITE")) injects.add(inject);
 		for (InjectEntry inject : injects) {
+			if (inject.ifOption() != null && !enabled(patchId, inject.ifOption(), values)) continue;
 			ClassDef cls = adapter.findClass(inject.owner());
 			if (cls == null) throw new LoomPatchException("YouTube " + version + " has no class " + inject.owner() + " (inject target)");
 			if (inject.kind().equals("ADD")) {
@@ -247,6 +253,15 @@ public final class LoomPatchRuntime {
 					adapter.replaceMethod(inject.owner(), target, InjectApplier.apply(target, inject));
 			}
 		}
+	}
+
+	private boolean enabled(String patchId, String key, Map<String, Object> values) {
+		for (OptionEntry option : patch(patchId).options()) {
+			if (!option.key().equals(key)) continue;
+			Object value = values.containsKey(key) ? option.coerce(values.get(key)) : option.defaultValue();
+			return Boolean.TRUE.equals(value);
+		}
+		throw new LoomPatchException("Patch " + patchId + " has no option " + key);
 	}
 
 	/** Adds an {@code @Add} method and, when its handler calls super, the method that makes that call. */

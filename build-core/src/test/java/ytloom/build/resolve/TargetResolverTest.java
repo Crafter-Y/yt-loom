@@ -283,6 +283,26 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void rangeMatchingNoConfiguredVersionIsError() {
+		MixinDecl m = mixin("@Mixin(value = Player.class, versions = \"2.0.0..\")", TARGET_CTOR
+				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");
+		Problems problems = new Problems();
+		TargetResolver.effectiveVersions(m, m.injects().get(0), CONFIGURED, problems);
+		String message = assertThrows(LoomBuildException.class, problems::throwIfAny).getMessage();
+		assertTrue(message.contains("2.0.0..") && message.contains("no configured version"), message);
+	}
+
+	@Test
+	void rangeSelectsVersions() {
+		MixinDecl m = mixin("@Mixin(value = Player.class, versions = \"1.1.0..\")", TARGET_CTOR
+				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");
+		Problems problems = new Problems();
+		assertEquals(List.of("1.1.0"), TargetResolver.effectiveVersions(m, m.injects().get(0), CONFIGURED, problems));
+		assertEquals(List.of(), resolve(m, "1.0.0", problems));
+		problems.throwIfAny();
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

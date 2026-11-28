@@ -290,4 +290,25 @@ class InjectorEndToEndTest {
 		Patched p = Patched.of(List.of(first, second), "1.0.0", Map.of());
 		assertEquals(18, p.call(p.create("a"), "d"));
 	}
+
+	static final String GATED = "\t@Option public static boolean on = true;\n"
+			+ "\t@IfOption(\"on\") @Inject(method = \"volume\", at = @At(\"HEAD\")) void head(CallbackInfoReturnable<Integer> ci) { calls++; }\n";
+
+	@Test
+	void ifOptionFalseSkipsInject() throws Exception {
+		LoomBuildInput input = LoomDataBuilderTest.input(Map.of("t.M", mixin(GATED)), List.of());
+		Patched off = Patched.of(input, "1.0.0", Map.of("*", Map.of("on", false)));
+		off.call(off.create("a"), "d");
+		assertEquals(0, off.get("t.M", "calls"));
+		Patched on = Patched.of(input, "1.0.0", Map.of());
+		on.call(on.create("a"), "d");
+		assertEquals(1, on.get("t.M", "calls"));
+	}
+
+	@Test
+	void ifOptionNamingNonBooleanOptionIsError() {
+		LoomBuildInput input = LoomDataBuilderTest.input(Map.of("t.M", mixin(GATED.replace("boolean on = true", "String on = \"x\""))), List.of());
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> Patched.of(input, "1.0.0"));
+		assertTrue(e.getMessage().contains("@IfOption(\"on\")"), e.getMessage());
+	}
 }

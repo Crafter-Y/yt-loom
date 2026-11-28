@@ -25,7 +25,7 @@ final class Patched {
 		return of(input, version, Map.of());
 	}
 
-	/** @param options patch id → option values, as a patcher passes them */
+	/** @param options patch id (or {@code *} for all) → option values, as a patcher passes them */
 	static Patched of(LoomBuildInput input, String version, Map<String, Map<String, Object>> options) throws Exception {
 		return of(List.of(input), version, options);
 	}
@@ -40,8 +40,9 @@ final class Patched {
 			for (ClassDef cls : runtime.extensionClasses(version)) adapter.put(cls);
 			runtime.applyCore(adapter, version);
 			for (PatchEntry patch : runtime.catalog().patches()) {
-				runtime.applyPatch(adapter, version, patch.id());
-				runtime.applyOptions(adapter, patch.id(), options.getOrDefault(patch.id(), Map.of()));
+				Map<String, Object> values = options.getOrDefault(patch.id(), options.getOrDefault("*", Map.of()));
+				runtime.applyOptions(adapter, patch.id(), values);
+				runtime.applyPatch(adapter, version, patch.id(), values);
 			}
 		}
 		return new Patched(adapter.load(Patched.class.getClassLoader()));

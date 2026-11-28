@@ -16,6 +16,7 @@ public final class ApiNames {
 	public static final String ARGS = "ytloom/api/Args";
 	public static final String LOCAL_REF = "ytloom/api/LocalRef";
 	public static final String SHARE_DESC = "Lytloom/api/Share;";
+	public static final String IF_OPTION_DESC = "Lytloom/api/IfOption;";
 	public static final String RESOURCE_TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	public static final String MIXIN_DESC = "Lytloom/api/Mixin;";

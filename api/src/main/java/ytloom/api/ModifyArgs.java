@@ -16,6 +16,6 @@ public @interface ModifyArgs {
 
 	Slice slice() default @Slice;
 
-	/** Narrows the mixin's versions; empty means all of them. */
+	/** Narrows the mixin's versions: exact versions or ranges such as {@code 20.26.46..}; empty means all of them. */
 	String[] versions() default {};
 }

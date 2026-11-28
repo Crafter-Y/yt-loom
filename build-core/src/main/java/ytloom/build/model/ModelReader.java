@@ -198,6 +198,7 @@ public final class ModelReader {
 		String name;
 		Values mixin;
 		Values patch;
+		String ifOption;
 		boolean transform;
 		final List<InjectorDecl> injects = new ArrayList<>();
 		final Set<String> publicCtors = new LinkedHashSet<>();
@@ -217,6 +218,7 @@ public final class ModelReader {
 			if (descriptor.equals(ApiNames.MIXIN_DESC)) return mixin = new Values();
 			if (descriptor.equals(ApiNames.PATCH_DESC)) return patch = new Values();
 			if (descriptor.equals(ApiNames.TRANSFORM_DESC)) transform = true;
+			if (descriptor.equals(ApiNames.IF_OPTION_DESC)) return valueOf(key -> ifOption = key);
 			return null;
 		}
 
@@ -242,9 +244,11 @@ public final class ModelReader {
 				Values inject;
 				InjectorKind kind;
 				String cancelCall;
+				String handlerIfOption;
 
 				@Override
 				public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
+					if (annotation.equals(ApiNames.IF_OPTION_DESC)) return valueOf(key -> handlerIfOption = key);
 					InjectorKind k = ApiNames.INJECTORS.get(annotation);
 					if (k == null) return null;
 					kind = k;
@@ -273,7 +277,28 @@ public final class ModelReader {
 					injects.add(new InjectorDecl(methodName, descriptor, access, kind, inject.method,
 							inject.at != null ? inject.at : AtDecl.HEAD, inject.sliceFrom != null ? inject.sliceFrom : AtDecl.HEAD,
 							inject.sliceTo != null ? inject.sliceTo : AtDecl.TAIL, inject.cancellable, List.copyOf(inject.versions),
-							cancelCall, inject.index, null, shares(shareNames, signature)));
+							cancelCall, inject.index, handlerIfOption, shares(shareNames, signature)));
+				}
+			};
+		}
+
+		/** The handlers' own {@code @IfOption} wins over the class's. */
+		List<InjectorDecl> injectsWithClassOption() {
+			List<InjectorDecl> out = new ArrayList<>();
+			for (InjectorDecl i : injects) {
+				out.add(i.ifOption() != null || ifOption == null ? i : new InjectorDecl(i.handlerName(), i.handlerDesc(), i.handlerAccess(),
+						i.kind(), i.method(), i.at(), i.sliceFrom(), i.sliceTo(), i.cancellable(), i.versions(), i.cancelCall(), i.argIndex(),
+						ifOption, i.shares()));
+			}
+			return List.copyOf(out);
+		}
+
+		/** An annotation visitor that hands its {@code value} string to {@code done}. */
+		private static AnnotationVisitor valueOf(Consumer<String> done) {
+			return new AnnotationVisitor(Opcodes.ASM9) {
+				@Override
+				public void visit(String key, Object value) {
+					if (key.equals("value")) done.accept((String) value);
 				}
 			};
 		}
@@ -322,7 +347,7 @@ public final class ModelReader {
 
 		MixinDecl mixinDecl() {
 			return new MixinDecl(name, List.copyOf(mixin.classes), List.copyOf(mixin.strings), List.copyOf(mixin.versions),
-					List.copyOf(injects), Set.copyOf(publicCtors), List.copyOf(mixin.implement));
+					injectsWithClassOption(), Set.copyOf(publicCtors), List.copyOf(mixin.implement), ifOption);
 		}
 
 		TransformDecl transformDecl() {
