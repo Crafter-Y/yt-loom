@@ -11,6 +11,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -85,7 +86,7 @@ public final class ConstantUse {
 			slots.add(c);
 			if (c == 'J' || c == 'D') slots.add(c);
 		}
-		int[] registers = registers(insn);
+		int[] registers = SiteMatcher.registers(insn);
 		for (int i = 0; i < registers.length && i < slots.size(); i++) {
 			if (registers[i] == register) return slots.get(i);
 		}
@@ -127,7 +128,7 @@ public final class ConstantUse {
 
 	private static boolean readsAny(Instruction insn, int register) {
 		if (insn instanceof FiveRegisterInstruction || insn instanceof RegisterRangeInstruction) {
-			for (int r : registers(insn)) if (r == register) return true;
+			for (int r : SiteMatcher.registers(insn)) if (r == register) return true;
 			return false;
 		}
 		if (insn instanceof ThreeRegisterInstruction three && (three.getRegisterB() == register || three.getRegisterC() == register)) return true;
@@ -145,19 +146,6 @@ public final class ConstantUse {
 		String n = op.name();
 		return n.startsWith("GOTO") || n.startsWith("IF_") || n.startsWith("RETURN") || op == Opcode.THROW
 				|| op == Opcode.PACKED_SWITCH || op == Opcode.SPARSE_SWITCH;
-	}
-
-	private static int[] registers(Instruction insn) {
-		if (insn instanceof RegisterRangeInstruction range) {
-			int[] r = new int[range.getRegisterCount()];
-			for (int i = 0; i < r.length; i++) r[i] = range.getStartRegister() + i;
-			return r;
-		}
-		FiveRegisterInstruction five = (FiveRegisterInstruction) insn;
-		int[] all = {five.getRegisterC(), five.getRegisterD(), five.getRegisterE(), five.getRegisterF(), five.getRegisterG()};
-		int[] r = new int[five.getRegisterCount()];
-		System.arraycopy(all, 0, r, 0, r.length);
-		return r;
 	}
 
 	private static int a(Instruction insn) {

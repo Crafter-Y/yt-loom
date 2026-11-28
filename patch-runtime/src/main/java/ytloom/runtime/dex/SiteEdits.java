@@ -9,15 +9,14 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction32x;
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction3rc;
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
-import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
 import ytloom.runtime.LoomPatchException;
+import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +33,7 @@ public final class SiteEdits {
 		List<String> types = new ArrayList<>();
 		if (!site.getOpcode().name().startsWith("INVOKE_STATIC")) types.add(called.getDefiningClass());
 		for (CharSequence t : called.getParameterTypes()) types.add(t.toString());
-		int[] registers = registers(site);
+		int[] registers = SiteMatcher.registers(site);
 		int start = f.bodyStart();
 		int s = scratch(f, registers.length);
 		index += f.bodyStart() - start;
@@ -52,7 +51,7 @@ public final class SiteEdits {
 	public static void replaceConstruction(MethodFrame f, int newIndex, int initIndex, MethodReference bridge) {
 		BuilderInstruction init = f.code().getInstructions().get(initIndex);
 		MethodReference constructor = (MethodReference) ((ReferenceInstruction) init).getReference();
-		int[] registers = registers(init);
+		int[] registers = SiteMatcher.registers(init);
 		int object = registers[0];
 		int start = f.bodyStart();
 		int s = scratch(f, registers.length - 1);
@@ -185,20 +184,6 @@ public final class SiteEdits {
 		BuilderInstruction original = impl.getInstructions().get(index);
 		replace(impl, index, code);
 		impl.addInstruction(index + code.size(), original);
-	}
-
-	private static int[] registers(BuilderInstruction insn) {
-		if (insn instanceof RegisterRangeInstruction) {
-			RegisterRangeInstruction range = (RegisterRangeInstruction) insn;
-			int[] r = new int[range.getRegisterCount()];
-			for (int i = 0; i < r.length; i++) r[i] = range.getStartRegister() + i;
-			return r;
-		}
-		FiveRegisterInstruction five = (FiveRegisterInstruction) insn;
-		int[] all = {five.getRegisterC(), five.getRegisterD(), five.getRegisterE(), five.getRegisterF(), five.getRegisterG()};
-		int[] r = new int[five.getRegisterCount()];
-		System.arraycopy(all, 0, r, 0, r.length);
-		return r;
 	}
 
 	static int width(String type) {
