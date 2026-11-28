@@ -114,7 +114,7 @@ public final class TargetResolver {
 			problems.add(where + ": target class " + binary(namedOwner) + " does not exist in " + version);
 			return Optional.empty();
 		}
-		Optional<MemberInfo> found = findTarget(cls.get(), inject.method(), where, namedOwner, version, mappings, problems);
+		Optional<MemberInfo> found = findTarget(cls.get(), inject.method(), where, namedOwner, version, mappings, apk, problems);
 		if (found.isEmpty()) return Optional.empty();
 		MemberInfo target = found.get();
 		if (target.name().equals("<init>") && (inject.kind() == InjectorKind.WRAP_METHOD || inject.kind() == InjectorKind.OVERWRITE)) {
@@ -180,7 +180,7 @@ public final class TargetResolver {
 		String namedDesc = Type.getMethodDescriptor(handler.getReturnType(), params.toArray(Type[]::new));
 		String name = inject.method();
 		for (MemberInfo m : cls.get().methods().values()) {
-			if (!m.name().startsWith("<") && mappings.namedMethodName(cls.get().name(), m.name(), m.desc()).equals(name)
+			if (!m.name().startsWith("<") && namedMethodName(cls.get().name(), m, mappings, apk).equals(name)
 					&& mappings.namedDesc(m.desc()).equals(namedDesc)) {
 				problems.add(where + ": " + binary(namedOwner) + " already declares " + name + " in " + version + "; @Add only adds new methods");
 				return Optional.empty();
@@ -250,6 +250,20 @@ public final class TargetResolver {
 		return true;
 	}
 
+	/** A method's named name; an override without its own mapping is named like the method it overrides, as in the named jar. */
+	static String namedMethodName(String owner, MemberInfo m, VersionMappings mappings, ApkIndex apk) {
+		String own = mappings.namedMethodName(owner, m.name(), m.desc());
+		if (!own.equals(m.name())) return own;
+		List<String> ancestors = apk.ancestors(owner);
+		for (String ancestor : ancestors.subList(1, ancestors.size())) {
+			boolean declares = apk.cls(ancestor).map(c -> c.methods().containsKey(m.name() + m.desc())).orElse(false);
+			if (!declares) continue;
+			String inherited = mappings.namedMethodName(ancestor, m.name(), m.desc());
+			if (!inherited.equals(m.name())) return inherited;
+		}
+		return own;
+	}
+
 	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */
 	private static String methodName(String method) {
 		int paren = method.indexOf('(');
@@ -261,7 +275,7 @@ public final class TargetResolver {
 	 * names; no match or several matches is a problem.
 	 */
 	private static Optional<MemberInfo> findTarget(ClassInfo cls, String method, String where, String namedOwner, String version,
-			VersionMappings mappings, Problems problems) {
+			VersionMappings mappings, ApkIndex apk, Problems problems) {
 		String methodName = methodName(method);
 		String methodDesc = method.length() == methodName.length() ? null : method.substring(methodName.length());
 		if (methodName.startsWith("<") && !methodName.equals("<init>")) {
@@ -272,7 +286,7 @@ public final class TargetResolver {
 		for (MemberInfo m : cls.methods().values()) {
 			if (m.name().startsWith("<") != methodName.startsWith("<")) continue;
 			if (m.name().equals("<clinit>")) continue;
-			String named = m.name().startsWith("<") ? m.name() : mappings.namedMethodName(cls.name(), m.name(), m.desc());
+			String named = m.name().startsWith("<") ? m.name() : namedMethodName(cls.name(), m, mappings, apk);
 			if (!named.equals(methodName)) continue;
 			if (methodDesc != null && !mappings.namedDesc(m.desc()).equals(methodDesc)) continue;
 			candidates.add(m);

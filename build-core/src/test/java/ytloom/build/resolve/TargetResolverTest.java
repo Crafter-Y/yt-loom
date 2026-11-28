@@ -311,6 +311,18 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void methodNamedOnlyByItsInterfaceResolves() {
+		MixinDecl m = mixin("@Mixin(Clip.class)", "public M(Clip c) {}\n"
+				+ "@Inject(method = \"onEvent\", at = @At(\"HEAD\")) void on(Video v, CallbackInfo ci) {}");
+		Problems problems = new Problems();
+		ResolvedInject r100 = resolve(m, "1.0.0", problems).get(0);
+		ResolvedInject r110 = resolve(m, "1.1.0", problems).get(0);
+		problems.throwIfAny();
+		assertEquals(List.of("i", "a"), List.of(r100.officialOwner(), r100.officialName()));
+		assertEquals(List.of("i", "b"), List.of(r110.officialOwner(), r110.officialName()));
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

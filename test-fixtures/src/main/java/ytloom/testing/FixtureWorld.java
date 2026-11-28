@@ -46,7 +46,7 @@ import java.util.stream.Stream;
  * com/example/Video             class_2       b      d
  *   isAd()Z                     method_10     a      a
  *   title()String (final)       method_16     b      b
- * com/example/Clip extends Video class_5     i      i
+ * com/example/Clip extends Video class_5     i      i   (implements Listener; its onEvent has no own mapping)
  * com/example/Gone              class_3       e      -
  *   run()V                      method_12     a      -
  * (no name: class_9)            class_9       -      f
