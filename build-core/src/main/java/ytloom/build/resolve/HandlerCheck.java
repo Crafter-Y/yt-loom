@@ -37,6 +37,9 @@ final class HandlerCheck {
 		if (site != null && site.isSuper() && inject.kind() != InjectorKind.INJECT) {
 			return fail(inject.kind() + " cannot replace a super call; only the class itself can make it");
 		}
+		if (site != null && !site.isConstruction() && site.name().equals("<init>") && inject.kind() != InjectorKind.INJECT) {
+			return fail(inject.kind() + " cannot replace a constructor call; select the construction with @At(\"NEW\") instead");
+		}
 		Type target = Type.getMethodType(targetNamedDesc);
 		Type handler = withoutShares();
 		if (handler == null) return fail("must take its @Share parameters last, each a LocalRef");

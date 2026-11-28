@@ -303,6 +303,14 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void replacingAConstructorCallIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Redirect(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Video;<init>()V\")) void make(Video v) {}");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("constructor call") && problems.contains("NEW"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");
