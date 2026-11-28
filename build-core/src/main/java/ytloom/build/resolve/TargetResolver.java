@@ -104,6 +104,10 @@ public final class TargetResolver {
 		Optional<MemberInfo> found = findTarget(cls.get(), inject.method(), where, namedOwner, version, mappings, problems);
 		if (found.isEmpty()) return Optional.empty();
 		MemberInfo target = found.get();
+		if (target.name().equals("<init>") && (inject.kind() == InjectorKind.WRAP_METHOD || inject.kind() == InjectorKind.OVERWRITE)) {
+			problems.add(where + ": cannot wrap or overwrite a constructor (" + binary(namedOwner) + ".<init>)");
+			return Optional.empty();
+		}
 		if (target.name().equals("<init>") && inject.at().point().equals("HEAD")) {
 			problems.add(where + ": cannot inject at HEAD of <init> of " + binary(namedOwner)
 					+ "; the object is not constructed there yet, use RETURN or TAIL");

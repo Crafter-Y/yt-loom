@@ -166,4 +166,45 @@ class InjectorEndToEndTest {
 		assertTrue(e.getCause() instanceof NullPointerException, e.getCause().toString());
 		assertNotNull(p.get("t.M", "seen"));
 	}
+
+	@Test
+	void overwriteReplacesBody() throws Exception {
+		String body = "\t@Overwrite(method = \"volume\") int replaced() { return 42; }\n";
+		Patched old = patched(body, "1.0.0");
+		assertEquals(42, old.call(old.create("a"), "d"));
+		Patched newer = patched(body, "1.1.0");
+		assertEquals(42, newer.call(newer.create("c"), "e"));
+	}
+
+	@Test
+	void wrapMethodCanCallOriginalTwice() throws Exception {
+		Patched p = patched("\t@WrapMethod(method = \"volume\") int twice(Operation<Integer> original) { return original.call() + original.call(); }\n",
+				"1.0.0");
+		assertEquals(14, p.call(p.create("a"), "d"));
+	}
+
+	@Test
+	void wrapMethodPassesArguments() throws Exception {
+		Patched p = patched("\t@WrapMethod(method = \"play\") void wrap(Video v, Operation<Void> original) { seen = v; original.call(v); }\n",
+				"1.0.0");
+		Object video = p.create("b");
+		p.call(p.create("a"), "a", video);
+		assertSame(video, p.get("t.M", "seen"));
+		assertSame(video, p.get("a", "a"));
+	}
+
+	@Test
+	void twoWrapMethodsNest() throws Exception {
+		Patched p = patched("\t@WrapMethod(method = \"volume\") int plusOne(Operation<Integer> original) { return original.call() + 1; }\n"
+				+ "\t@WrapMethod(method = \"volume\") int doubled(Operation<Integer> original) { return original.call() * 2; }\n", "1.0.0");
+		assertEquals(16, p.call(p.create("a"), "d"), "the wrap applied later wraps the earlier one");
+	}
+
+	@Test
+	void headInjectStillRunsAfterOverwrite() throws Exception {
+		Patched p = patched("\t@Inject(method = \"volume\", at = @At(\"HEAD\")) void head(CallbackInfoReturnable<Integer> ci) { calls++; }\n"
+				+ "\t@Overwrite(method = \"volume\") int replaced() { return 42; }\n", "1.0.0");
+		assertEquals(42, p.call(p.create("a"), "d"));
+		assertEquals(1, p.get("t.M", "calls"));
+	}
 }

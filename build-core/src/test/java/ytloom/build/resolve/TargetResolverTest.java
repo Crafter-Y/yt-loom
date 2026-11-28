@@ -259,6 +259,14 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void wrapMethodOnConstructorIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@WrapMethod(method = \"<init>()V\") void wrap(Operation<Void> original) {}");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("constructor"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

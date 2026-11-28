@@ -10,6 +10,7 @@ import ytloom.build.model.InjectorKind;
 import ytloom.build.resolve.CtorKind;
 import ytloom.build.resolve.ResolvedInject;
 import ytloom.build.resolve.SiteCall;
+import ytloom.runtime.data.WrapNames;
 import ytloom.runtime.sites.AtEntry;
 
 import java.util.ArrayList;
@@ -64,8 +65,11 @@ public final class BridgeGenerator {
 		for (int i = 0; i < injects.size(); i++) {
 			ResolvedInject inject = injects.get(i);
 			Instance instance = new Instance(bridge, mixin, FieldNames.mixinField(prefix, mixin, inject.isStatic()), "L" + mixin + ";");
-			String operation = shape(inject) == Shape.WRAP ? OperationGenerator.name(mixin, i) : null;
-			if (operation != null) operations.add(OperationGenerator.generate(mixin, i, inject));
+			String operation = shape(inject) == Shape.WRAP || inject.kind() == InjectorKind.WRAP_METHOD ? OperationGenerator.name(mixin, i) : null;
+			if (shape(inject) == Shape.WRAP) operations.add(OperationGenerator.generate(mixin, i, inject));
+			if (inject.kind() == InjectorKind.WRAP_METHOD) {
+				operations.add(OperationGenerator.generateWrapped(mixin, i, inject, WrapNames.original(prefix.id(), bridge, "inject$" + i)));
+			}
 			methods.add(generateMethod(cw, "inject$" + i, inject, instance, operation));
 		}
 		cw.visitEnd();
@@ -104,7 +108,9 @@ public final class BridgeGenerator {
 		/** {@code (site values…, self?, args…) → void}; the bridge performs the call or write when the handler returns true */
 		CONDITION,
 		/** As {@link #SITE}; the handler changes the site values before the bridge makes the call */
-		ARGUMENTS
+		ARGUMENTS,
+		/** {@code (self?, args…) → handler result}; a {@code @WrapMethod} handler also gets an {@code Operation} on the moved body */
+		METHOD
 	}
 
 	private static Shape shape(ResolvedInject inject) {
@@ -112,6 +118,7 @@ public final class BridgeGenerator {
 		if (inject.kind() == InjectorKind.WRAP_OPERATION) return Shape.WRAP;
 		if (inject.kind() == InjectorKind.REDIRECT) return Shape.REDIRECT;
 		if (inject.kind() == InjectorKind.WRAP_WITH_CONDITION) return Shape.CONDITION;
+		if (inject.kind() == InjectorKind.OVERWRITE || inject.kind() == InjectorKind.WRAP_METHOD) return Shape.METHOD;
 		if (inject.kind() == InjectorKind.MODIFY_ARG || inject.kind() == InjectorKind.MODIFY_ARGS
 				|| inject.kind() == InjectorKind.MODIFY_RECEIVER) {
 			return Shape.ARGUMENTS;
@@ -127,7 +134,7 @@ public final class BridgeGenerator {
 		Shape shape = shape(inject);
 		String callback = ApiNames.callback(ret.getSort() == Type.VOID);
 		List<Type> leading = switch (shape) {
-			case CALLBACK -> List.of();
+			case CALLBACK, METHOD -> List.of();
 			case RETURN_VALUE -> List.of(ret);
 			case VALUE -> List.of(handler.getArgumentTypes()[0]);
 			case SITE, WRAP, REDIRECT, CONDITION, ARGUMENTS -> inject.site().values();
@@ -166,6 +173,7 @@ public final class BridgeGenerator {
 			case CALLBACK, RETURN_VALUE -> emitHandlerCall(mv, inject, instance, target, callback, slots, mLocal, mLocal + 2,
 					shape == Shape.RETURN_VALUE);
 			case WRAP, REDIRECT, CONDITION -> emitWrapHandler(mv, inject, instance, target, slots, mLocal, leading, operation, shape);
+			case METHOD -> emitMethodHandler(mv, inject, instance, target, slots, mLocal, operation);
 			case ARGUMENTS -> emitArgumentsHandler(mv, inject, instance, target, slots, mLocal, leading, returned);
 			default -> emitValueHandler(mv, inject, instance, target, slots, mLocal, valueLocal, returned);
 		}
@@ -190,6 +198,26 @@ public final class BridgeGenerator {
 			int opcode = site.isStatic() ? Opcodes.INVOKESTATIC : site.isInterface() ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL;
 			mv.visitMethodInsn(opcode, site.owner(), site.name(), site.desc(), site.isInterface());
 		}
+	}
+
+	/** {@code return [m.]handler(args…[, new Op(self)])} */
+	private static void emitMethodHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
+			int mLocal, String operation) {
+		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
+		loadAll(mv, List.of(target.getArgumentTypes()), slots.args());
+		if (operation != null) {
+			mv.visitTypeInsn(Opcodes.NEW, operation);
+			mv.visitInsn(Opcodes.DUP);
+			if (inject.isStatic()) {
+				mv.visitMethodInsn(Opcodes.INVOKESPECIAL, operation, "<init>", "()V", false);
+			} else {
+				mv.visitVarInsn(Opcodes.ALOAD, slots.self());
+				mv.visitMethodInsn(Opcodes.INVOKESPECIAL, operation, "<init>", "(L" + inject.namedOwner() + ";)V", false);
+			}
+		}
+		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
+		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
+		mv.visitInsn(target.getReturnType().getOpcode(Opcodes.IRETURN));
 	}
 
 	/** Lets the handler change the site values in their slots, then makes the call with them and returns its result. */

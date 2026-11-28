@@ -101,7 +101,7 @@ public final class InjectApplier {
 		return result ? site + 1 : site;
 	}
 
-	static MethodReference bridge(InjectEntry inject) {
+	public static MethodReference bridge(InjectEntry inject) {
 		return new ImmutableMethodReference(inject.bridgeOwner(), inject.bridgeName(), EntryInjector.parameterTypes(inject.bridgeDesc()),
 				EntryInjector.returnType(inject.bridgeDesc()));
 	}

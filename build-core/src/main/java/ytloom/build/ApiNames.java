@@ -31,7 +31,9 @@ public final class ApiNames {
 			Map.entry("Lytloom/api/WrapWithCondition;", InjectorKind.WRAP_WITH_CONDITION),
 			Map.entry("Lytloom/api/ModifyArg;", InjectorKind.MODIFY_ARG),
 			Map.entry("Lytloom/api/ModifyArgs;", InjectorKind.MODIFY_ARGS),
-			Map.entry("Lytloom/api/ModifyReceiver;", InjectorKind.MODIFY_RECEIVER));
+			Map.entry("Lytloom/api/ModifyReceiver;", InjectorKind.MODIFY_RECEIVER),
+			Map.entry("Lytloom/api/WrapMethod;", InjectorKind.WRAP_METHOD),
+			Map.entry("Lytloom/api/Overwrite;", InjectorKind.OVERWRITE));
 
 	private ApiNames() {
 	}

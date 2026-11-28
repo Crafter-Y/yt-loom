@@ -53,7 +53,7 @@ public final class ExtensionRemapper {
 
 				@Override
 				public String mapMethodName(String owner, String name, String descriptor) {
-					if (name.startsWith("<") || owner.startsWith("[")) return name;
+					if (name.startsWith("<") || owner.startsWith("[") || name.startsWith(FieldNames.PREFIX)) return name;
 					return member(owner, name, descriptor, true);
 				}
 

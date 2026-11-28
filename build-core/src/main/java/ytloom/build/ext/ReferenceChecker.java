@@ -60,7 +60,7 @@ public final class ReferenceChecker {
 		for (MethodNode method : node.methods) {
 			for (AbstractInsnNode insn : method.instructions) {
 				switch (insn) {
-					case MethodInsnNode m -> checkMember(ours, m.owner, m.name, m.desc, true);
+					case MethodInsnNode m when !m.name.startsWith(FieldNames.PREFIX) -> checkMember(ours, m.owner, m.name, m.desc, true);
 					case FieldInsnNode f when !f.name.startsWith(FieldNames.PREFIX) -> checkMember(ours, f.owner, f.name, f.desc, false);
 					case InvokeDynamicInsnNode indy -> {
 						// Method references point at members; a lambda implements its interface's method.

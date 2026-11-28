@@ -6,6 +6,7 @@ import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.Field;
 import com.android.tools.smali.dexlib2.iface.Method;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.ImmutableField;
 import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.AccessorNames;
@@ -17,7 +18,9 @@ import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
 import ytloom.runtime.dex.AccessorGenerator;
+import ytloom.runtime.data.WrapNames;
 import ytloom.runtime.dex.InjectApplier;
+import ytloom.runtime.dex.MethodWrapper;
 import ytloom.runtime.dex.OptionWriter;
 
 import java.io.BufferedInputStream;
@@ -209,13 +212,30 @@ public final class LoomPatchRuntime {
 			int flags = AccessFlags.PUBLIC.getValue() | AccessFlags.VOLATILE.getValue() | (f.isStatic() ? AccessFlags.STATIC.getValue() : 0);
 			adapter.addField(f.owner(), new ImmutableField(f.owner(), f.name(), f.type(), flags, null, null, null));
 		}
-		for (InjectEntry inject : data.injects()) {
-			if (!inject.patchId().equals(patchId)) continue;
+		// Overwrites replace whole bodies, so they go first, as Mixin merges them before running injectors.
+		List<InjectEntry> injects = new ArrayList<>();
+		for (InjectEntry inject : data.injects()) if (inject.patchId().equals(patchId) && inject.kind().equals("OVERWRITE")) injects.add(inject);
+		for (InjectEntry inject : data.injects()) if (inject.patchId().equals(patchId) && !inject.kind().equals("OVERWRITE")) injects.add(inject);
+		for (InjectEntry inject : injects) {
 			ClassDef cls = adapter.findClass(inject.owner());
 			if (cls == null) throw new LoomPatchException("YouTube " + version + " has no class " + inject.owner() + " (inject target)");
 			Method target = findMethod(cls, inject.name(), inject.desc());
 			if (target == null || target.getImplementation() == null) throw missing(version, inject.owner(), inject.name() + inject.desc());
-			adapter.replaceMethod(inject.owner(), target, InjectApplier.apply(target, inject));
+			MethodReference bridge = InjectApplier.bridge(inject);
+			switch (inject.kind()) {
+				case "OVERWRITE":
+					adapter.replaceMethod(inject.owner(), target, MethodWrapper.overwrite(target, bridge));
+					break;
+				case "WRAP_METHOD": {
+					String bridgeOwner = inject.bridgeOwner().substring(1, inject.bridgeOwner().length() - 1);
+					List<Method> wrapped = MethodWrapper.wrap(target, bridge, WrapNames.original(prefixId, bridgeOwner, inject.bridgeName()));
+					adapter.replaceMethod(inject.owner(), target, wrapped.get(0));
+					adapter.addMethod(inject.owner(), wrapped.get(1));
+					break;
+				}
+				default:
+					adapter.replaceMethod(inject.owner(), target, InjectApplier.apply(target, inject));
+			}
 		}
 	}
 

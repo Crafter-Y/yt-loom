@@ -44,8 +44,20 @@ final class HandlerCheck {
 			case MODIFY_EXPRESSION_VALUE -> modifyExpressionValue(target, handler, at, site);
 			case WRAP_OPERATION, REDIRECT, WRAP_WITH_CONDITION -> wrap(target, handler, at, site);
 			case MODIFY_ARG, MODIFY_ARGS, MODIFY_RECEIVER -> callArguments(target, handler, at, site);
+			case OVERWRITE, WRAP_METHOD -> wholeMethod(target, handler);
 			default -> fail(inject.kind() + " is not supported yet");
 		};
+	}
+
+	/** {@code R handler(target parameters…)}, plus a last {@code Operation<R>} for {@code @WrapMethod}. */
+	private boolean wholeMethod(Type target, Type handler) {
+		List<Type> args = new ArrayList<>(List.of(target.getArgumentTypes()));
+		if (inject.kind() == InjectorKind.WRAP_METHOD) args.add(Type.getObjectType(ApiNames.OPERATION));
+		if (handler.equals(Type.getMethodType(target.getReturnType(), args.toArray(Type[]::new)))) return true;
+		List<String> parts = new ArrayList<>();
+		for (Type t : args) parts.add(simple(t));
+		return fail("must be " + simple(target.getReturnType()) + " " + inject.handlerName() + "(" + String.join(", ", parts) + "), but is "
+				+ describe(handler));
 	}
 
 	/** {@code A arg(A)}, {@code void args(Args)} or {@code R receiver(R, arguments…)}, each optionally with the target's parameters. */
