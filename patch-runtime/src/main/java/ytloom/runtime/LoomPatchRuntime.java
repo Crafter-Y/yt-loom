@@ -17,7 +17,7 @@ import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
 import ytloom.runtime.dex.AccessorGenerator;
-import ytloom.runtime.dex.EntryInjector;
+import ytloom.runtime.dex.InjectApplier;
 import ytloom.runtime.dex.OptionWriter;
 
 import java.io.BufferedInputStream;
@@ -215,7 +215,7 @@ public final class LoomPatchRuntime {
 			if (cls == null) throw new LoomPatchException("YouTube " + version + " has no class " + inject.owner() + " (inject target)");
 			Method target = findMethod(cls, inject.name(), inject.desc());
 			if (target == null || target.getImplementation() == null) throw missing(version, inject.owner(), inject.name() + inject.desc());
-			adapter.replaceMethod(inject.owner(), target, EntryInjector.inject(target, inject));
+			adapter.replaceMethod(inject.owner(), target, InjectApplier.apply(target, inject));
 		}
 	}
 

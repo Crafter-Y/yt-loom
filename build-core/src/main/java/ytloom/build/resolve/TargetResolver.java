@@ -8,21 +8,26 @@ import ytloom.build.apk.ApkIndex;
 import ytloom.build.apk.ClassInfo;
 import ytloom.build.apk.MemberInfo;
 import ytloom.build.mappings.VersionMappings;
-import ytloom.build.model.InjectDecl;
+import ytloom.build.model.AtDecl;
+import ytloom.build.model.InjectorDecl;
 import ytloom.build.model.MixinDecl;
+import ytloom.runtime.sites.AtEntry;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Resolves each mixin's inject targets against one version's mappings and APK, and checks the handlers. */
 public final class TargetResolver {
+	private static final Set<String> SUPPORTED_POINTS = Set.of("HEAD", "RETURN", "TAIL");
+
 	private TargetResolver() {
 	}
 
 	/** Versions an inject applies to: the mixin's versions (default: all configured), narrowed by the inject's. */
-	public static List<String> effectiveVersions(MixinDecl mixin, InjectDecl inject, List<String> configured, Problems problems) {
+	public static List<String> effectiveVersions(MixinDecl mixin, InjectorDecl inject, List<String> configured, Problems problems) {
 		for (String v : mixin.versions()) {
 			if (!configured.contains(v)) {
 				problems.add(binary(mixin.className()) + ": @Mixin(versions) names " + v + ", which is not a configured version ("
@@ -53,17 +58,13 @@ public final class TargetResolver {
 		String mixinName = binary(mixin.className());
 		List<String> targets = targets(mixin, version, mappings, problems);
 		List<ResolvedInject> resolved = new ArrayList<>();
-		for (InjectDecl inject : mixin.injects()) {
+		for (InjectorDecl inject : mixin.injects()) {
 			boolean applies = (mixin.versions().isEmpty() || mixin.versions().contains(version))
 					&& (inject.versions().isEmpty() || inject.versions().contains(version));
 			if (!applies) continue;
 			String where = mixinName + "." + inject.handlerName();
-			if (!"HEAD".equals(inject.at())) {
-				problems.add(where + ": @At(\"" + inject.at() + "\") is not supported; only @At(\"HEAD\") is");
-				continue;
-			}
-			if ((inject.handlerAccess() & Opcodes.ACC_STATIC) != 0) {
-				problems.add(where + ": the handler must not be static");
+			if (!SUPPORTED_POINTS.contains(inject.at().point())) {
+				problems.add(where + ": @At(\"" + inject.at().point() + "\") is not supported");
 				continue;
 			}
 			for (String target : targets) {
@@ -88,7 +89,7 @@ public final class TargetResolver {
 		return targets;
 	}
 
-	private static Optional<ResolvedInject> resolveOne(MixinDecl mixin, InjectDecl inject, String namedOwner, boolean multiTarget,
+	private static Optional<ResolvedInject> resolveOne(MixinDecl mixin, InjectorDecl inject, String namedOwner, boolean multiTarget,
 			String version, VersionMappings mappings, ApkIndex apk, Problems problems) {
 		String where = binary(mixin.className()) + "." + inject.handlerName();
 		String officialOwner = mappings.toOfficialClass(namedOwner);
@@ -100,11 +101,17 @@ public final class TargetResolver {
 		Optional<MemberInfo> found = findTarget(cls.get(), inject.method(), where, namedOwner, version, mappings, problems);
 		if (found.isEmpty()) return Optional.empty();
 		MemberInfo target = found.get();
+		if (target.name().equals("<init>") && inject.at().point().equals("HEAD")) {
+			problems.add(where + ": cannot inject at HEAD of <init> of " + binary(namedOwner)
+					+ "; the object is not constructed there yet, use RETURN or TAIL");
+			return Optional.empty();
+		}
 		String namedDesc = mappings.namedDesc(target.desc());
 		boolean isStatic = (target.access() & Opcodes.ACC_STATIC) != 0;
 		if (!handlerMatches(inject, namedDesc, where, namedOwner, version, problems)) return Optional.empty();
 
-		Optional<CtorKind> ctor = ctorKind(mixin, namedOwner, isStatic, multiTarget);
+		boolean staticHandler = (inject.handlerAccess() & Opcodes.ACC_STATIC) != 0;
+		Optional<CtorKind> ctor = staticHandler ? Optional.of(CtorKind.NONE) : ctorKind(mixin, namedOwner, isStatic, multiTarget);
 		if (ctor.isEmpty()) {
 			String need = isStatic ? "a public no-arg constructor (static target)"
 					: multiTarget ? "a public no-arg or (Object) constructor (several targets)"
@@ -114,7 +121,13 @@ public final class TargetResolver {
 		}
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get()));
+				ctor.get(), inject.kind(), officialAt(inject.at()), staticHandler));
+	}
+
+	/** A point without a target, in patch-time form. */
+	private static AtEntry officialAt(AtDecl at) {
+		return new AtEntry(AtEntry.Point.valueOf(at.point()), null, at.opcode(), at.constant(), at.ordinal(),
+				AtEntry.Shift.valueOf(at.shift()), null, null);
 	}
 
 	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */
@@ -124,21 +137,23 @@ public final class TargetResolver {
 	}
 
 	/**
-	 * The one method of {@code cls} that {@code method} (a named name, optionally with a named descriptor) names; a
-	 * constructor, no match or several matches is a problem.
+	 * The one method of {@code cls} that {@code method} (a named name or {@code <init>}, optionally with a named descriptor)
+	 * names; no match or several matches is a problem.
 	 */
 	private static Optional<MemberInfo> findTarget(ClassInfo cls, String method, String where, String namedOwner, String version,
 			VersionMappings mappings, Problems problems) {
 		String methodName = methodName(method);
 		String methodDesc = method.length() == methodName.length() ? null : method.substring(methodName.length());
-		if (methodName.startsWith("<")) {
-			problems.add(where + ": cannot inject into " + methodName + " of " + binary(namedOwner) + "; only methods are supported");
+		if (methodName.startsWith("<") && !methodName.equals("<init>")) {
+			problems.add(where + ": cannot inject into " + methodName + " of " + binary(namedOwner));
 			return Optional.empty();
 		}
 		List<MemberInfo> candidates = new ArrayList<>();
 		for (MemberInfo m : cls.methods().values()) {
-			if (m.name().startsWith("<")) continue;
-			if (!mappings.namedMethodName(cls.name(), m.name(), m.desc()).equals(methodName)) continue;
+			if (m.name().startsWith("<") != methodName.startsWith("<")) continue;
+			if (m.name().equals("<clinit>")) continue;
+			String named = m.name().startsWith("<") ? m.name() : mappings.namedMethodName(cls.name(), m.name(), m.desc());
+			if (!named.equals(methodName)) continue;
 			if (methodDesc != null && !mappings.namedDesc(m.desc()).equals(methodDesc)) continue;
 			candidates.add(m);
 		}
@@ -157,7 +172,7 @@ public final class TargetResolver {
 	}
 
 	/** Whether the handler takes the target's parameters plus the matching callback and returns void; else a problem. */
-	private static boolean handlerMatches(InjectDecl inject, String targetNamedDesc, String where, String namedOwner,
+	private static boolean handlerMatches(InjectorDecl inject, String targetNamedDesc, String where, String namedOwner,
 			String version, Problems problems) {
 		Type targetType = Type.getMethodType(targetNamedDesc);
 		boolean isVoid = targetType.getReturnType().getSort() == Type.VOID;

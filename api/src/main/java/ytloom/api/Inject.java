@@ -14,6 +14,9 @@ public @interface Inject {
 
 	At at();
 
+	/** Narrows where {@link #at()} looks for matches. */
+	Slice slice() default @Slice;
+
 	/** Whether the handler may call {@link CallbackInfo#cancel()}. */
 	boolean cancellable() default false;
 

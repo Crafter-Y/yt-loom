@@ -1,5 +1,7 @@
 package ytloom.runtime.dex;
 
+import ytloom.api.CallbackInfo;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,5 +66,15 @@ public final class SiteBridges {
 	public static long observeWide(long value, Object self, long pa, double pb, int pc) {
 		record("observeWide", value, pa, pb, pc);
 		return value;
+	}
+
+	public static int plusTen(int v, Object self, boolean c) {
+		record("plusTen", v, c);
+		return v + 10;
+	}
+
+	public static CallbackInfo afterInit(Object self) throws ReflectiveOperationException {
+		record("afterInit", self.getClass().getField("made").get(self));
+		return new CallbackInfo("<init>", false);
 	}
 }

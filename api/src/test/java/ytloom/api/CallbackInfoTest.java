@@ -59,4 +59,12 @@ class CallbackInfoTest {
 		z.setReturnValue(true);
 		assertTrue(z.getReturnValueZ());
 	}
+
+	@Test
+	void returnableStartsWithTheReturnedValueUncancelled() {
+		CallbackInfoReturnable<Integer> ci = new CallbackInfoReturnable<>("volume", true, 3);
+		assertEquals(3, ci.getReturnValue());
+		assertEquals(3, ci.getReturnValueI());
+		assertFalse(ci.isCancelled());
+	}
 }

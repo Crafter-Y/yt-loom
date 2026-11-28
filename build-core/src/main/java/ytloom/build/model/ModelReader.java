@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Reads {@code @Mixin}, {@code @Inject}, {@code @Patch}, {@code @ResourceTransform} and {@code @Option} from compiled
@@ -60,7 +61,9 @@ public final class ModelReader {
 		String method;
 		String name;
 		String description = "";
-		String at;
+		AtDecl at;
+		AtDecl sliceFrom;
+		AtDecl sliceTo;
 		String key = "";
 		String title = "";
 		boolean cancellable;
@@ -87,11 +90,14 @@ public final class ModelReader {
 
 		@Override
 		public AnnotationVisitor visitAnnotation(String key, String descriptor) {
-			if (!key.equals("at")) return null;
+			if (key.equals("at")) return new AtValues(decl -> at = decl);
+			if (!key.equals("slice")) return null;
 			return new AnnotationVisitor(Opcodes.ASM9) {
 				@Override
-				public void visit(String k, Object value) {
-					if (k.equals("value")) at = (String) value;
+				public AnnotationVisitor visitAnnotation(String k, String d) {
+					if (k.equals("from")) return new AtValues(decl -> sliceFrom = decl);
+					if (k.equals("to")) return new AtValues(decl -> sliceTo = decl);
+					return null;
 				}
 			};
 		}
@@ -113,6 +119,45 @@ public final class ModelReader {
 					target.add(value instanceof Type type ? type.getInternalName() : (String) value);
 				}
 			};
+		}
+	}
+
+	/** One {@code @At}; unset attributes keep the annotation's defaults. */
+	private static final class AtValues extends AnnotationVisitor {
+		final Consumer<AtDecl> done;
+		String point;
+		String target;
+		int opcode;
+		String constant;
+		int ordinal = -1;
+		String shift = "BEFORE";
+
+		AtValues(Consumer<AtDecl> done) {
+			super(Opcodes.ASM9);
+			this.done = done;
+		}
+
+		@Override
+		public void visit(String key, Object value) {
+			switch (key) {
+				case "value" -> point = (String) value;
+				case "target" -> target = ((String) value).isEmpty() ? null : (String) value;
+				case "opcode" -> opcode = (Integer) value;
+				case "constant" -> constant = ((String) value).isEmpty() ? null : (String) value;
+				case "ordinal" -> ordinal = (Integer) value;
+				default -> {
+				}
+			}
+		}
+
+		@Override
+		public void visitEnum(String key, String descriptor, String value) {
+			if (key.equals("shift")) shift = value;
+		}
+
+		@Override
+		public void visitEnd() {
+			done.accept(new AtDecl(point, target, opcode, constant, ordinal, shift));
 		}
 	}
 
@@ -149,7 +194,7 @@ public final class ModelReader {
 		Values mixin;
 		Values patch;
 		boolean transform;
-		final List<InjectDecl> injects = new ArrayList<>();
+		final List<InjectorDecl> injects = new ArrayList<>();
 		final Set<String> publicCtors = new LinkedHashSet<>();
 		final Map<String, OptionField> options = new LinkedHashMap<>();
 
@@ -189,11 +234,14 @@ public final class ModelReader {
 			if (methodName.equals("<clinit>")) return new InitializerReader();
 			return new MethodVisitor(Opcodes.ASM9) {
 				Values inject;
+				InjectorKind kind;
 				String cancelCall;
 
 				@Override
 				public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
-					if (!annotation.equals(ApiNames.INJECT_DESC)) return null;
+					InjectorKind k = ApiNames.INJECTORS.get(annotation);
+					if (k == null) return null;
+					kind = k;
 					return inject = new Values();
 				}
 
@@ -205,8 +253,10 @@ public final class ModelReader {
 				@Override
 				public void visitEnd() {
 					if (inject == null) return;
-					injects.add(new InjectDecl(methodName, descriptor, access, inject.method, inject.at,
-							inject.cancellable, List.copyOf(inject.versions), cancelCall));
+					injects.add(new InjectorDecl(methodName, descriptor, access, kind, inject.method,
+							inject.at != null ? inject.at : AtDecl.HEAD, inject.sliceFrom != null ? inject.sliceFrom : AtDecl.HEAD,
+							inject.sliceTo != null ? inject.sliceTo : AtDecl.TAIL, inject.cancellable, List.copyOf(inject.versions),
+							cancelCall, -1, null, List.of()));
 				}
 			};
 		}

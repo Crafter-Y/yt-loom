@@ -11,5 +11,5 @@ import java.util.Set;
  * @param publicCtorDescs descriptors of the mixin's public constructors
  */
 public record MixinDecl(String className, List<String> targetClasses, List<String> targetStrings, List<String> versions,
-		List<InjectDecl> injects, Set<String> publicCtorDescs) {
+		List<InjectorDecl> injects, Set<String> publicCtorDescs) {
 }

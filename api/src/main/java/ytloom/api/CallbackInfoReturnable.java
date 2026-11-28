@@ -11,6 +11,12 @@ public class CallbackInfoReturnable<R> extends CallbackInfo {
 		super(id, cancellable);
 	}
 
+	/** At a return: starts with the value being returned, not cancelled. */
+	public CallbackInfoReturnable(String id, boolean cancellable, R returnValue) {
+		super(id, cancellable);
+		this.returnValue = returnValue;
+	}
+
 	public void setReturnValue(R value) {
 		cancel();
 		returnValue = value;

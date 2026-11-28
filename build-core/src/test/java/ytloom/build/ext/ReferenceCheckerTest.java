@@ -2,8 +2,10 @@ package ytloom.build.ext;
 
 import org.junit.jupiter.api.Test;
 import ytloom.build.apk.ApkIndex;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.resolve.CtorKind;
 import ytloom.build.resolve.ResolvedInject;
+import ytloom.runtime.sites.AtEntry;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 
@@ -63,7 +65,8 @@ class ReferenceCheckerTest {
 	void loomFieldsAreExempt() {
 		ProjectPrefix prefix = ProjectPrefix.of("g", "n");
 		var inject = new ResolvedInject("t/M", "onNop", "(Lytloom/api/CallbackInfo;)V", "com/example/Player",
-				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG);
+				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG, InjectorKind.INJECT,
+				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), false);
 		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix).classFile();
 		assertEquals(List.of(), ReferenceChecker.check(Map.of("t/M$LoomBridge", bridge), NAMED_JAR,
 				ExtensionRemapperTest.mappings("1.1.0"), ApkIndex.read(World.get().apks().get("1.1.0"))));

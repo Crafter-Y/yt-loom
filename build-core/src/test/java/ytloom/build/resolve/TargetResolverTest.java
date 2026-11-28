@@ -9,6 +9,7 @@ import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ModelReader;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
+import ytloom.runtime.sites.AtEntry;
 import ytloom.testing.FixtureWorld;
 
 import java.nio.file.Path;
@@ -159,24 +160,32 @@ class TargetResolverTest {
 	}
 
 	@Test
-	void staticHandlerFails() {
-		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+	void staticHandlerResolvesWithoutInstance() {
+		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) static void onNop(CallbackInfo ci) {}");
-		assertTrue(problemsOf(m, "1.0.0").contains("static"));
+		Problems problems = new Problems();
+		ResolvedInject r = resolve(m, "1.0.0", problems).get(0);
+		problems.throwIfAny();
+		assertTrue(r.staticHandler());
 	}
 
 	@Test
-	void constructorTargetFails() {
+	void headInjectInConstructorIsError() {
 		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
 				+ "@Inject(method = \"<init>\", at = @At(\"HEAD\")) void onInit(CallbackInfo ci) {}");
-		assertTrue(problemsOf(m, "1.0.0").contains("<init>"));
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("<init>") && problems.contains("HEAD"), problems);
 	}
 
 	@Test
-	void onlyHeadIsSupported() {
+	void returnInjectInConstructorResolves() {
 		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
-				+ "@Inject(method = \"nop\", at = @At(\"RETURN\")) void onNop(CallbackInfo ci) {}");
-		assertTrue(problemsOf(m, "1.0.0").contains("RETURN"));
+				+ "@Inject(method = \"<init>\", at = @At(\"RETURN\")) void onInit(CallbackInfo ci) {}");
+		Problems problems = new Problems();
+		ResolvedInject r = resolve(m, "1.1.0", problems).get(0);
+		problems.throwIfAny();
+		assertEquals("<init>", r.officialName());
+		assertEquals(AtEntry.Point.RETURN, r.at().point());
 	}
 
 	@Test

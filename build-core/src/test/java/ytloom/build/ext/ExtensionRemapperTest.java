@@ -9,8 +9,10 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import ytloom.build.mappings.VersionMappings;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.resolve.CtorKind;
 import ytloom.build.resolve.ResolvedInject;
+import ytloom.runtime.sites.AtEntry;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 import ytloom.testing.FixtureWorld;
@@ -83,13 +85,14 @@ class ExtensionRemapperTest {
 	void remapsBridgeFieldOwnerOnly() {
 		ProjectPrefix prefix = ProjectPrefix.of("g", "n");
 		ResolvedInject inject = new ResolvedInject("t/M", "onNop", "(Lytloom/api/CallbackInfo;)V", "com/example/Player",
-				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG);
+				"nop", "()V", "c", "g", "()V", false, false, CtorKind.NO_ARG, InjectorKind.INJECT,
+				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), false);
 		byte[] bridge = BridgeGenerator.generate("t/M", List.of(inject), prefix).classFile();
 		Map<String, byte[]> official = ExtensionRemapper.remap(Map.of("t/M$LoomBridge", bridge), mappings("1.1.0"),
 				World.get().namedJar(), null);
 		FieldInsnNode get = insns(official.get("t/M$LoomBridge")).stream()
 				.filter(i -> i instanceof FieldInsnNode).map(i -> (FieldInsnNode) i).findFirst().orElseThrow();
 		assertEquals("c", get.owner);
-		assertEquals(FieldNames.mixinField(prefix, "t/M"), get.name);
+		assertEquals(FieldNames.mixinField(prefix, "t/M", false), get.name);
 	}
 }

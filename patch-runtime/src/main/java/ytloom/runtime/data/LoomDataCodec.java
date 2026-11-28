@@ -1,5 +1,7 @@
 package ytloom.runtime.data;
 
+import ytloom.runtime.sites.AtEntry;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
@@ -137,7 +139,8 @@ public final class LoomDataCodec {
 	}
 
 	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
-	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType"
+	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption",
+	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null
 
 	public static void writeVersion(VersionData data, Writer out) throws IOException {
 		line(out, List.of("version", data.version()));
@@ -149,8 +152,12 @@ public final class LoomDataCodec {
 			line(out, List.of("field", f.patchId(), f.owner(), f.name(), f.type(), flag(f.isStatic())));
 		}
 		for (InjectEntry i : data.injects()) {
-			line(out, List.of("inject", i.patchId(), i.owner(), i.name(), i.desc(), flag(i.isStatic()), flag(i.cancellable()),
-					i.bridgeOwner(), i.bridgeName(), i.bridgeDesc(), i.callbackType()));
+			List<String> fields = nullable("inject", i.patchId(), i.owner(), i.name(), i.desc(), flag(i.isStatic()),
+					flag(i.cancellable()), i.bridgeOwner(), i.bridgeName(), i.bridgeDesc(), i.callbackType(), i.kind());
+			addAt(fields, i.at());
+			fields.add(Integer.toString(i.argIndex()));
+			fields.add(i.ifOption());
+			line(out, fields);
 		}
 		out.flush();
 	}
@@ -177,7 +184,7 @@ public final class LoomDataCodec {
 					break;
 				case "inject":
 					injects.add(new InjectEntry(r.next(), r.next(), r.next(), r.next(), r.flag(), r.flag(),
-							r.next(), r.next(), r.next(), r.next()));
+							r.next(), r.next(), r.next(), r.next(), r.next(), readAt(r), Integer.parseInt(r.next()), r.next()));
 					break;
 				default:
 					throw r.unknown();
@@ -185,6 +192,24 @@ public final class LoomDataCodec {
 		}
 		if (version == null) throw new IOException("version record missing");
 		return new VersionData(version, fingerprint, access, fields, injects);
+	}
+
+	private static void addAt(List<String> fields, AtEntry at) {
+		if (at == null) {
+			fields.add(null);
+			return;
+		}
+		fields.addAll(nullable(at.point().name(), at.target(), Integer.toString(at.opcode()), at.constant(),
+				Integer.toString(at.ordinal()), at.shift().name()));
+		addAt(fields, at.sliceFrom());
+		addAt(fields, at.sliceTo());
+	}
+
+	private static AtEntry readAt(Record r) throws IOException {
+		String point = r.next();
+		if (point == null) return null;
+		return new AtEntry(AtEntry.Point.valueOf(point), r.next(), Integer.parseInt(r.next()), r.next(), Integer.parseInt(r.next()),
+				AtEntry.Shift.valueOf(r.next()), readAt(r), readAt(r));
 	}
 
 	private static List<String> nullable(String... fields) {

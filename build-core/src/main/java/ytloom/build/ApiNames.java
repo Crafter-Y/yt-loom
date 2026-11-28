@@ -1,5 +1,9 @@
 package ytloom.build;
 
+import ytloom.build.model.InjectorKind;
+
+import java.util.Map;
+
 /** Names of yt-loom's api types as the build sees them in class files, before relocation. */
 public final class ApiNames {
 	public static final String PACKAGE = "ytloom/api/";
@@ -15,6 +19,9 @@ public final class ApiNames {
 	public static final String PATCH_DESC = "Lytloom/api/Patch;";
 	public static final String TRANSFORM_DESC = "Lytloom/api/res/ResourceTransform;";
 	public static final String OPTION_DESC = "Lytloom/api/Option;";
+
+	/** Injector annotation descriptors and their kinds. */
+	public static final Map<String, InjectorKind> INJECTORS = Map.of(INJECT_DESC, InjectorKind.INJECT);
 
 	private ApiNames() {
 	}

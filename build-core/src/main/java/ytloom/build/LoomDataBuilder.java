@@ -20,7 +20,7 @@ import ytloom.build.ext.ReferenceChecker;
 import ytloom.build.ext.Relocator;
 import ytloom.build.fingerprint.FingerprintGenerator;
 import ytloom.build.mappings.VersionMappings;
-import ytloom.build.model.InjectDecl;
+import ytloom.build.model.InjectorDecl;
 import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ModelReader;
 import ytloom.build.model.OptionDecl;
@@ -136,7 +136,7 @@ public final class LoomDataBuilder {
 		Map<String, List<String>> versionsOfMixin = new HashMap<>();
 		for (MixinDecl mixin : model.mixins()) {
 			Set<String> applies = new LinkedHashSet<>();
-			for (InjectDecl inject : mixin.injects()) {
+			for (InjectorDecl inject : mixin.injects()) {
 				applies.addAll(TargetResolver.effectiveVersions(mixin, inject, input.versions(), general));
 			}
 			versionsOfMixin.put(mixin.className(), input.versions().stream().filter(applies::contains).toList());
@@ -285,8 +285,10 @@ public final class LoomDataBuilder {
 		for (BridgeMethod bridge : bridges) {
 			ResolvedInject r = bridge.inject();
 			String patchId = patchOfMixin.get(r.mixin());
-			fields.add(new FieldEntry(patchId, "L" + r.officialOwner() + ";", FieldNames.mixinField(prefix, r.mixin()),
-					"L" + r.mixin() + ";", r.isStatic()));
+			if (!r.staticHandler()) {
+				fields.add(new FieldEntry(patchId, "L" + r.officialOwner() + ";", FieldNames.mixinField(prefix, r.mixin(), r.isStatic()),
+						"L" + r.mixin() + ";", r.isStatic()));
+			}
 			injects.add(injectEntry(patchId, bridge, mappings));
 		}
 		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects), dex);
@@ -296,9 +298,10 @@ public final class LoomDataBuilder {
 	private InjectEntry injectEntry(String patchId, BridgeMethod bridge, VersionMappings mappings) {
 		ResolvedInject r = bridge.inject();
 		String bridgeDesc = mappings.officialDesc(bridge.namedDesc().replace("L" + ApiNames.PACKAGE, "L" + prefix.api()));
-		String callbackType = Type.getMethodType(bridgeDesc).getReturnType().getDescriptor();
+		boolean voidTarget = Type.getMethodType(r.namedDesc()).getReturnType().getSort() == Type.VOID;
+		String callbackType = "L" + ApiNames.callback(voidTarget).replace(ApiNames.PACKAGE, prefix.api()) + ";";
 		return new InjectEntry(patchId, "L" + r.officialOwner() + ";", r.officialName(), r.officialDesc(), r.isStatic(),
-				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType);
+				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), -1, null);
 	}
 
 	/** Fails with the general problems first, then each version's under an "In V:" heading. */

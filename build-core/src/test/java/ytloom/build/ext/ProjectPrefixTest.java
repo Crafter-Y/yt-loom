@@ -17,6 +17,6 @@ class ProjectPrefixTest {
 	void mixinFieldCarriesProjectId() {
 		ProjectPrefix prefix = ProjectPrefix.of("com.example", "hide-ads");
 
-		assertEquals("$loom$com_example_hide_ads$a_b_M_Inner", FieldNames.mixinField(prefix, "a/b/M$Inner"));
+		assertEquals("$loom$com_example_hide_ads$a_b_M_Inner", FieldNames.mixinField(prefix, "a/b/M$Inner", false));
 	}
 }

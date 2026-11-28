@@ -1,8 +1,10 @@
 package ytloom.runtime.data;
 
+import ytloom.runtime.sites.AtEntry;
+
 import java.util.Objects;
 
-/** One bridge call inserted at the entry of a target method. Types are dex types, descriptors dex form. */
+/** One injector applied to a target method. Types are dex types, descriptors dex form. */
 public final class InjectEntry {
 	private final String patchId;
 	private final String owner;
@@ -14,9 +16,22 @@ public final class InjectEntry {
 	private final String bridgeName;
 	private final String bridgeDesc;
 	private final String callbackType;
+	private final String kind;
+	private final AtEntry at;
+	private final int argIndex;
+	private final String ifOption;
 
+	/** An {@code @Inject} at method entry. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType) {
+		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, "INJECT",
+				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null);
+	}
+
+	/** {@code kind}: the injector annotation's name in upper snake case, e.g. {@code MODIFY_ARG}. */
+	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
+			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
+			String ifOption) {
 		this.patchId = patchId;
 		this.owner = owner;
 		this.name = name;
@@ -27,6 +42,10 @@ public final class InjectEntry {
 		this.bridgeName = bridgeName;
 		this.bridgeDesc = bridgeDesc;
 		this.callbackType = callbackType;
+		this.kind = kind;
+		this.at = at;
+		this.argIndex = argIndex;
+		this.ifOption = ifOption;
 	}
 
 	public String patchId() {
@@ -73,23 +92,43 @@ public final class InjectEntry {
 		return callbackType;
 	}
 
+	public String kind() {
+		return kind;
+	}
+
+	public AtEntry at() {
+		return at;
+	}
+
+	/** {@code @ModifyArg}'s argument index; -1 otherwise. */
+	public int argIndex() {
+		return argIndex;
+	}
+
+	/** The boolean option that must be on for this inject, or null. */
+	public String ifOption() {
+		return ifOption;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (!(o instanceof InjectEntry)) return false;
 		InjectEntry i = (InjectEntry) o;
 		return patchId.equals(i.patchId) && owner.equals(i.owner) && name.equals(i.name) && desc.equals(i.desc)
 				&& isStatic == i.isStatic && cancellable == i.cancellable && bridgeOwner.equals(i.bridgeOwner)
-				&& bridgeName.equals(i.bridgeName) && bridgeDesc.equals(i.bridgeDesc) && callbackType.equals(i.callbackType);
+				&& bridgeName.equals(i.bridgeName) && bridgeDesc.equals(i.bridgeDesc) && callbackType.equals(i.callbackType)
+				&& kind.equals(i.kind) && at.equals(i.at) && argIndex == i.argIndex && Objects.equals(ifOption, i.ifOption);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType);
+		return Objects.hash(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, kind, at,
+				argIndex, ifOption);
 	}
 
 	@Override
 	public String toString() {
-		return "InjectEntry[" + patchId + ", " + owner + "->" + name + desc + " -> " + bridgeOwner + "->" + bridgeName
+		return "InjectEntry[" + kind + " " + at + ", " + patchId + ", " + owner + "->" + name + desc + " -> " + bridgeOwner + "->" + bridgeName
 				+ bridgeDesc + (cancellable ? ", cancellable" : "") + "]";
 	}
 }

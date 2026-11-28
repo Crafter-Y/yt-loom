@@ -35,14 +35,37 @@ class ModelReaderTest {
 		assertEquals(List.of("class_9"), mixin.targetStrings());
 		assertEquals(List.of("1.0.0"), mixin.versions());
 		assertEquals(Set.of("(Lcom/example/Player;)V", "()V"), mixin.publicCtorDescs());
-		InjectDecl inject = mixin.injects().get(0);
+		InjectorDecl inject = mixin.injects().get(0);
 		assertEquals("onPlay", inject.handlerName());
 		assertEquals("(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", inject.handlerDesc());
 		assertTrue((inject.handlerAccess() & Opcodes.ACC_PRIVATE) != 0);
 		assertEquals("play", inject.method());
-		assertEquals("HEAD", inject.at());
+		assertEquals(InjectorKind.INJECT, inject.kind());
+		assertEquals("HEAD", inject.at().point());
 		assertTrue(inject.cancellable());
 		assertEquals(List.of("1.1.0"), inject.versions());
+	}
+
+	@Test
+	void readsAtAttributesAndSlice() {
+		Path dir = Compiled.toDir(Path.of("build/model-test/at"), Map.of(
+				"m.M", "package m;\n"
+						+ "import ytloom.api.*;\n"
+						+ "import com.example.*;\n"
+						+ "@Mixin(Player.class)\n"
+						+ "public class M {\n"
+						+ "\t@Inject(method = \"play\", at = @At(value = \"FIELD\", target = \"Lcom/example/Player;lastPlayed:Lcom/example/Video;\",\n"
+						+ "\t\topcode = At.GETSTATIC, constant = \"5\", ordinal = 2, shift = At.Shift.AFTER),\n"
+						+ "\t\tslice = @Slice(from = @At(value = \"INVOKE\", target = \"Lcom/example/Video;isAd()Z\")))\n"
+						+ "\tstatic void onPlay(Video v, CallbackInfo ci) {}\n"
+						+ "}\n"),
+				World.get().namedJar());
+
+		InjectorDecl inject = ModelReader.read(List.of(dir)).mixins().get(0).injects().get(0);
+		assertEquals(new AtDecl("FIELD", "Lcom/example/Player;lastPlayed:Lcom/example/Video;", 178, "5", 2, "AFTER"), inject.at());
+		assertEquals(new AtDecl("INVOKE", "Lcom/example/Video;isAd()Z", 0, null, -1, "BEFORE"), inject.sliceFrom());
+		assertEquals(new AtDecl("TAIL", null, 0, null, -1, "BEFORE"), inject.sliceTo());
+		assertTrue((inject.handlerAccess() & Opcodes.ACC_STATIC) != 0);
 	}
 
 	@Test

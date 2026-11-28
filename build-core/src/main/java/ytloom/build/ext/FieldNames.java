@@ -7,8 +7,8 @@ public final class FieldNames {
 	private FieldNames() {
 	}
 
-	/** The field holding a mixin's instance on its target: {@code $loom$<id>$<mixin, / and $ as _>}. */
-	public static String mixinField(ProjectPrefix prefix, String mixinInternalName) {
-		return PREFIX + prefix.id() + "$" + mixinInternalName.replace('/', '_').replace('$', '_');
+	/** The field holding a mixin's instance on its target: {@code $loom$<id>$<mixin, / and $ as _>}, plus {@code $s} when static. */
+	public static String mixinField(ProjectPrefix prefix, String mixinInternalName, boolean isStatic) {
+		return PREFIX + prefix.id() + "$" + mixinInternalName.replace('/', '_').replace('$', '_') + (isStatic ? "$s" : "");
 	}
 }

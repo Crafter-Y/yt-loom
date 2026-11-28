@@ -8,7 +8,9 @@ import org.objectweb.asm.Opcodes;
 import ytloom.api.CallbackInfo;
 import ytloom.api.CallbackInfoReturnable;
 import ytloom.build.resolve.CtorKind;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.resolve.ResolvedInject;
+import ytloom.runtime.sites.AtEntry;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
 
@@ -39,14 +41,17 @@ class BridgeGeneratorTest {
 		return play(ctor, false);
 	}
 
+	static final AtEntry HEAD = new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null);
+	static final AtEntry RETURN = new AtEntry(AtEntry.Point.RETURN, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null);
+
 	static ResolvedInject play(CtorKind ctor, boolean cancellable) {
 		return new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", "com/example/Player",
-				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, cancellable, ctor);
+				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, cancellable, ctor, InjectorKind.INJECT, HEAD, false);
 	}
 
 	static ResolvedInject create() {
 		return new ResolvedInject("t/M", "onCreate", "(Lytloom/api/CallbackInfoReturnable;)V", "com/example/Player",
-				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG);
+				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG, InjectorKind.INJECT, HEAD, false);
 	}
 
 	/** Named fixture classes, the mixin and its bridge, with the mixin field added to Player. */
@@ -70,7 +75,7 @@ class BridgeGeneratorTest {
 		classes.put(bridge.name(), bridge.classFile());
 		boolean anyStatic = injects.stream().anyMatch(ResolvedInject::isStatic);
 		boolean anyInstance = injects.stream().anyMatch(i -> !i.isStatic());
-		classes.put("com/example/Player", addField(classes.get("com/example/Player"), FieldNames.mixinField(PREFIX, "t/M"), anyStatic, anyInstance));
+		classes.put("com/example/Player", addField(classes.get("com/example/Player"), anyStatic, anyInstance));
 		return new ClassLoader(BridgeGeneratorTest.class.getClassLoader()) {
 			@Override
 			protected Class<?> findClass(String name) throws ClassNotFoundException {
@@ -81,14 +86,16 @@ class BridgeGeneratorTest {
 		};
 	}
 
-	/** Adds the mixin field as the patch would (public; static and/or instance). */
-	static byte[] addField(byte[] cls, String name, boolean asStatic, boolean asInstance) {
+	/** Adds the mixin fields as the patch would (public; static and/or instance). */
+	static byte[] addField(byte[] cls, boolean asStatic, boolean asInstance) {
 		ClassWriter writer = new ClassWriter(0);
 		new ClassReader(cls).accept(new ClassVisitor(Opcodes.ASM9, writer) {
 			@Override
 			public void visitEnd() {
-				if (asInstance) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_VOLATILE, name, "Lt/M;", null, null).visitEnd();
-				if (asStatic) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_VOLATILE, name, "Lt/M;", null, null).visitEnd();
+				if (asInstance) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_VOLATILE, FieldNames.mixinField(PREFIX, "t/M", false),
+						"Lt/M;", null, null).visitEnd();
+				if (asStatic) visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_VOLATILE,
+						FieldNames.mixinField(PREFIX, "t/M", true), "Lt/M;", null, null).visitEnd();
 				super.visitEnd();
 			}
 		}, 0);
@@ -200,5 +207,46 @@ class BridgeGeneratorTest {
 		assertEquals(3, seen.size());
 		assertSame(seen.get(0), seen.get(1), "the outer call must use the instance the inner call stored");
 		assertSame(seen.get(0), seen.get(2));
+	}
+
+	@Test
+	void holderFieldsOfStaticAndInstanceTargetDiffer() throws Exception {
+		ClassLoader loader = load(false, true, List.of(play(CtorKind.TARGET), create()), new ArrayList<>());
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
+		call(loader, "inject$0", player, video);
+		call(loader, "inject$1");
+		assertEquals(2, field(loader, "created"), "one instance for the object, one for the class");
+	}
+
+	@Test
+	void staticHandlerNeedsNoInstance() throws Exception {
+		String source = MIXIN.replace("HANDLER_ACCESS void onPlay(Video v, CallbackInfo ci) { seen = v; lastThis = this; }",
+				"static void onPlay(Video v, CallbackInfo ci) { seen = v; }");
+		ResolvedInject inject = new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V",
+				"com/example/Player", "play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, false, CtorKind.NONE,
+				InjectorKind.INJECT, HEAD, true);
+		ClassLoader loader = load(source, true, List.of(inject), new ArrayList<>());
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
+		call(loader, "inject$0", player, video);
+		assertSame(video, field(loader, "seen"));
+		assertEquals(0, field(loader, "created"));
+	}
+
+	@Test
+	void returnBridgeHandsValueAndTakesReplacement() throws Exception {
+		String source = MIXIN.replace("HANDLER_ACCESS ", "").replace("lastThis = this; }\n}\n", "lastThis = this; }\n"
+				+ "\t@Inject(method = \"volume\", at = @At(\"RETURN\"), cancellable = true) void onVolume(CallbackInfoReturnable<Integer> ci) {"
+				+ " seen = ci.getReturnValue(); if (ci.getReturnValue() == 3) ci.setReturnValue(7); }\n}\n");
+		ResolvedInject inject = new ResolvedInject("t/M", "onVolume", "(Lytloom/api/CallbackInfoReturnable;)V", "com/example/Player",
+				"volume", "()I", "a", "d", "()I", false, true, CtorKind.TARGET, InjectorKind.INJECT, RETURN, false);
+		List<BridgeMethod> out = new ArrayList<>();
+		ClassLoader loader = load(source, true, List.of(inject), out);
+		assertEquals("(ILcom/example/Player;)I", out.get(0).namedDesc());
+		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
+		assertEquals(7, call(loader, "inject$0", 3, player));
+		assertEquals(3, field(loader, "seen"));
+		assertEquals(5, call(loader, "inject$0", 5, player));
 	}
 }
