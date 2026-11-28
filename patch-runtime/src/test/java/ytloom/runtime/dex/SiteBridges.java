@@ -73,6 +73,11 @@ public final class SiteBridges {
 		return new CallbackInfo("steps", false);
 	}
 
+	public static StringBuilder build(String s, Object self, int n) {
+		record("build", s, n);
+		return new StringBuilder("y");
+	}
+
 	public static int plusTen(int v, Object self, boolean c) {
 		record("plusTen", v, c);
 		return v + 10;

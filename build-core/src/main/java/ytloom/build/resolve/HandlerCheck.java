@@ -98,7 +98,10 @@ final class HandlerCheck {
 
 	/** {@code R handler(site values…[, Operation<R>][, target parameters…])}; a condition returns boolean around a void site. */
 	private boolean wrap(Type target, Type handler, AtEntry at, SiteCall site) {
-		if (at.point() != AtEntry.Point.INVOKE && at.point() != AtEntry.Point.FIELD) return fail(inject.kind() + " needs @At(\"INVOKE\") or @At(\"FIELD\")");
+		boolean construction = at.point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.WRAP_WITH_CONDITION;
+		if (at.point() != AtEntry.Point.INVOKE && at.point() != AtEntry.Point.FIELD && !construction) {
+			return fail(inject.kind() + " needs @At(\"INVOKE\"), @At(\"FIELD\")" + (inject.kind() == InjectorKind.WRAP_WITH_CONDITION ? "" : " or @At(\"NEW\")"));
+		}
 		List<Type> values = new ArrayList<>(site.values());
 		Type result = site.result();
 		Type returns = result;

@@ -71,6 +71,13 @@ public final class InjectApplier {
 					SiteEdits.passValueAfter(frame, init, register(frame, site), valueType(bridge), bridge);
 					break;
 				}
+				case "WRAP_OPERATION NEW":
+				case "REDIRECT NEW": {
+					int init = SiteMatcher.constructorCall(frame.code().getInstructions(), site);
+					if (init < 0) throw new LoomPatchException(describe(inject) + ": the object made at " + site + " is copied before construction");
+					SiteEdits.replaceConstruction(frame, site, init, bridge);
+					break;
+				}
 				case "MODIFY_EXPRESSION_VALUE CONSTANT":
 					SiteEdits.passValueAfter(frame, site, register(frame, site), valueType(bridge), bridge);
 					break;

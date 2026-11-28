@@ -91,7 +91,34 @@ final class SiteResolver {
 		if (named == null || sites.isEmpty()) return null;
 		List<Instruction> insns = new ArrayList<>();
 		apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation().getInstructions().forEach(insns::add);
-		return new SiteCall(named[0], named[1], named[2], insns.get(sites.get(0)).getOpcode());
+		Instruction first = insns.get(sites.get(0));
+		if (first.getOpcode() == Opcode.NEW_INSTANCE) {
+			int init = SiteMatcher.constructorCall(insns, sites.get(0));
+			if (init < 0) return new SiteCall(named[0], named[1], named[2], first.getOpcode());
+			String desc = mappings.namedDesc(constructorDesc(insns.get(init)));
+			return new SiteCall(named[0], "<init>", desc, first.getOpcode());
+		}
+		return new SiteCall(named[0], named[1], named[2], first.getOpcode());
+	}
+
+	/** Whether every selected construction calls the same constructor. */
+	boolean sameConstructor(MemberInfo target, List<Integer> sites) {
+		List<Instruction> insns = new ArrayList<>();
+		apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation().getInstructions().forEach(insns::add);
+		String desc = null;
+		for (int site : sites) {
+			int init = SiteMatcher.constructorCall(insns, site);
+			if (init < 0) return false;
+			String d = constructorDesc(insns.get(init));
+			if (desc != null && !desc.equals(d)) return false;
+			desc = d;
+		}
+		return true;
+	}
+
+	private static String constructorDesc(Instruction init) {
+		MethodReference ref = (MethodReference) ((ReferenceInstruction) init).getReference();
+		return "(" + String.join("", ref.getParameterTypes()) + ")V";
 	}
 
 	/** The sites {@code at} selects in the target, after checking them; empty after a problem. */

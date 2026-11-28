@@ -48,6 +48,28 @@ public final class SiteEdits {
 		replace(f.code(), index, code);
 	}
 
+	/** Lets the bridge build the object: {@code new-instance} becomes a nop, {@code <init>} a bridge call whose result takes its register. */
+	public static void replaceConstruction(MethodFrame f, int newIndex, int initIndex, MethodReference bridge) {
+		BuilderInstruction init = f.code().getInstructions().get(initIndex);
+		MethodReference constructor = (MethodReference) ((ReferenceInstruction) init).getReference();
+		int[] registers = registers(init);
+		int object = registers[0];
+		int start = f.bodyStart();
+		int s = f.scratchBelowParams(Math.max(1, registers.length - 1));
+		int shift = f.bodyStart() - start;
+		List<BuilderInstruction> code = new ArrayList<>();
+		int offset = 0;
+		for (CharSequence type : constructor.getParameterTypes()) {
+			code.add(move(type.toString(), s + offset, registers[1 + offset]));
+			offset += width(type.toString());
+		}
+		int from = registers.length > 1 ? s : f.paramStart();
+		code.add(callBridge(f, bridge, from));
+		code.add(moveResult("L", object));
+		replace(f.code(), initIndex + shift, code);
+		f.code().replaceInstruction(newIndex + shift, new BuilderInstruction10x(Opcode.NOP));
+	}
+
 	/** Replaces a field access with a bridge call taking the object (instance fields) and, for puts, the value. */
 	public static void replaceFieldAccess(MethodFrame f, int index, MethodReference bridge) {
 		BuilderInstruction site = f.code().getInstructions().get(index);

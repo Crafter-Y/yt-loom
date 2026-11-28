@@ -6,10 +6,15 @@ import org.objectweb.asm.Type;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The call or field access an {@code @At} selects, in compile names, and the dex opcode of its sites. */
+/** The call, field access or construction an {@code @At} selects, in compile names, and the dex opcode of its sites. */
 public record SiteCall(String owner, String name, String desc, Opcode opcode) {
 	public boolean isField() {
 		return !desc.startsWith("(");
+	}
+
+	/** A NEW site: {@code desc} is the constructor's. */
+	public boolean isConstruction() {
+		return opcode == Opcode.NEW_INSTANCE;
 	}
 
 	public boolean isStatic() {
@@ -28,6 +33,7 @@ public record SiteCall(String owner, String name, String desc, Opcode opcode) {
 	/** The call's receiver (unless static) and arguments, or the field's object (unless static) and written value. */
 	public List<Type> values() {
 		List<Type> values = new ArrayList<>();
+		if (isConstruction()) return List.of(Type.getArgumentTypes(desc));
 		if (!isStatic()) values.add(Type.getObjectType(owner));
 		if (!isField()) values.addAll(List.of(Type.getArgumentTypes(desc)));
 		else if (!isGet()) values.add(Type.getType(desc));
@@ -36,6 +42,7 @@ public record SiteCall(String owner, String name, String desc, Opcode opcode) {
 
 	/** What the site leaves: the call's result, the field's value, or nothing for a write. */
 	public Type result() {
+		if (isConstruction()) return Type.getObjectType(owner);
 		if (isField()) return isGet() ? Type.getType(desc) : Type.VOID_TYPE;
 		return Type.getReturnType(desc);
 	}

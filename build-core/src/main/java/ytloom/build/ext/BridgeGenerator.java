@@ -184,13 +184,23 @@ public final class BridgeGenerator {
 
 	/** Performs the selected call or field access with the bridge's leading parameters; leaves any result on the stack. */
 	private static void emitSite(MethodVisitor mv, SiteCall site, List<Type> values) {
+		emitSiteStart(mv, site);
 		loadAll(mv, values, 0);
 		emitSiteOp(mv, site);
 	}
 
-	/** The call or field access itself, with its operands on the stack. */
+	/** A construction starts with {@code new; dup} before its arguments; other sites start with their operands. */
+	static void emitSiteStart(MethodVisitor mv, SiteCall site) {
+		if (!site.isConstruction()) return;
+		mv.visitTypeInsn(Opcodes.NEW, site.owner());
+		mv.visitInsn(Opcodes.DUP);
+	}
+
+	/** The call, field access or constructor call itself, with its operands on the stack. */
 	static void emitSiteOp(MethodVisitor mv, SiteCall site) {
-		if (site.isField()) {
+		if (site.isConstruction()) {
+			mv.visitMethodInsn(Opcodes.INVOKESPECIAL, site.owner(), "<init>", site.desc(), false);
+		} else if (site.isField()) {
 			int opcode = site.isGet() ? (site.isStatic() ? Opcodes.GETSTATIC : Opcodes.GETFIELD)
 					: (site.isStatic() ? Opcodes.PUTSTATIC : Opcodes.PUTFIELD);
 			mv.visitFieldInsn(opcode, site.owner(), site.name(), site.desc());

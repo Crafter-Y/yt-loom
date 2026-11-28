@@ -86,6 +86,7 @@ public final class OperationGenerator {
 		MethodVisitor call = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_VARARGS, "call", "([Ljava/lang/Object;)Ljava/lang/Object;", null, null);
 		call.visitCode();
 		List<Type> values = site.values();
+		BridgeGenerator.emitSiteStart(call, site);
 		for (int i = 0; i < values.size(); i++) {
 			call.visitVarInsn(Opcodes.ALOAD, 1);
 			call.visitLdcInsn(i);

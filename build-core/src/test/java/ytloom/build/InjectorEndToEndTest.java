@@ -207,4 +207,23 @@ class InjectorEndToEndTest {
 		assertEquals(42, p.call(p.create("a"), "d"));
 		assertEquals(1, p.get("t.M", "calls"));
 	}
+
+	static final String NEW_VIDEO = "at = @At(value = \"NEW\", target = \"com/example/Video\")";
+
+	@Test
+	void redirectNewReturnsOtherInstance() throws Exception {
+		Patched p = patched("\tpublic static Object made;\n"
+				+ "\t@Redirect(method = \"render\", " + NEW_VIDEO + ") Video make() { made = new Video(); return (Video) made; }\n", "1.0.0");
+		render(p);
+		assertSame(p.get("t.M", "made"), p.get("a", "a"));
+	}
+
+	@Test
+	void wrapNewCallsOriginalConstructor() throws Exception {
+		Patched p = patched("\t@WrapOperation(method = \"render\", " + NEW_VIDEO + ")\n"
+				+ "\tVideo make(Operation<Video> original) { calls++; Video v = original.call(); seen = v; return v; }\n", "1.0.0");
+		render(p);
+		assertEquals(1, p.get("t.M", "calls"));
+		assertSame(p.get("t.M", "seen"), p.get("a", "a"));
+	}
 }

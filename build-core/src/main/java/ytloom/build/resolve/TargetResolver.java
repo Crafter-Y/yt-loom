@@ -125,9 +125,10 @@ public final class TargetResolver {
 		HandlerCheck handler = new HandlerCheck(inject, where, targetName, version, problems);
 		if (!handler.check(namedDesc, at.get(), site)) return Optional.empty();
 		if (at.get().point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.INJECT
-				&& !constructed(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())) {
+				&& (!constructed(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())
+				|| !sites.sameConstructor(target, matches.get()))) {
 			problems.add(where + ": the object made at the selected NEW in " + targetName + " in " + version
-					+ " is copied or replaced before its constructor runs, which yt-loom cannot follow");
+					+ " is copied or replaced before its constructor runs, or the sites call different constructors; yt-loom cannot follow that");
 			return Optional.empty();
 		}
 		if (inject.kind() == InjectorKind.MODIFY_EXPRESSION_VALUE && at.get().point() == AtEntry.Point.CONSTANT

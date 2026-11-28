@@ -16,6 +16,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ytloom.runtime.data.InjectEntry;
+import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,7 @@ class SiteEditsTest {
 			+ "\tpublic int callTwice(int v) { return twice(v); }\n"
 			+ "\tpublic long mix(int a, long b) { int c = twice(a); return sum(b, c); }\n"
 			+ "\tpublic String greet(String s) { return s.concat(\"!\"); }\n"
+			+ "\tpublic Object make(int n) { Object made = new StringBuilder(\"x\"); return n > 0 ? made : null; }\n"
 			+ "\tpublic int pick(boolean b) { int r; if (b) { r = 5; } else { r = 7; } return twice(r); }\n"
 			+ "\tpublic int guarded(int v) { try { return twice(v); } catch (IllegalStateException e) { return -1; } }\n"
 			+ "\tpublic double wide(long a, double b, int c) {\n"
@@ -203,6 +205,20 @@ class SiteEditsTest {
 		// a=2, b=1.5, c=1: x1=3, x2=9, x3=7, y2=10, r=16
 		assertEquals(160.0, run(trip, "wide", 2L, 1.5, 1));
 		assertEquals(List.of(List.of("observeWide", 16L, 2L, 1.5, 1), List.of("scale", 16L, 10.0, 2L, 1.5, 1)), SiteBridges.calls);
+	}
+
+	@Test
+	void replaceConstructionMakesTheBridgeBuildTheObject() throws Exception {
+		DexRoundTrip trip = DexRoundTrip.edit(TARGET, Map.of("make", m -> {
+			MethodFrame f = MethodFrame.open(m);
+			f.scratchBelowParams(1);
+			int site = index(f, i -> i.getOpcode() == Opcode.NEW_INSTANCE);
+			int init = SiteMatcher.constructorCall(f.code().getInstructions(), site);
+			SiteEdits.replaceConstruction(f, site, init, bridge("build", "(Ljava/lang/String;Ljava/lang/Object;I)Ljava/lang/StringBuilder;"));
+			return f.finish();
+		}));
+		assertEquals("y", run(trip, "make", 1).toString());
+		assertEquals(List.of(List.of("build", "x", 1)), SiteBridges.calls);
 	}
 
 	/** What revanced-patches' {@code cloneMutableAndPreserveParameters} makes: more registers and parameter copies, no marker. */

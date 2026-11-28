@@ -4,6 +4,14 @@ import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.MethodImplementation;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction12x;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference;
 import org.junit.jupiter.api.Test;
 import ytloom.runtime.sites.AtEntry.Point;
 import ytloom.runtime.sites.AtEntry.Shift;
@@ -107,5 +115,18 @@ class SiteMatcherTest {
 		List<Integer> returns = match("returns", at(Point.RETURN, null));
 		assertEquals(2, returns.size());
 		assertEquals(List.of(returns.get(1)), match("returns", at(Point.TAIL, null)));
+	}
+
+	@Test
+	void constructionWithCopiedReferenceIsNotFollowed() {
+		TypeReference type = new ImmutableTypeReference("Ljava/lang/Object;");
+		MethodReference init = new ImmutableMethodReference("Ljava/lang/Object;", "<init>", List.of(), "V");
+		List<Instruction> direct = List.of(new ImmutableInstruction21c(Opcode.NEW_INSTANCE, 0, type),
+				new ImmutableInstruction35c(Opcode.INVOKE_DIRECT, 1, 0, 0, 0, 0, 0, init), new ImmutableInstruction10x(Opcode.RETURN_VOID));
+		assertEquals(1, SiteMatcher.constructorCall(direct, 0));
+		List<Instruction> copied = List.of(new ImmutableInstruction21c(Opcode.NEW_INSTANCE, 0, type),
+				new ImmutableInstruction12x(Opcode.MOVE_OBJECT, 1, 0),
+				new ImmutableInstruction35c(Opcode.INVOKE_DIRECT, 1, 0, 0, 0, 0, 0, init), new ImmutableInstruction10x(Opcode.RETURN_VOID));
+		assertEquals(-1, SiteMatcher.constructorCall(copied, 0));
 	}
 }
