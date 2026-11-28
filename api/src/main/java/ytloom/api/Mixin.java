@@ -17,4 +17,7 @@ public @interface Mixin {
 
 	/** Versions this mixin applies to; empty means every configured version. */
 	String[] versions() default {};
+
+	/** Interfaces every target gets; add their methods with {@link Add}. */
+	Class<?>[] implement() default {};
 }

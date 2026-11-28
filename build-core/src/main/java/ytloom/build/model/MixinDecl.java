@@ -9,7 +9,8 @@ import java.util.Set;
  * @param targetClasses   from {@code value}
  * @param targetStrings   from {@code targets}, as written
  * @param publicCtorDescs descriptors of the mixin's public constructors
+ * @param interfaces      from {@code implement}
  */
 public record MixinDecl(String className, List<String> targetClasses, List<String> targetStrings, List<String> versions,
-		List<InjectorDecl> injects, Set<String> publicCtorDescs) {
+		List<InjectorDecl> injects, Set<String> publicCtorDescs, List<String> interfaces) {
 }

@@ -102,7 +102,7 @@ public final class InjectEntry {
 		return at;
 	}
 
-	/** {@code @ModifyArg}'s argument index; -1 otherwise. */
+	/** {@code @ModifyArg}'s argument index; for {@code @Add} 1 when the handler calls super; -1 otherwise. */
 	public int argIndex() {
 		return argIndex;
 	}

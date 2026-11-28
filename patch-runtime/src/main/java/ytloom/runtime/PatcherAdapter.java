@@ -19,6 +19,9 @@ public interface PatcherAdapter {
 
 	void setClassAccess(String type, int flags);
 
+	/** Adds {@code interfaceType} to the class's interfaces, unless it has it. */
+	void addInterface(String type, String interfaceType);
+
 	void setFieldAccess(String owner, String name, String type, int flags);
 
 	/** @param descWithReturn {@code (params)ret} */

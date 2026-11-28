@@ -23,6 +23,13 @@ class InjectorEndToEndTest {
 		return Patched.of(LoomDataBuilderTest.input(Map.of("t.M", mixin(body)), List.of()), version);
 	}
 
+	/** A mixin on Video (official b in 1.0.0). */
+	static Patched patchedVideo(String header, String body) throws Exception {
+		String source = "package t;\nimport ytloom.api.*;\nimport com.example.*;\n" + header + "\npublic class M {\n"
+				+ "\tpublic static int calls;\n\tpublic M(Video v) {}\n" + body + "}\n";
+		return Patched.of(LoomDataBuilderTest.input(Map.of("t.M", source), List.of()), "1.0.0");
+	}
+
 	static Object render(Patched p) throws Exception {
 		Object video = p.create("b");
 		p.call(p.create("a"), "k", video);
@@ -225,5 +232,28 @@ class InjectorEndToEndTest {
 		render(p);
 		assertEquals(1, p.get("t.M", "calls"));
 		assertSame(p.get("t.M", "seen"), p.get("a", "a"));
+	}
+
+	@Test
+	void addedMethodOverridesSuperclassMethod() throws Exception {
+		Patched p = patchedVideo("@Mixin(Video.class)", "\t@Add(method = \"toString\") String describe() { return \"video!\"; }\n");
+		Object video = p.create("b");
+		assertEquals("video!", video.toString());
+	}
+
+	@Test
+	void superCallReachesSuperImplementation() throws Exception {
+		Patched p = patchedVideo("@Mixin(Video.class)", "\t@Add(method = \"hashCode\") int hash(Operation<Integer> superCall) { return superCall.call() + 1; }\n");
+		Object video = p.create("b");
+		assertEquals(System.identityHashCode(video) + 1, video.hashCode());
+	}
+
+	@Test
+	void implementAddsInterface() throws Exception {
+		Patched p = patchedVideo("@Mixin(value = Video.class, implement = Runnable.class)", "\t@Add(method = \"run\") void run() { calls++; }\n");
+		Object video = p.create("b");
+		assertTrue(video instanceof Runnable);
+		((Runnable) video).run();
+		assertEquals(1, p.get("t.M", "calls"));
 	}
 }

@@ -140,7 +140,8 @@ public final class LoomDataCodec {
 
 	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
 	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption expectedMatches",
-	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null
+	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null;
+	// "interface patchId owner iface"
 
 	public static void writeVersion(VersionData data, Writer out) throws IOException {
 		line(out, List.of("version", data.version()));
@@ -160,6 +161,7 @@ public final class LoomDataCodec {
 			fields.add(Integer.toString(i.expectedMatches()));
 			line(out, fields);
 		}
+		for (InterfaceEntry i : data.interfaces()) line(out, List.of("interface", i.patchId(), i.owner(), i.iface()));
 		out.flush();
 	}
 
@@ -169,6 +171,7 @@ public final class LoomDataCodec {
 		List<AccessEntry> access = new ArrayList<>();
 		List<FieldEntry> fields = new ArrayList<>();
 		List<InjectEntry> injects = new ArrayList<>();
+		List<InterfaceEntry> interfaces = new ArrayList<>();
 		for (Record r : read(in)) {
 			switch (r.kind()) {
 				case "version":
@@ -188,12 +191,15 @@ public final class LoomDataCodec {
 							r.next(), r.next(), r.next(), r.next(), r.next(), readAt(r), Integer.parseInt(r.next()), r.next(),
 							Integer.parseInt(r.next())));
 					break;
+				case "interface":
+					interfaces.add(new InterfaceEntry(r.next(), r.next(), r.next()));
+					break;
 				default:
 					throw r.unknown();
 			}
 		}
 		if (version == null) throw new IOException("version record missing");
-		return new VersionData(version, fingerprint, access, fields, injects);
+		return new VersionData(version, fingerprint, access, fields, injects, interfaces);
 	}
 
 	private static void addAt(List<String> fields, AtEntry at) {

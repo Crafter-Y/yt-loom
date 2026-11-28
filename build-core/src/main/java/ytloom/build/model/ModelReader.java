@@ -58,6 +58,7 @@ public final class ModelReader {
 		final List<String> versions = new ArrayList<>();
 		final List<String> include = new ArrayList<>();
 		final List<String> dependsOn = new ArrayList<>();
+		final List<String> implement = new ArrayList<>();
 		String method;
 		String name;
 		String description = "";
@@ -112,6 +113,7 @@ public final class ModelReader {
 				case "versions" -> versions;
 				case "include" -> include;
 				case "dependsOn" -> dependsOn;
+				case "implement" -> implement;
 				default -> null;
 			};
 			if (target == null) return null;
@@ -271,7 +273,7 @@ public final class ModelReader {
 
 		MixinDecl mixinDecl() {
 			return new MixinDecl(name, List.copyOf(mixin.classes), List.copyOf(mixin.strings), List.copyOf(mixin.versions),
-					List.copyOf(injects), Set.copyOf(publicCtors));
+					List.copyOf(injects), Set.copyOf(publicCtors), List.copyOf(mixin.implement));
 		}
 
 		TransformDecl transformDecl() {

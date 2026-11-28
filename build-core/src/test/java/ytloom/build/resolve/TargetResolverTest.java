@@ -267,6 +267,13 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void addExistingMethodIsError() {
+		MixinDecl m = mixin("@Mixin(Video.class)", "public M(Video v) {}\n@Add(method = \"isAd\") boolean ad() { return true; }");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("isAd") && problems.contains("already"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

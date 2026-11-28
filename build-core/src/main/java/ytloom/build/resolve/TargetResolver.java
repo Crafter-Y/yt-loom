@@ -71,13 +71,17 @@ public final class TargetResolver {
 				continue;
 			}
 			for (String target : targets) {
-				resolveOne(mixin, inject, target, targets.size() > 1, version, mappings, apk, problems).ifPresent(resolved::add);
+				Optional<ResolvedInject> r = inject.kind() == InjectorKind.ADD
+						? resolveAdd(mixin, inject, target, targets.size() > 1, version, mappings, apk, problems)
+						: resolveOne(mixin, inject, target, targets.size() > 1, version, mappings, apk, problems);
+				r.ifPresent(resolved::add);
 			}
 		}
 		return resolved;
 	}
 
-	private static List<String> targets(MixinDecl mixin, String version, VersionMappings mappings, Problems problems) {
+	/** The mixin's target classes in compile names; unknown {@code targets} strings are problems. */
+	public static List<String> targets(MixinDecl mixin, String version, VersionMappings mappings, Problems problems) {
 		List<String> targets = new ArrayList<>(mixin.targetClasses());
 		for (String raw : mixin.targetStrings()) {
 			String name = raw.replace('.', '/');
@@ -148,6 +152,65 @@ public final class TargetResolver {
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
 				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site, inject.argIndex()));
+	}
+
+	/** An {@code @Add}: the method must be new on the target; its official name is that of the member it overrides, if any. */
+	private static Optional<ResolvedInject> resolveAdd(MixinDecl mixin, InjectorDecl inject, String namedOwner, boolean multiTarget,
+			String version, VersionMappings mappings, ApkIndex apk, Problems problems) {
+		String where = binary(mixin.className()) + "." + inject.handlerName();
+		String officialOwner = mappings.toOfficialClass(namedOwner);
+		Optional<ClassInfo> cls = apk.cls(officialOwner);
+		if (cls.isEmpty()) {
+			problems.add(where + ": target class " + binary(namedOwner) + " does not exist in " + version);
+			return Optional.empty();
+		}
+		Type handler = Type.getMethodType(inject.handlerDesc());
+		List<Type> params = new ArrayList<>(List.of(handler.getArgumentTypes()));
+		boolean superCall = !params.isEmpty() && params.getLast().getInternalName().equals(ApiNames.OPERATION);
+		if (superCall) params.removeLast();
+		String namedDesc = Type.getMethodDescriptor(handler.getReturnType(), params.toArray(Type[]::new));
+		String name = inject.method();
+		for (MemberInfo m : cls.get().methods().values()) {
+			if (!m.name().startsWith("<") && mappings.namedMethodName(cls.get().name(), m.name(), m.desc()).equals(name)
+					&& mappings.namedDesc(m.desc()).equals(namedDesc)) {
+				problems.add(where + ": " + binary(namedOwner) + " already declares " + name + " in " + version + "; @Add only adds new methods");
+				return Optional.empty();
+			}
+		}
+		String officialName = name;
+		boolean platformAncestor = false;
+		boolean overridden = false;
+		List<String> ancestors = apk.ancestors(officialOwner);
+		for (String ancestor : ancestors.subList(1, ancestors.size())) {
+			Optional<ClassInfo> a = apk.cls(ancestor);
+			if (a.isEmpty()) {
+				platformAncestor = true;
+				continue;
+			}
+			for (MemberInfo m : a.get().methods().values()) {
+				if (!m.name().startsWith("<") && mappings.namedMethodName(ancestor, m.name(), m.desc()).equals(name)
+						&& mappings.namedDesc(m.desc()).equals(namedDesc)) {
+					officialName = m.name();
+					overridden = true;
+				}
+			}
+			if (overridden) break;
+		}
+		if (superCall && !overridden && !platformAncestor) {
+			problems.add(where + ": no superclass of " + binary(namedOwner) + " has " + name + namedDesc + " in " + version + " for superCall");
+			return Optional.empty();
+		}
+		boolean staticHandler = (inject.handlerAccess() & Opcodes.ACC_STATIC) != 0;
+		Optional<CtorKind> ctor = staticHandler ? Optional.of(CtorKind.NONE) : ctorKind(mixin, namedOwner, false, multiTarget);
+		if (ctor.isEmpty()) {
+			problems.add(binary(mixin.className()) + ": invalid constructor; needs a public constructor taking "
+					+ HandlerCheck.simple(Type.getObjectType(namedOwner)) + " (or Object), or a public no-arg one");
+			return Optional.empty();
+		}
+		AtEntry head = new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null);
+		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner, name, namedDesc,
+				officialOwner, officialName, mappings.officialDesc(namedDesc), false, false, ctor.get(), InjectorKind.ADD, head, staticHandler,
+				1, null, superCall ? 1 : -1));
 	}
 
 	/** Whether each {@code new-instance} site reaches its constructor without being copied. */

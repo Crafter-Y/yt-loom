@@ -18,6 +18,7 @@ import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
 import ytloom.runtime.dex.AccessorGenerator;
+import ytloom.runtime.data.InterfaceEntry;
 import ytloom.runtime.data.WrapNames;
 import ytloom.runtime.dex.InjectApplier;
 import ytloom.runtime.dex.MethodWrapper;
@@ -212,6 +213,11 @@ public final class LoomPatchRuntime {
 			int flags = AccessFlags.PUBLIC.getValue() | AccessFlags.VOLATILE.getValue() | (f.isStatic() ? AccessFlags.STATIC.getValue() : 0);
 			adapter.addField(f.owner(), new ImmutableField(f.owner(), f.name(), f.type(), flags, null, null, null));
 		}
+		for (InterfaceEntry i : data.interfaces()) {
+			if (!i.patchId().equals(patchId)) continue;
+			if (adapter.findClass(i.owner()) == null) throw new LoomPatchException("YouTube " + version + " has no class " + i.owner());
+			adapter.addInterface(i.owner(), i.iface());
+		}
 		// Overwrites replace whole bodies, so they go first, as Mixin merges them before running injectors.
 		List<InjectEntry> injects = new ArrayList<>();
 		for (InjectEntry inject : data.injects()) if (inject.patchId().equals(patchId) && inject.kind().equals("OVERWRITE")) injects.add(inject);
@@ -219,6 +225,10 @@ public final class LoomPatchRuntime {
 		for (InjectEntry inject : injects) {
 			ClassDef cls = adapter.findClass(inject.owner());
 			if (cls == null) throw new LoomPatchException("YouTube " + version + " has no class " + inject.owner() + " (inject target)");
+			if (inject.kind().equals("ADD")) {
+				add(adapter, cls, inject);
+				continue;
+			}
 			Method target = findMethod(cls, inject.name(), inject.desc());
 			if (target == null || target.getImplementation() == null) throw missing(version, inject.owner(), inject.name() + inject.desc());
 			MethodReference bridge = InjectApplier.bridge(inject);
@@ -237,6 +247,18 @@ public final class LoomPatchRuntime {
 					adapter.replaceMethod(inject.owner(), target, InjectApplier.apply(target, inject));
 			}
 		}
+	}
+
+	/** Adds an {@code @Add} method and, when its handler calls super, the method that makes that call. */
+	private void add(PatcherAdapter adapter, ClassDef cls, InjectEntry inject) {
+		Method added = MethodWrapper.added(inject.owner(), inject.name(), inject.desc(), InjectApplier.bridge(inject));
+		if (!adapter.addMethod(inject.owner(), added)) {
+			throw new LoomPatchException(inject.owner() + " already has " + inject.name() + inject.desc() + ", which a mixin adds");
+		}
+		if (inject.argIndex() != 1) return;
+		String bridgeOwner = inject.bridgeOwner().substring(1, inject.bridgeOwner().length() - 1);
+		adapter.addMethod(inject.owner(), MethodWrapper.superCall(cls, inject.name(), inject.desc(),
+				WrapNames.superCall(prefixId, bridgeOwner, inject.bridgeName())));
 	}
 
 	/**

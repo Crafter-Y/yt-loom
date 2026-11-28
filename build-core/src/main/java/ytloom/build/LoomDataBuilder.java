@@ -41,6 +41,7 @@ import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
+import ytloom.runtime.data.InterfaceEntry;
 import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
@@ -281,6 +282,19 @@ public final class LoomDataBuilder {
 		access.addAll(rewritten.calls());
 		byte[] dex = Dexer.shrink(official, input.androidJar(), prefix.libRoot(), extension.libraryRules());
 
+		List<InterfaceEntry> interfaces = new ArrayList<>();
+		for (MixinDecl mixin : model.mixins()) {
+			if (mixin.interfaces().isEmpty() || (!mixin.versions().isEmpty() && !mixin.versions().contains(v))) continue;
+			for (String target : TargetResolver.targets(mixin, v, mappings, problems)) {
+				for (String iface : mixin.interfaces()) {
+					String officialIface = mappings.toOfficialClass(iface);
+					apk.cls(officialIface).filter(c -> (c.access() & Opcodes.ACC_PUBLIC) == 0)
+							.ifPresent(c -> access.add(new AccessEntry(AccessEntry.Kind.CLASS, "L" + officialIface + ";", null, null, false)));
+					interfaces.add(new InterfaceEntry(patchOfMixin.get(mixin.className()), "L" + mappings.toOfficialClass(target) + ";",
+							"L" + officialIface + ";"));
+				}
+			}
+		}
 		Set<FieldEntry> fields = new LinkedHashSet<>();
 		List<InjectEntry> injects = new ArrayList<>();
 		for (BridgeMethod bridge : bridges) {
@@ -292,7 +306,7 @@ public final class LoomDataBuilder {
 			}
 			injects.add(injectEntry(patchId, bridge, mappings));
 		}
-		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects), dex);
+		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects, interfaces), dex);
 	}
 
 	/** The inject in dex form; the bridge's descriptor in official names with the relocated callback types. */

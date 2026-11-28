@@ -105,6 +105,15 @@ public final class FakeAdapter implements PatcherAdapter {
 	}
 
 	@Override
+	public void addInterface(String type, String interfaceType) {
+		ClassDef c = classes.get(type);
+		List<String> interfaces = new ArrayList<>(c.getInterfaces());
+		if (!interfaces.contains(interfaceType)) interfaces.add(interfaceType);
+		classes.put(type, new ImmutableClassDef(c.getType(), c.getAccessFlags(), c.getSuperclass(), interfaces, c.getSourceFile(),
+				c.getAnnotations(), c.getFields(), c.getMethods()));
+	}
+
+	@Override
 	public void setFieldAccess(String owner, String name, String type, int flags) {
 		rebuild(owner, fields -> {
 			fields.replaceAll(f -> f.getName().equals(name) && f.getType().equals(type)

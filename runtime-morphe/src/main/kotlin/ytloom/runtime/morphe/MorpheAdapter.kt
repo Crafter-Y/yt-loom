@@ -41,6 +41,11 @@ class MorpheAdapter(private val context: BytecodePatchContext) : PatcherAdapter 
         mutable(type).setAccessFlags(flags)
     }
 
+    override fun addInterface(type: String, interfaceType: String) {
+        val interfaces = mutable(type).interfaces
+        if (interfaceType !in interfaces) interfaces.add(interfaceType)
+    }
+
     override fun setFieldAccess(owner: String, name: String, type: String, flags: Int) {
         val field = mutable(owner).fields.firstOrNull { it.name == name && it.type == type }
             ?: throw LoomPatchException("The APK has no field $owner->$name:$type")

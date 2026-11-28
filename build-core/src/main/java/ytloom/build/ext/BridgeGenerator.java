@@ -65,10 +65,15 @@ public final class BridgeGenerator {
 		for (int i = 0; i < injects.size(); i++) {
 			ResolvedInject inject = injects.get(i);
 			Instance instance = new Instance(bridge, mixin, FieldNames.mixinField(prefix, mixin, inject.isStatic()), "L" + mixin + ";");
-			String operation = shape(inject) == Shape.WRAP || inject.kind() == InjectorKind.WRAP_METHOD ? OperationGenerator.name(mixin, i) : null;
+			boolean superCall = inject.kind() == InjectorKind.ADD && inject.argIndex() == 1;
+			String operation = shape(inject) == Shape.WRAP || inject.kind() == InjectorKind.WRAP_METHOD || superCall
+					? OperationGenerator.name(mixin, i) : null;
 			if (shape(inject) == Shape.WRAP) operations.add(OperationGenerator.generate(mixin, i, inject));
 			if (inject.kind() == InjectorKind.WRAP_METHOD) {
 				operations.add(OperationGenerator.generateWrapped(mixin, i, inject, WrapNames.original(prefix.id(), bridge, "inject$" + i)));
+			}
+			if (superCall) {
+				operations.add(OperationGenerator.generateWrapped(mixin, i, inject, WrapNames.superCall(prefix.id(), bridge, "inject$" + i)));
 			}
 			methods.add(generateMethod(cw, "inject$" + i, inject, instance, operation));
 		}
@@ -118,7 +123,9 @@ public final class BridgeGenerator {
 		if (inject.kind() == InjectorKind.WRAP_OPERATION) return Shape.WRAP;
 		if (inject.kind() == InjectorKind.REDIRECT) return Shape.REDIRECT;
 		if (inject.kind() == InjectorKind.WRAP_WITH_CONDITION) return Shape.CONDITION;
-		if (inject.kind() == InjectorKind.OVERWRITE || inject.kind() == InjectorKind.WRAP_METHOD) return Shape.METHOD;
+		if (inject.kind() == InjectorKind.OVERWRITE || inject.kind() == InjectorKind.WRAP_METHOD || inject.kind() == InjectorKind.ADD) {
+			return Shape.METHOD;
+		}
 		if (inject.kind() == InjectorKind.MODIFY_ARG || inject.kind() == InjectorKind.MODIFY_ARGS
 				|| inject.kind() == InjectorKind.MODIFY_RECEIVER) {
 			return Shape.ARGUMENTS;
