@@ -41,4 +41,12 @@ class ApkIndexTest {
 		assertTrue(index.cls("com/example/KeptName").isPresent());
 		assertTrue(index.cls("f").isEmpty());
 	}
+
+	@Test
+	void dexMethodGivesTheBody() {
+		ApkIndex index = index("1.0.0");
+		assertNotNull(index.dexMethod("a", "a", "(Lb;)V").orElseThrow().getImplementation());
+		assertTrue(index.dexMethod("a", "a", "(I)V").isEmpty());
+		assertTrue(index.dexMethod("zz", "a", "(Lb;)V").isEmpty());
+	}
 }

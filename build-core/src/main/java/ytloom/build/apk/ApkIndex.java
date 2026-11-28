@@ -32,13 +32,16 @@ public final class ApkIndex {
 	private static final Set<String> OBJECT_METHODS = objectMethods();
 
 	private final Map<String, ClassInfo> classes;
+	private final Map<String, DexBackedClassDef> defs;
 
-	private ApkIndex(Map<String, ClassInfo> classes) {
+	private ApkIndex(Map<String, ClassInfo> classes, Map<String, DexBackedClassDef> defs) {
 		this.classes = classes;
+		this.defs = defs;
 	}
 
 	public static ApkIndex read(Path apk) {
 		Map<String, ClassInfo> classes = new HashMap<>();
+		Map<String, DexBackedClassDef> defs = new HashMap<>();
 		try (ZipFile zip = new ZipFile(apk.toFile())) {
 			for (ZipEntry entry : Collections.list(zip.entries())) {
 				if (!entry.getName().matches("classes\\d*\\.dex")) continue;
@@ -49,17 +52,29 @@ public final class ApkIndex {
 				}
 				for (DexBackedClassDef def : dex.getClasses()) {
 					ClassInfo info = toInfo(def);
-					classes.putIfAbsent(info.name(), info);
+					if (classes.putIfAbsent(info.name(), info) == null) defs.put(info.name(), def);
 				}
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not read " + apk, e);
 		}
-		return new ApkIndex(classes);
+		return new ApkIndex(classes, defs);
 	}
 
 	public Optional<ClassInfo> cls(String internalName) {
 		return Optional.ofNullable(classes.get(internalName));
+	}
+
+	/** The dex method {@code owner} declares, with its code. */
+	public Optional<Method> dexMethod(String owner, String name, String desc) {
+		DexBackedClassDef def = defs.get(owner);
+		if (def == null) return Optional.empty();
+		for (Method m : def.getMethods()) {
+			if (m.getName().equals(name) && ("(" + String.join("", m.getParameterTypes()) + ")" + m.getReturnType()).equals(desc)) {
+				return Optional.of(m);
+			}
+		}
+		return Optional.empty();
 	}
 
 	public Set<String> classNames() {
