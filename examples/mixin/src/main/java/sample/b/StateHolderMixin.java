@@ -10,11 +10,9 @@ import ytloom.api.Mixin;
 /** Logs the call setVideoId makes; with setVideoId cancelled, this never logs. Class and method have no names yet. */
 @Mixin(Class_39444.class)
 public class StateHolderMixin {
-	public StateHolderMixin(Class_39444 target) {
-	}
-
+	/** Static: it never uses its target, so no mixin instance is made. */
 	@Inject(method = "method_83178", at = @At("HEAD"))
-	private void onSet(String videoId, CallbackInfo ci) {
+	private static void onSet(String videoId, CallbackInfo ci) {
 		Log.i("yt-loom", "holder " + videoId);
 	}
 }

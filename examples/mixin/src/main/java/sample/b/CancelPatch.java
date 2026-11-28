@@ -8,4 +8,7 @@ import ytloom.api.Patch;
 final class CancelPatch {
 	@Option(title = "Log cancelled", description = "Logs each video id whose report is cancelled")
 	static boolean logCancelled = true;
+
+	@Option(title = "Cancel reports", description = "Cancels the reports; off leaves setVideoId alone")
+	static boolean cancelReports = true;
 }

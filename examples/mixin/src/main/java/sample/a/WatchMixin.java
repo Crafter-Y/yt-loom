@@ -17,4 +17,10 @@ public class WatchMixin {
 	private void onSetVideoId(String videoId, CallbackInfo ci) {
 		Log.i("yt-loom", LogPatch.watchPrefix + " " + videoId);
 	}
+
+	/** Applies only from 20.37.48 on: {@code versions} takes exact versions and ranges. */
+	@Inject(method = "setVideoId", at = @At("HEAD"), versions = "20.37.48..")
+	private void onSetVideoIdNewer(String videoId, CallbackInfo ci) {
+		Log.i("yt-loom", "watch on 20.37.48 or newer " + videoId);
+	}
 }
