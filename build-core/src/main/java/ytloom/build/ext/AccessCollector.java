@@ -25,7 +25,7 @@ import java.util.TreeSet;
 
 /**
  * Lists the APK classes and members our (official-name) classes use but ART would refuse: non-public ones, plus
- * superclasses we extend and methods we override, which must also be non-final. The patch widens exactly these.
+ * superclasses we extend, methods we override and final fields we write, which must also be non-final.
  */
 public final class AccessCollector {
 	private AccessCollector() {
@@ -47,7 +47,9 @@ public final class AccessCollector {
 					else if (insn instanceof FieldInsnNode f) r = apk.resolveField(f.owner, f.name, f.desc);
 					if (r.kind() != Resolution.Kind.FOUND) continue;
 					MemberInfo member = r.member();
-					if (!isPublic(member.access())) entries.add(memberEntry(insn instanceof FieldInsnNode, member, false));
+					boolean finalWrite = insn instanceof FieldInsnNode f && (f.getOpcode() == Opcodes.PUTFIELD || f.getOpcode() == Opcodes.PUTSTATIC)
+							&& (member.access() & Opcodes.ACC_FINAL) != 0;
+					if (!isPublic(member.access()) || finalWrite) entries.add(memberEntry(insn instanceof FieldInsnNode, member, finalWrite));
 					apk.cls(member.owner()).ifPresent(owner -> {
 						if (!isPublic(owner.access())) entries.add(classEntry(owner.name(), false));
 					});

@@ -23,10 +23,14 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Makes every class, field, method and inner-class entry of a jar public, so project code compiles against private and
- * package-private YouTube members (a blanket access widener; the patch adds matching access at patch time).
- * {@code final} and all other flags stay. Output is deterministic: sorted entries, fixed timestamps.
+ * package-private YouTube members (a blanket access widener; the patch adds matching access at patch time). Fields of
+ * classes also lose {@code final}, so mixins can write them; other flags stay. Output is deterministic: sorted entries,
+ * fixed timestamps.
  */
 public final class Publicizer {
+	/** Changes whenever the output changes, so cached jars of an older publicizer are rebuilt. */
+	static final int FORMAT = 2;
+
 	/** Same constant time Gradle (and yt-re's named-jar library) use for reproducible archives. */
 	static final LocalDateTime FIXED_TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
 
@@ -66,8 +70,11 @@ public final class Publicizer {
 		ClassReader reader = new ClassReader(bytes);
 		ClassWriter writer = new ClassWriter(reader, 0);
 		reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+			boolean isInterface;
+
 			@Override
 			public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
+				isInterface = (access & Opcodes.ACC_INTERFACE) != 0;
 				super.visit(version, open(access), name, signature, superName, interfaces);
 			}
 
@@ -78,7 +85,7 @@ public final class Publicizer {
 
 			@Override
 			public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
-				return super.visitField(open(access), name, descriptor, signature, value);
+				return super.visitField(isInterface ? open(access) : open(access) & ~Opcodes.ACC_FINAL, name, descriptor, signature, value);
 			}
 
 			@Override

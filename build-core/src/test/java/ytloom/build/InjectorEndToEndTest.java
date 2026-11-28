@@ -311,4 +311,15 @@ class InjectorEndToEndTest {
 		LoomBuildException e = assertThrows(LoomBuildException.class, () -> Patched.of(input, "1.0.0"));
 		assertTrue(e.getMessage().contains("@IfOption(\"on\")"), e.getMessage());
 	}
+
+	@Test
+	void finalFieldWriteWorksAfterPatching() throws Exception {
+		String source = "package t;\nimport ytloom.api.*;\nimport com.example.*;\n@Mixin(Player.class)\npublic class M {\n"
+				+ "\tprivate final Player target;\n\tpublic M(Player p) { target = p; }\n"
+				+ "\t@Inject(method = \"nop\", at = @At(\"HEAD\")) void raise(CallbackInfo ci) { target.level = 9; }\n}\n";
+		Patched p = Patched.of(LoomDataBuilderTest.input(Map.of("t.M", source), List.of()), "1.0.0");
+		Object player = p.create("a");
+		p.call(player, "f");
+		assertEquals(9, player.getClass().getField("d").get(player));
+	}
 }

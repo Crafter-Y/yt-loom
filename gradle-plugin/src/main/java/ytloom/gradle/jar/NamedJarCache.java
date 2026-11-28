@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 
 /**
  * Global cache of publicized named jars:
- * {@code <cacheRoot>/<version>/<apkMd5>-<mappingsHash>/youtube-<version>-named.jar}.
+ * {@code <cacheRoot>/<version>/<apkMd5>-<mappingsHash>-p<publicizer format>/youtube-<version>-named.jar}.
  *
  * <p>Several builds (IDE sync and terminal) may fill the same entry at once: each builds into its own temp file next
  * to the target and moves it in atomically; the loser drops its copy. Only the final file name counts as a hit.
@@ -55,7 +55,7 @@ public final class NamedJarCache {
 
 	public Path get(String version, String apkMd5, Path apk, Path mergedMappings) {
 		String fileName = "youtube-" + version + "-named.jar";
-		Path entry = cacheRoot.resolve(version).resolve(apkMd5 + "-" + mappingsHash(mergedMappings));
+		Path entry = cacheRoot.resolve(version).resolve(apkMd5 + "-" + mappingsHash(mergedMappings) + "-p" + Publicizer.FORMAT);
 		Path target = entry.resolve(fileName);
 		if (Files.isRegularFile(target)) return target;
 

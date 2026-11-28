@@ -41,7 +41,7 @@ class NamedJarCacheTest {
 	}
 
 	private Path entry() throws URISyntaxException {
-		return tmp.resolve("cache/1.0.0").resolve(MD5 + "-" + NamedJarCache.mappingsHash(merged()));
+		return tmp.resolve("cache/1.0.0").resolve(MD5 + "-" + NamedJarCache.mappingsHash(merged()) + "-p" + Publicizer.FORMAT);
 	}
 
 	private static void realBuild(Path apk, Path mappings, Path out) throws IOException {

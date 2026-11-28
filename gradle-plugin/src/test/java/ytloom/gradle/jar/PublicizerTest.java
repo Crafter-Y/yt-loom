@@ -26,7 +26,7 @@ class PublicizerTest {
 	Path tmp;
 
 	@Test
-	void makesClassesMembersAndInnerClassesPublicKeepingFinal() throws Exception {
+	void makesEverythingPublicAndFieldsWritable() throws Exception {
 		Path in = tmp.resolve("in.jar");
 		try (OutputStream out = Files.newOutputStream(in); ZipOutputStream zip = new ZipOutputStream(out)) {
 			zip.putNextEntry(new ZipEntry("com/example/Outer.class"));
@@ -77,6 +77,8 @@ class PublicizerTest {
 			assertEquals(0, acc & (Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED), what + " still private/protected");
 		});
 		assertTrue((access.get("method locked") & Opcodes.ACC_FINAL) != 0, "final method lost final");
+		assertTrue((access.get("class com/example/Outer") & Opcodes.ACC_FINAL) != 0, "final class lost final");
+		assertEquals(0, access.get("field fixed") & Opcodes.ACC_FINAL, "final field kept final");
 		assertTrue(access.containsKey("inner com/example/Outer$Nested in com/example/Outer.class"));
 		assertTrue(access.containsKey("field secret"));
 		assertTrue(access.containsKey("method helper"));
@@ -84,9 +86,10 @@ class PublicizerTest {
 
 	private static byte[] outerClass() {
 		ClassWriter cw = new ClassWriter(0);
-		cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, "com/example/Outer", null, "java/lang/Object", null);
+		cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, "com/example/Outer", null, "java/lang/Object", null);
 		cw.visitInnerClass("com/example/Outer$Nested", "com/example/Outer", "Nested", Opcodes.ACC_STATIC);
 		cw.visitField(Opcodes.ACC_PRIVATE, "secret", "I", null, null).visitEnd();
+		cw.visitField(Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL, "fixed", "I", null, null).visitEnd();
 		emptyMethod(cw, Opcodes.ACC_PROTECTED, "helper");
 		emptyMethod(cw, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL, "locked");
 		cw.visitEnd();
@@ -107,5 +110,22 @@ class PublicizerTest {
 		mv.visitInsn(Opcodes.RETURN);
 		mv.visitMaxs(0, 1);
 		mv.visitEnd();
+	}
+
+	@Test
+	void interfaceFieldsKeepFinal() throws Exception {
+		ClassWriter cw = new ClassWriter(0);
+		cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT, "com/example/Constants", null, "java/lang/Object", null);
+		cw.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL, "LIMIT", "I", null, 3).visitEnd();
+		cw.visitEnd();
+		int[] fieldAccess = new int[1];
+		new ClassReader(Publicizer.publicizeClass(cw.toByteArray())).accept(new ClassVisitor(Opcodes.ASM9) {
+			@Override
+			public FieldVisitor visitField(int acc, String n, String descriptor, String signature, Object value) {
+				fieldAccess[0] = acc;
+				return null;
+			}
+		}, 0);
+		assertTrue((fieldAccess[0] & Opcodes.ACC_FINAL) != 0);
 	}
 }

@@ -31,4 +31,16 @@ class AccessCollectorTest {
 				new AccessEntry(AccessEntry.Kind.CLASS, "Lc;", null, null, true),
 				new AccessEntry(AccessEntry.Kind.METHOD, "Lc;", "e", "()I", true)), entries);
 	}
+
+	@Test
+	void writtenFinalFieldBecomesNonFinal() {
+		List<AccessEntry> entries = collect("package t;\nimport com.example.*;\npublic class Uses {\n\tvoid run(Player p) { p.level = 4; }\n}\n", "1.0.0");
+		assertEquals(List.of(new AccessEntry(AccessEntry.Kind.FIELD, "La;", "d", "I", true)), entries);
+	}
+
+	@Test
+	void readFinalFieldKeepsFinal() {
+		List<AccessEntry> entries = collect("package t;\nimport com.example.*;\npublic class Uses {\n\tint run(Player p) { return p.level; }\n}\n", "1.0.0");
+		assertEquals(List.of(), entries);
+	}
 }
