@@ -5,8 +5,10 @@ import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.MethodImplementation;
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import ytloom.build.Problems;
 import ytloom.build.apk.ApkIndex;
@@ -19,8 +21,10 @@ import ytloom.runtime.sites.AtEntry;
 import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Turns an injector's {@code @At} into V's official form and counts its matches in V's unpatched method. */
 final class SiteResolver {
@@ -166,14 +170,27 @@ final class SiteResolver {
 		method.getImplementation().getInstructions().forEach(insns::add);
 		int params = 1;
 		for (CharSequence p : method.getParameterTypes()) params += p.charAt(0) == 'J' || p.charAt(0) == 'D' ? 2 : 1;
-		int self = method.getImplementation().getRegisterCount() - params;
+		return superCall(insns, method.getImplementation().getRegisterCount() - params);
+	}
+
+	/** Index of the {@code <init>} call on {@code self} or a copy of it, or MAX_VALUE without one. */
+	static int superCall(List<Instruction> insns, int self) {
+		Set<Integer> aliases = new HashSet<>(Set.of(self));
 		for (int i = 0; i < insns.size(); i++) {
 			Instruction insn = insns.get(i);
-			if (insn.getOpcode() != Opcode.INVOKE_DIRECT && insn.getOpcode() != Opcode.INVOKE_DIRECT_RANGE) continue;
-			if (!((MethodReference) ((ReferenceInstruction) insn).getReference()).getName().equals("<init>")) continue;
-			int first = insn instanceof RegisterRangeInstruction range ? range.getStartRegister()
-					: ((FiveRegisterInstruction) insn).getRegisterC();
-			if (first == self) return i;
+			Opcode op = insn.getOpcode();
+			if ((op == Opcode.INVOKE_DIRECT || op == Opcode.INVOKE_DIRECT_RANGE)
+					&& ((MethodReference) ((ReferenceInstruction) insn).getReference()).getName().equals("<init>")) {
+				int first = insn instanceof RegisterRangeInstruction range ? range.getStartRegister()
+						: ((FiveRegisterInstruction) insn).getRegisterC();
+				if (aliases.contains(first)) return i;
+				continue;
+			}
+			if (!op.setsRegister() || !(insn instanceof OneRegisterInstruction one)) continue;
+			int written = one.getRegisterA();
+			boolean copiesThis = op.name().startsWith("MOVE_OBJECT") && aliases.contains(((TwoRegisterInstruction) insn).getRegisterB());
+			if (copiesThis) aliases.add(written);
+			else aliases.remove(written);
 		}
 		return Integer.MAX_VALUE;
 	}
