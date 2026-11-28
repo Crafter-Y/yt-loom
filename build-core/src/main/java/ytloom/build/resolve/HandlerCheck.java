@@ -43,8 +43,45 @@ final class HandlerCheck {
 			case MODIFY_RETURN_VALUE -> modifyReturnValue(target, handler, at);
 			case MODIFY_EXPRESSION_VALUE -> modifyExpressionValue(target, handler, at, site);
 			case WRAP_OPERATION, REDIRECT, WRAP_WITH_CONDITION -> wrap(target, handler, at, site);
+			case MODIFY_ARG, MODIFY_ARGS, MODIFY_RECEIVER -> callArguments(target, handler, at, site);
 			default -> fail(inject.kind() + " is not supported yet");
 		};
+	}
+
+	/** {@code A arg(A)}, {@code void args(Args)} or {@code R receiver(R, arguments…)}, each optionally with the target's parameters. */
+	private boolean callArguments(Type target, Type handler, AtEntry at, SiteCall site) {
+		if (at.point() != AtEntry.Point.INVOKE) return fail(inject.kind() + " needs @At(\"INVOKE\")");
+		Type[] args = Type.getArgumentTypes(site.desc());
+		List<Type> base = new ArrayList<>();
+		Type returns;
+		switch (inject.kind()) {
+			case MODIFY_ARG -> {
+				if (inject.argIndex() < 0 || inject.argIndex() >= args.length) {
+					return fail("index " + inject.argIndex() + " is out of range; " + site.name() + " takes " + args.length + " arguments");
+				}
+				base.add(args[inject.argIndex()]);
+				returns = args[inject.argIndex()];
+			}
+			case MODIFY_ARGS -> {
+				base.add(Type.getObjectType(ApiNames.ARGS));
+				returns = Type.VOID_TYPE;
+			}
+			default -> {
+				if (site.isStatic()) return fail("@ModifyReceiver needs a call on an object; " + site.name() + " is static");
+				base.addAll(site.values());
+				returns = Type.getObjectType(site.owner());
+			}
+		}
+		List<Type> withParams = new ArrayList<>(base);
+		withParams.addAll(List.of(target.getArgumentTypes()));
+		if (handler.equals(Type.getMethodType(returns, base.toArray(Type[]::new)))
+				|| handler.equals(Type.getMethodType(returns, withParams.toArray(Type[]::new)))) {
+			return true;
+		}
+		List<String> parts = new ArrayList<>();
+		for (Type t : base) parts.add(simple(t));
+		return fail("must be " + simple(returns) + " " + inject.handlerName() + "(" + String.join(", ", parts)
+				+ "[, " + describeArgs(target) + "]), but is " + describe(handler));
 	}
 
 	/** {@code R handler(site values…[, Operation<R>][, target parameters…])}; a condition returns boolean around a void site. */

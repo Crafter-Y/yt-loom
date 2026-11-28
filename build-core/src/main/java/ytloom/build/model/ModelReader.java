@@ -68,6 +68,7 @@ public final class ModelReader {
 		String title = "";
 		boolean cancellable;
 		boolean required;
+		int index = -1;
 
 		Values() {
 			super(Opcodes.ASM9);
@@ -83,6 +84,7 @@ public final class ModelReader {
 				case "key" -> this.key = (String) value;
 				case "title" -> title = (String) value;
 				case "required" -> required = (Boolean) value;
+				case "index" -> index = (Integer) value;
 				default -> {
 				}
 			}
@@ -256,7 +258,7 @@ public final class ModelReader {
 					injects.add(new InjectorDecl(methodName, descriptor, access, kind, inject.method,
 							inject.at != null ? inject.at : AtDecl.HEAD, inject.sliceFrom != null ? inject.sliceFrom : AtDecl.HEAD,
 							inject.sliceTo != null ? inject.sliceTo : AtDecl.TAIL, inject.cancellable, List.copyOf(inject.versions),
-							cancelCall, -1, null, List.of()));
+							cancelCall, inject.index, null, List.of()));
 				}
 			};
 		}

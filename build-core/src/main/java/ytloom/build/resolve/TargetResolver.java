@@ -142,7 +142,7 @@ public final class TargetResolver {
 		}
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site));
+				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site, inject.argIndex()));
 	}
 
 	/** Whether each {@code new-instance} site reaches its constructor without being copied. */

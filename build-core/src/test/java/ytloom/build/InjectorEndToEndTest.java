@@ -2,10 +2,14 @@ package ytloom.build;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /** Injectors built from source, applied to the fixture APK by the patch runtime, run on the JVM (official names: Player = a). */
@@ -133,5 +137,33 @@ class InjectorEndToEndTest {
 		render(p);
 		assertEquals(1, p.get("t.M", "calls"));
 		assertEquals(null, p.get("a", "a"));
+	}
+
+	static final String FLAG_222 = "at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;flag(JZ)Z\", constant = \"222L\")";
+
+	@Test
+	void modifyArgChangesOneArgument() throws Exception {
+		Patched p = patched("\t@ModifyArg(method = \"render\", " + FLAG_222 + ", index = 1) boolean def(boolean v) { calls++; return true; }\n", "1.0.0");
+		render(p);
+		assertEquals(true, p.get("a", "b"));
+		assertEquals(1, p.get("t.M", "calls"));
+	}
+
+	@Test
+	void modifyArgsSetsSeveral() throws Exception {
+		Patched p = patched("\t@ModifyArgs(method = \"render\", " + FLAG_222 + ")\n"
+				+ "\tvoid all(Args args) { seen = args.get(0); args.set(0, 7L); args.set(1, true); }\n", "1.0.0");
+		render(p);
+		assertEquals(222L, p.get("t.M", "seen"));
+		assertEquals(true, p.get("a", "b"));
+	}
+
+	@Test
+	void modifyReceiverSwapsReceiver() throws Exception {
+		Patched p = patched("\t@ModifyReceiver(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Video;isAd()Z\", ordinal = 0))\n"
+				+ "\tVideo swap(Video original) { seen = original; return null; }\n", "1.0.0");
+		InvocationTargetException e = assertThrows(InvocationTargetException.class, () -> render(p));
+		assertTrue(e.getCause() instanceof NullPointerException, e.getCause().toString());
+		assertNotNull(p.get("t.M", "seen"));
 	}
 }

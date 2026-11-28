@@ -250,6 +250,15 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void modifyArgIndexOutOfRangeIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@ModifyArg(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;flag(JZ)Z\", ordinal = 0), index = 2)"
+				+ " boolean arg(boolean v) { return v; }");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("index 2"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

@@ -102,7 +102,9 @@ public final class BridgeGenerator {
 		/** As {@link #WRAP} without the {@code Operation} */
 		REDIRECT,
 		/** {@code (site values…, self?, args…) → void}; the bridge performs the call or write when the handler returns true */
-		CONDITION
+		CONDITION,
+		/** As {@link #SITE}; the handler changes the site values before the bridge makes the call */
+		ARGUMENTS
 	}
 
 	private static Shape shape(ResolvedInject inject) {
@@ -110,6 +112,10 @@ public final class BridgeGenerator {
 		if (inject.kind() == InjectorKind.WRAP_OPERATION) return Shape.WRAP;
 		if (inject.kind() == InjectorKind.REDIRECT) return Shape.REDIRECT;
 		if (inject.kind() == InjectorKind.WRAP_WITH_CONDITION) return Shape.CONDITION;
+		if (inject.kind() == InjectorKind.MODIFY_ARG || inject.kind() == InjectorKind.MODIFY_ARGS
+				|| inject.kind() == InjectorKind.MODIFY_RECEIVER) {
+			return Shape.ARGUMENTS;
+		}
 		AtEntry.Point point = inject.at().point();
 		return point == AtEntry.Point.INVOKE || point == AtEntry.Point.FIELD ? Shape.SITE : Shape.VALUE;
 	}
@@ -124,12 +130,13 @@ public final class BridgeGenerator {
 			case CALLBACK -> List.of();
 			case RETURN_VALUE -> List.of(ret);
 			case VALUE -> List.of(handler.getArgumentTypes()[0]);
-			case SITE, WRAP, REDIRECT, CONDITION -> inject.site().values();
+			case SITE, WRAP, REDIRECT, CONDITION, ARGUMENTS -> inject.site().values();
 		};
 		Type returned = switch (shape) {
 			case CALLBACK -> Type.getObjectType(callback);
 			case RETURN_VALUE -> ret;
 			case CONDITION -> Type.VOID_TYPE;
+			case ARGUMENTS -> inject.site().result();
 			default -> handler.getReturnType();
 		};
 		List<Type> params = new ArrayList<>(leading);
@@ -159,6 +166,7 @@ public final class BridgeGenerator {
 			case CALLBACK, RETURN_VALUE -> emitHandlerCall(mv, inject, instance, target, callback, slots, mLocal, mLocal + 2,
 					shape == Shape.RETURN_VALUE);
 			case WRAP, REDIRECT, CONDITION -> emitWrapHandler(mv, inject, instance, target, slots, mLocal, leading, operation, shape);
+			case ARGUMENTS -> emitArgumentsHandler(mv, inject, instance, target, slots, mLocal, leading, returned);
 			default -> emitValueHandler(mv, inject, instance, target, slots, mLocal, valueLocal, returned);
 		}
 		mv.visitMaxs(0, 0);
@@ -182,6 +190,75 @@ public final class BridgeGenerator {
 			int opcode = site.isStatic() ? Opcodes.INVOKESTATIC : site.isInterface() ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL;
 			mv.visitMethodInsn(opcode, site.owner(), site.name(), site.desc(), site.isInterface());
 		}
+	}
+
+	/** Lets the handler change the site values in their slots, then makes the call with them and returns its result. */
+	private static void emitArgumentsHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
+			int mLocal, List<Type> values, Type result) {
+		SiteCall site = inject.site();
+		int receiver = site.isStatic() ? 0 : 1;
+		int[] slotOf = new int[values.size()];
+		int slot = 0;
+		for (int i = 0; i < values.size(); i++) {
+			slotOf[i] = slot;
+			slot += values.get(i).getSize();
+		}
+		boolean withParams = Type.getArgumentTypes(inject.handlerDesc()).length > switch (inject.kind()) {
+			case MODIFY_RECEIVER -> values.size();
+			default -> 1;
+		};
+		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
+		int argsLocal = mLocal + 2;
+		switch (inject.kind()) {
+			case MODIFY_ARG -> {
+				int i = inject.argIndex() + receiver;
+				mv.visitVarInsn(values.get(i).getOpcode(Opcodes.ILOAD), slotOf[i]);
+			}
+			case MODIFY_ARGS -> {
+				StringBuilder types = new StringBuilder();
+				mv.visitTypeInsn(Opcodes.NEW, ApiNames.ARGS);
+				mv.visitInsn(Opcodes.DUP);
+				for (int i = receiver; i < values.size(); i++) {
+					char c = values.get(i).getDescriptor().charAt(0);
+					types.append(c == '[' ? 'L' : c);
+				}
+				mv.visitLdcInsn(types.toString());
+				mv.visitLdcInsn(values.size() - receiver);
+				mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
+				for (int i = receiver; i < values.size(); i++) {
+					mv.visitInsn(Opcodes.DUP);
+					mv.visitLdcInsn(i - receiver);
+					mv.visitVarInsn(values.get(i).getOpcode(Opcodes.ILOAD), slotOf[i]);
+					Boxing.box(mv, values.get(i));
+					mv.visitInsn(Opcodes.AASTORE);
+				}
+				mv.visitMethodInsn(Opcodes.INVOKESPECIAL, ApiNames.ARGS, "<init>", "(Ljava/lang/String;[Ljava/lang/Object;)V", false);
+				mv.visitInsn(Opcodes.DUP);
+				mv.visitVarInsn(Opcodes.ASTORE, argsLocal);
+			}
+			default -> loadAll(mv, values, 0);
+		}
+		if (withParams) loadAll(mv, List.of(target.getArgumentTypes()), slots.args());
+		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
+		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
+		switch (inject.kind()) {
+			case MODIFY_ARG -> {
+				int i = inject.argIndex() + receiver;
+				mv.visitVarInsn(values.get(i).getOpcode(Opcodes.ISTORE), slotOf[i]);
+			}
+			case MODIFY_ARGS -> {
+				for (int i = receiver; i < values.size(); i++) {
+					mv.visitVarInsn(Opcodes.ALOAD, argsLocal);
+					mv.visitLdcInsn(i - receiver);
+					mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, ApiNames.ARGS, "get", "(I)Ljava/lang/Object;", false);
+					Boxing.unbox(mv, values.get(i));
+					mv.visitVarInsn(values.get(i).getOpcode(Opcodes.ISTORE), slotOf[i]);
+				}
+			}
+			default -> mv.visitVarInsn(Opcodes.ASTORE, slotOf[0]);
+		}
+		emitSite(mv, site, values);
+		mv.visitInsn(result.getOpcode(Opcodes.IRETURN));
 	}
 
 	/** Loads {@code types} from consecutive slots starting at {@code slot}; returns the slot after them. */

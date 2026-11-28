@@ -54,6 +54,9 @@ public final class InjectApplier {
 				case "WRAP_OPERATION INVOKE":
 				case "REDIRECT INVOKE":
 				case "WRAP_WITH_CONDITION INVOKE":
+				case "MODIFY_ARG INVOKE":
+				case "MODIFY_ARGS INVOKE":
+				case "MODIFY_RECEIVER INVOKE":
 					SiteEdits.replaceInvoke(frame, site, bridge);
 					break;
 				case "MODIFY_EXPRESSION_VALUE FIELD":

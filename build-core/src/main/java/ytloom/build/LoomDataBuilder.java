@@ -302,7 +302,7 @@ public final class LoomDataBuilder {
 		boolean voidTarget = Type.getMethodType(r.namedDesc()).getReturnType().getSort() == Type.VOID;
 		String callbackType = "L" + ApiNames.callback(voidTarget).replace(ApiNames.PACKAGE, prefix.api()) + ";";
 		return new InjectEntry(patchId, "L" + r.officialOwner() + ";", r.officialName(), r.officialDesc(), r.isStatic(),
-				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), -1, null,
+				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), r.argIndex(), null,
 				r.expectedMatches());
 	}
 

@@ -13,6 +13,7 @@ public final class ApiNames {
 	public static final String CALLBACK_INFO = "ytloom/api/CallbackInfo";
 	public static final String CALLBACK_RETURNABLE = "ytloom/api/CallbackInfoReturnable";
 	public static final String OPERATION = "ytloom/api/Operation";
+	public static final String ARGS = "ytloom/api/Args";
 	public static final String RESOURCE_TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	public static final String MIXIN_DESC = "Lytloom/api/Mixin;";
@@ -22,12 +23,15 @@ public final class ApiNames {
 	public static final String OPTION_DESC = "Lytloom/api/Option;";
 
 	/** Injector annotation descriptors and their kinds. */
-	public static final Map<String, InjectorKind> INJECTORS = Map.of(INJECT_DESC, InjectorKind.INJECT,
-			"Lytloom/api/ModifyReturnValue;", InjectorKind.MODIFY_RETURN_VALUE,
-			"Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE,
-			"Lytloom/api/WrapOperation;", InjectorKind.WRAP_OPERATION,
-			"Lytloom/api/Redirect;", InjectorKind.REDIRECT,
-			"Lytloom/api/WrapWithCondition;", InjectorKind.WRAP_WITH_CONDITION);
+	public static final Map<String, InjectorKind> INJECTORS = Map.ofEntries(Map.entry(INJECT_DESC, InjectorKind.INJECT),
+			Map.entry("Lytloom/api/ModifyReturnValue;", InjectorKind.MODIFY_RETURN_VALUE),
+			Map.entry("Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE),
+			Map.entry("Lytloom/api/WrapOperation;", InjectorKind.WRAP_OPERATION),
+			Map.entry("Lytloom/api/Redirect;", InjectorKind.REDIRECT),
+			Map.entry("Lytloom/api/WrapWithCondition;", InjectorKind.WRAP_WITH_CONDITION),
+			Map.entry("Lytloom/api/ModifyArg;", InjectorKind.MODIFY_ARG),
+			Map.entry("Lytloom/api/ModifyArgs;", InjectorKind.MODIFY_ARGS),
+			Map.entry("Lytloom/api/ModifyReceiver;", InjectorKind.MODIFY_RECEIVER));
 
 	private ApiNames() {
 	}
