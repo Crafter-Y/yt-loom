@@ -81,6 +81,14 @@ class MixinFunctionalTest {
 	}
 
 	@Test
+	void injectAtInvokeBuildsBundle() throws Exception {
+		FunctionalProject p = project("invoke", "\t@Inject(method = \"render\", at = @At(value = \"INVOKE\","
+				+ " target = \"Lcom/example/Video;isAd()Z\", ordinal = 1)) void onRender(Video v, CallbackInfo ci) {}\n");
+		p.runner("generateRevancedPatch").build();
+		assertTrue(entries(p.dir.resolve("build/libs/consumer-1.0.rvp")).contains("loom/consumer/1.1.0/extension.dex"));
+	}
+
+	@Test
 	void secondRunIsUpToDate() {
 		FunctionalProject p = project("uptodate", "");
 		p.runner("buildLoomData").build();

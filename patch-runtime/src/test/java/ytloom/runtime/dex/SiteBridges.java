@@ -68,6 +68,11 @@ public final class SiteBridges {
 		return value;
 	}
 
+	public static CallbackInfo logSize(Object self) throws ReflectiveOperationException {
+		record("logSize", ((List<?>) self.getClass().getField("log").get(null)).size());
+		return new CallbackInfo("steps", false);
+	}
+
 	public static int plusTen(int v, Object self, boolean c) {
 		record("plusTen", v, c);
 		return v + 10;

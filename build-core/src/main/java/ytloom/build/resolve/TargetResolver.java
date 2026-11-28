@@ -8,7 +8,6 @@ import ytloom.build.apk.ApkIndex;
 import ytloom.build.apk.ClassInfo;
 import ytloom.build.apk.MemberInfo;
 import ytloom.build.mappings.VersionMappings;
-import ytloom.build.model.AtDecl;
 import ytloom.build.model.InjectorDecl;
 import ytloom.build.model.MixinDecl;
 import ytloom.runtime.sites.AtEntry;
@@ -21,7 +20,7 @@ import java.util.stream.Collectors;
 
 /** Resolves each mixin's inject targets against one version's mappings and APK, and checks the handlers. */
 public final class TargetResolver {
-	private static final Set<String> SUPPORTED_POINTS = Set.of("HEAD", "RETURN", "TAIL");
+	private static final Set<String> SUPPORTED_POINTS = Set.of("HEAD", "RETURN", "TAIL", "INVOKE", "FIELD", "NEW", "CONSTANT");
 
 	private TargetResolver() {
 	}
@@ -119,15 +118,14 @@ public final class TargetResolver {
 			problems.add(binary(mixin.className()) + ": invalid constructor; needs " + need);
 			return Optional.empty();
 		}
+		SiteResolver sites = new SiteResolver(where, version, mappings, apk, problems);
+		Optional<AtEntry> at = sites.official(inject);
+		if (at.isEmpty()) return Optional.empty();
+		Optional<Integer> matches = sites.count(at.get(), inject.at(), target, binary(namedOwner) + "." + methodName(inject.method()));
+		if (matches.isEmpty()) return Optional.empty();
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), officialAt(inject.at()), staticHandler));
-	}
-
-	/** A point without a target, in patch-time form. */
-	private static AtEntry officialAt(AtDecl at) {
-		return new AtEntry(AtEntry.Point.valueOf(at.point()), null, at.opcode(), at.constant(), at.ordinal(),
-				AtEntry.Shift.valueOf(at.shift()), null, null);
+				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get()));
 	}
 
 	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */

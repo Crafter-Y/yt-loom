@@ -20,18 +20,19 @@ public final class InjectEntry {
 	private final AtEntry at;
 	private final int argIndex;
 	private final String ifOption;
+	private final int expectedMatches;
 
 	/** An {@code @Inject} at method entry. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType) {
 		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, "INJECT",
-				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null);
+				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null, 1);
 	}
 
 	/** {@code kind}: the injector annotation's name in upper snake case, e.g. {@code MODIFY_ARG}. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
-			String ifOption) {
+			String ifOption, int expectedMatches) {
 		this.patchId = patchId;
 		this.owner = owner;
 		this.name = name;
@@ -46,6 +47,7 @@ public final class InjectEntry {
 		this.at = at;
 		this.argIndex = argIndex;
 		this.ifOption = ifOption;
+		this.expectedMatches = expectedMatches;
 	}
 
 	public String patchId() {
@@ -110,6 +112,11 @@ public final class InjectEntry {
 		return ifOption;
 	}
 
+	/** How many sites the build matched in the unpatched method. */
+	public int expectedMatches() {
+		return expectedMatches;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (!(o instanceof InjectEntry)) return false;
@@ -117,13 +124,14 @@ public final class InjectEntry {
 		return patchId.equals(i.patchId) && owner.equals(i.owner) && name.equals(i.name) && desc.equals(i.desc)
 				&& isStatic == i.isStatic && cancellable == i.cancellable && bridgeOwner.equals(i.bridgeOwner)
 				&& bridgeName.equals(i.bridgeName) && bridgeDesc.equals(i.bridgeDesc) && callbackType.equals(i.callbackType)
-				&& kind.equals(i.kind) && at.equals(i.at) && argIndex == i.argIndex && Objects.equals(ifOption, i.ifOption);
+				&& kind.equals(i.kind) && at.equals(i.at) && argIndex == i.argIndex && Objects.equals(ifOption, i.ifOption)
+				&& expectedMatches == i.expectedMatches;
 	}
 
 	@Override
 	public int hashCode() {
 		return Objects.hash(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, kind, at,
-				argIndex, ifOption);
+				argIndex, ifOption, expectedMatches);
 	}
 
 	@Override

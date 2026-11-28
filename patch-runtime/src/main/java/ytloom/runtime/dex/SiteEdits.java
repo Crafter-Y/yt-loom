@@ -89,9 +89,20 @@ public final class SiteEdits {
 	/** Calls {@code bridge(…)} before {@code index}; when cancellable, returns from the method if the callback was cancelled. */
 	public static void callAt(MethodFrame f, int index, MethodReference bridge, String callbackType, boolean cancellable,
 			String returnType) {
+		call(f, index, false, bridge, callbackType, cancellable, returnType);
+	}
+
+	/** As {@link #callAt}, right after {@code index}; jumps to the next instruction skip the call. */
+	public static void callAfter(MethodFrame f, int index, MethodReference bridge, String callbackType, boolean cancellable,
+			String returnType) {
+		call(f, index, true, bridge, callbackType, cancellable, returnType);
+	}
+
+	private static void call(MethodFrame f, int index, boolean after, MethodReference bridge, String callbackType,
+			boolean cancellable, String returnType) {
 		int start = f.bodyStart();
 		int s = f.scratchBelowParams(cancellable ? 3 : 1);
-		int at = index + f.bodyStart() - start;
+		int at = index + f.bodyStart() - start + (after ? 1 : 0);
 		List<BuilderInstruction> code = new ArrayList<>();
 		code.add(HeadBlock.invokeStatic(bridge, f.paramStart(), f.code().getRegisterCount() - f.paramStart()));
 		int branch = -1;
@@ -105,7 +116,11 @@ public final class SiteEdits {
 			code.add(new BuilderInstruction10x(Opcode.NOP));
 			code.addAll(HeadBlock.cancelledReturn(callbackType, returnType, s, s + 1));
 		}
-		insertBefore(f.code(), at, code);
+		if (after) {
+			for (int i = 0; i < code.size(); i++) f.code().addInstruction(at + i, code.get(i));
+		} else {
+			insertBefore(f.code(), at, code);
+		}
 		if (branch >= 0) {
 			Label next = f.code().newLabelForIndex(at + code.size());
 			f.code().replaceInstruction(at + branch, new BuilderInstruction21t(Opcode.IF_EQZ, s + 1, next));

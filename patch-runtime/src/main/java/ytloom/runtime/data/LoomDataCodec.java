@@ -139,7 +139,7 @@ public final class LoomDataCodec {
 	}
 
 	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
-	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption",
+	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption expectedMatches",
 	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null
 
 	public static void writeVersion(VersionData data, Writer out) throws IOException {
@@ -157,6 +157,7 @@ public final class LoomDataCodec {
 			addAt(fields, i.at());
 			fields.add(Integer.toString(i.argIndex()));
 			fields.add(i.ifOption());
+			fields.add(Integer.toString(i.expectedMatches()));
 			line(out, fields);
 		}
 		out.flush();
@@ -184,7 +185,8 @@ public final class LoomDataCodec {
 					break;
 				case "inject":
 					injects.add(new InjectEntry(r.next(), r.next(), r.next(), r.next(), r.flag(), r.flag(),
-							r.next(), r.next(), r.next(), r.next(), r.next(), readAt(r), Integer.parseInt(r.next()), r.next()));
+							r.next(), r.next(), r.next(), r.next(), r.next(), readAt(r), Integer.parseInt(r.next()), r.next(),
+							Integer.parseInt(r.next())));
 					break;
 				default:
 					throw r.unknown();

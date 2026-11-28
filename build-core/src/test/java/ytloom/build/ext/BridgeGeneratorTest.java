@@ -46,12 +46,12 @@ class BridgeGeneratorTest {
 
 	static ResolvedInject play(CtorKind ctor, boolean cancellable) {
 		return new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V", "com/example/Player",
-				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, cancellable, ctor, InjectorKind.INJECT, HEAD, false);
+				"play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, cancellable, ctor, InjectorKind.INJECT, HEAD, false, 1);
 	}
 
 	static ResolvedInject create() {
 		return new ResolvedInject("t/M", "onCreate", "(Lytloom/api/CallbackInfoReturnable;)V", "com/example/Player",
-				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG, InjectorKind.INJECT, HEAD, false);
+				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG, InjectorKind.INJECT, HEAD, false, 1);
 	}
 
 	/** Named fixture classes, the mixin and its bridge, with the mixin field added to Player. */
@@ -225,7 +225,7 @@ class BridgeGeneratorTest {
 				"static void onPlay(Video v, CallbackInfo ci) { seen = v; }");
 		ResolvedInject inject = new ResolvedInject("t/M", "onPlay", "(Lcom/example/Video;Lytloom/api/CallbackInfo;)V",
 				"com/example/Player", "play", "(Lcom/example/Video;)V", "a", "a", "(Lb;)V", false, false, CtorKind.NONE,
-				InjectorKind.INJECT, HEAD, true);
+				InjectorKind.INJECT, HEAD, true, 1);
 		ClassLoader loader = load(source, true, List.of(inject), new ArrayList<>());
 		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
 		Object video = loader.loadClass("com.example.Video").getConstructor().newInstance();
@@ -240,7 +240,7 @@ class BridgeGeneratorTest {
 				+ "\t@Inject(method = \"volume\", at = @At(\"RETURN\"), cancellable = true) void onVolume(CallbackInfoReturnable<Integer> ci) {"
 				+ " seen = ci.getReturnValue(); if (ci.getReturnValue() == 3) ci.setReturnValue(7); }\n}\n");
 		ResolvedInject inject = new ResolvedInject("t/M", "onVolume", "(Lytloom/api/CallbackInfoReturnable;)V", "com/example/Player",
-				"volume", "()I", "a", "d", "()I", false, true, CtorKind.TARGET, InjectorKind.INJECT, RETURN, false);
+				"volume", "()I", "a", "d", "()I", false, true, CtorKind.TARGET, InjectorKind.INJECT, RETURN, false, 1);
 		List<BridgeMethod> out = new ArrayList<>();
 		ClassLoader loader = load(source, true, List.of(inject), out);
 		assertEquals("(ILcom/example/Player;)I", out.get(0).namedDesc());

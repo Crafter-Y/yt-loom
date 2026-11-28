@@ -172,7 +172,7 @@ class TargetResolverTest {
 	@Test
 	void headInjectInConstructorIsError() {
 		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
-				+ "@Inject(method = \"<init>\", at = @At(\"HEAD\")) void onInit(CallbackInfo ci) {}");
+				+ "@Inject(method = \"<init>()V\", at = @At(\"HEAD\")) void onInit(CallbackInfo ci) {}");
 		String problems = problemsOf(m, "1.0.0");
 		assertTrue(problems.contains("<init>") && problems.contains("HEAD"), problems);
 	}
@@ -180,12 +180,56 @@ class TargetResolverTest {
 	@Test
 	void returnInjectInConstructorResolves() {
 		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
-				+ "@Inject(method = \"<init>\", at = @At(\"RETURN\")) void onInit(CallbackInfo ci) {}");
+				+ "@Inject(method = \"<init>()V\", at = @At(\"RETURN\")) void onInit(CallbackInfo ci) {}");
 		Problems problems = new Problems();
 		ResolvedInject r = resolve(m, "1.1.0", problems).get(0);
 		problems.throwIfAny();
 		assertEquals("<init>", r.officialName());
 		assertEquals(AtEntry.Point.RETURN, r.at().point());
+	}
+
+	@Test
+	void invokeTargetMissingInVersionIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Gone;run()V\")) void onRender(Video v, CallbackInfo ci) {}");
+		String problems = problemsOf(m, "1.1.0");
+		assertTrue(problems.contains("Gone") && problems.contains("1.1.0"), problems);
+	}
+
+	@Test
+	void ordinalOutOfRangeInOneVersionIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Video;isAd()Z\", ordinal = 2))"
+				+ " void onRender(Video v, CallbackInfo ci) {}");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("ordinal 2") && problems.contains("2 matches"), problems);
+		Problems newer = new Problems();
+		assertEquals(1, resolve(m, "1.1.0", newer).get(0).expectedMatches());
+		newer.throwIfAny();
+	}
+
+	@Test
+	void flagCallByConstantMatchesInBothVersions() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;flag(JZ)Z\", constant = \"222L\"))"
+				+ " void onRender(Video v, CallbackInfo ci) {}");
+		Problems problems = new Problems();
+		ResolvedInject r100 = resolve(m, "1.0.0", problems).get(0);
+		ResolvedInject r110 = resolve(m, "1.1.0", problems).get(0);
+		problems.throwIfAny();
+		assertEquals("La;->j(JZ)Z", r100.at().target());
+		assertEquals("Lc;->j(JZ)Z", r110.at().target());
+		assertEquals(1, r100.expectedMatches());
+		assertEquals(1, r110.expectedMatches());
+	}
+
+	@Test
+	void siteBeforeSuperCallIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"<init>(Lcom/example/Video;)V\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Video;isAd()Z\"))"
+				+ " void onInit(Video v, CallbackInfo ci) {}");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("super"), problems);
 	}
 
 	@Test

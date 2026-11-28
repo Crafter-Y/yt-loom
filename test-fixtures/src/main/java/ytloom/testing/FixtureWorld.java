@@ -37,6 +37,8 @@ import java.util.stream.Stream;
  *   nop()V                      method_6      f      g
  *   legacy()V                   method_7      g      -
  *   load(I)V, load(String)V     method_8/9    h/i    h/i
+ *   flag(JZ)Z (static)          method_14     j      j
+ *   render(Video)V              method_15     k      k   (1.1.0 calls isAd() once more)
  *   lastPlayed (static Video)   field_1       a      a
  * com/example/Video             class_2       b      d
  *   isAd()Z                     method_10     a      a
@@ -76,6 +78,8 @@ public final class FixtureWorld {
 			{"class_1", "method_7", "legacy", "()V", "g", null},
 			{"class_1", "method_8", "load", "(I)V", "h", "h"},
 			{"class_1", "method_9", "load", "(Ljava/lang/String;)V", "i", "i"},
+			{"class_1", "method_14", "flag", "(JZ)Z", "j", "j"},
+			{"class_1", "method_15", "render", "(Lclass_2;)V", "k", "k"},
 			{"class_2", "method_10", "isAd", "()Z", "a", "a"},
 			{"class_3", "method_12", "run", "()V", "a", null},
 			{"class_9", "method_11", null, "()V", null, "a"},

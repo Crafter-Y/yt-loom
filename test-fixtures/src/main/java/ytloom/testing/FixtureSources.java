@@ -25,6 +25,15 @@ public final class FixtureSources {
 					+ "\tpublic void legacy() {}\n"
 					+ "\tpublic void load(int id) {}\n"
 					+ "\tpublic void load(String url) {}\n"
+					+ "\tpublic Player() {}\n"
+					+ "\tpublic Player(int mode) {}\n"
+					+ "\tpublic Player(Video video) { this(video.isAd() ? 1 : 0); }\n"
+					+ "\tpublic static boolean flag(long id, boolean def) { return def; }\n"
+					+ "\tpublic void render(Video video) {\n"
+					+ "\t\tboolean ad = video.isAd(); boolean again = video.isAd();\n"
+					+ "\t\tboolean on = flag(111L, false); boolean off = flag(222L, false);\n"
+					+ "\t\tint size = 5; Video made = new Video(); lastPlayed = made; Video last = lastPlayed; load(size);\n"
+					+ "\t}\n"
 					+ "}\n",
 			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n}\n",
 			"com.example.Gone", "package com.example;\npublic class Gone {\n\tpublic void run() {}\n}\n",
@@ -43,6 +52,15 @@ public final class FixtureSources {
 					+ "\tpublic void g() {}\n"
 					+ "\tpublic void h(int id) {}\n"
 					+ "\tpublic void i(String url) {}\n"
+					+ "\tpublic a() {}\n"
+					+ "\tpublic a(int mode) {}\n"
+					+ "\tpublic a(b video) { this(video.a() ? 1 : 0); }\n"
+					+ "\tpublic static boolean j(long id, boolean def) { return def; }\n"
+					+ "\tpublic void k(b video) {\n"
+					+ "\t\tboolean ad = video.a(); boolean again = video.a();\n"
+					+ "\t\tboolean on = j(111L, false); boolean off = j(222L, false);\n"
+					+ "\t\tint size = 5; b made = new b(); a = made; b last = a; h(size);\n"
+					+ "\t}\n"
 					+ "}\n",
 			"b", "public class b {\n\tpublic boolean a() { return false; }\n}\n",
 			"e", "public class e {\n\tpublic void a() {}\n}\n",
@@ -60,6 +78,15 @@ public final class FixtureSources {
 					+ "\tpublic void g() {}\n"
 					+ "\tpublic void h(int id) {}\n"
 					+ "\tpublic void i(String url) {}\n"
+					+ "\tpublic c() {}\n"
+					+ "\tpublic c(int mode) {}\n"
+					+ "\tpublic c(d video) { this(video.a() ? 1 : 0); }\n"
+					+ "\tpublic static boolean j(long id, boolean def) { return def; }\n"
+					+ "\tpublic void k(d video) {\n"
+					+ "\t\tboolean ad = video.a(); boolean again = video.a(); boolean third = video.a();\n"
+					+ "\t\tboolean on = j(111L, false); boolean off = j(222L, false);\n"
+					+ "\t\tint size = 5; d made = new d(); a = made; d last = a; h(size);\n"
+					+ "\t}\n"
 					+ "}\n",
 			"d", "public class d {\n\tpublic boolean a() { return false; }\n}\n",
 			"f", "public class f {\n\tpublic void a() {}\n}\n",
