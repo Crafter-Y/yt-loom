@@ -21,7 +21,7 @@ class ApkIndexTest {
 
 	@Test
 	void objectMethodsArePlatform() {
-		assertEquals(Resolution.Kind.PLATFORM, index("1.0.0").resolveMethod("a", "toString", "()Ljava/lang/String;").kind());
+		assertEquals(Resolution.Kind.PLATFORM, index("1.0.0").resolveMethod("a", "hashCode", "()I").kind());
 	}
 
 	@Test

@@ -267,6 +267,7 @@ public final class LoomDataBuilder {
 			if (injects.isEmpty()) continue;
 			BridgeGenerator.Bridge bridge = BridgeGenerator.generate(mixin.className(), injects, prefix);
 			named.put(bridge.name(), bridge.classFile());
+			bridge.operations().forEach(op -> named.put(op.name(), op.bytes()));
 			bridges.addAll(bridge.methods());
 		}
 		Map<String, byte[]> relocated = Relocator.relocate(named, extension.relocation());

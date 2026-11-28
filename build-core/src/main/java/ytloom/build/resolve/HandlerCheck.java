@@ -7,6 +7,7 @@ import org.objectweb.asm.Type;
 import ytloom.build.ApiNames;
 import ytloom.build.Problems;
 import ytloom.build.model.InjectorDecl;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.sites.ConstantUse;
 import ytloom.runtime.sites.AtEntry;
 
@@ -32,14 +33,41 @@ final class HandlerCheck {
 
 	/** Whether the handler fits; adds a problem otherwise. */
 	boolean check(String targetNamedDesc, AtEntry at, SiteCall site) {
+		if (site != null && site.isSuper() && inject.kind() != InjectorKind.INJECT) {
+			return fail(inject.kind() + " cannot replace a super call; only the class itself can make it");
+		}
 		Type target = Type.getMethodType(targetNamedDesc);
 		Type handler = Type.getMethodType(inject.handlerDesc());
 		return switch (inject.kind()) {
 			case INJECT -> injectHandler(target, handler);
 			case MODIFY_RETURN_VALUE -> modifyReturnValue(target, handler, at);
 			case MODIFY_EXPRESSION_VALUE -> modifyExpressionValue(target, handler, at, site);
+			case WRAP_OPERATION, REDIRECT, WRAP_WITH_CONDITION -> wrap(target, handler, at, site);
 			default -> fail(inject.kind() + " is not supported yet");
 		};
+	}
+
+	/** {@code R handler(site values…[, Operation<R>][, target parameters…])}; a condition returns boolean around a void site. */
+	private boolean wrap(Type target, Type handler, AtEntry at, SiteCall site) {
+		if (at.point() != AtEntry.Point.INVOKE && at.point() != AtEntry.Point.FIELD) return fail(inject.kind() + " needs @At(\"INVOKE\") or @At(\"FIELD\")");
+		List<Type> values = new ArrayList<>(site.values());
+		Type result = site.result();
+		Type returns = result;
+		if (inject.kind() == InjectorKind.WRAP_OPERATION) values.add(Type.getObjectType(ApiNames.OPERATION));
+		if (inject.kind() == InjectorKind.WRAP_WITH_CONDITION) {
+			if (result.getSort() != Type.VOID) return fail("@WrapWithCondition needs a void call or a field write");
+			returns = Type.BOOLEAN_TYPE;
+		}
+		List<Type> withParams = new ArrayList<>(values);
+		withParams.addAll(List.of(target.getArgumentTypes()));
+		if (handler.equals(Type.getMethodType(returns, values.toArray(Type[]::new)))
+				|| handler.equals(Type.getMethodType(returns, withParams.toArray(Type[]::new)))) {
+			return true;
+		}
+		List<String> parts = new ArrayList<>();
+		for (Type t : values) parts.add(simple(t));
+		return fail("must be " + simple(returns) + " " + inject.handlerName() + "(" + String.join(", ", parts)
+				+ "[, " + describeArgs(target) + "]), but is " + describe(handler));
 	}
 
 	private boolean injectHandler(Type target, Type handler) {

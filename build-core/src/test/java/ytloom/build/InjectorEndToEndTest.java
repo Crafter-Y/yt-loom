@@ -88,4 +88,50 @@ class InjectorEndToEndTest {
 		Object video = render(p);
 		assertSame(video, p.get("t.M", "seen"));
 	}
+
+	@Test
+	void wrapOperationCallsOriginalWithChangedArgs() throws Exception {
+		Patched p = patched("\t@WrapOperation(method = \"render\", at = @At(value = \"INVOKE\","
+				+ " target = \"Lcom/example/Player;flag(JZ)Z\", constant = \"222L\"))\n"
+				+ "\tboolean wrap(long id, boolean def, Operation<Boolean> original) { calls++; return original.call(id, true); }\n", "1.0.0");
+		render(p);
+		assertEquals(true, p.get("a", "b"));
+		assertEquals(1, p.get("t.M", "calls"));
+	}
+
+	@Test
+	void wrapOperationOnPrivateTargetUsesAccessor() throws Exception {
+		Patched p = patched("\t@WrapOperation(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;secret()I\"))\n"
+				+ "\tint wrap(Player player, Operation<Integer> original) { seen = original.call(player); return 9; }\n", "1.0.0");
+		render(p);
+		assertEquals(3, p.get("t.M", "seen"));
+		assertEquals(9, p.get("a", "c"));
+	}
+
+	@Test
+	void redirectReplacesCall() throws Exception {
+		Patched p = patched("\t@Redirect(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;load(I)V\", ordinal = 1))\n"
+				+ "\tvoid redirect(Player player, int id) { seen = id; }\n", "1.0.0");
+		render(p);
+		assertEquals(3, p.get("t.M", "seen"));
+		assertEquals(5, p.get("a", "c"));
+	}
+
+	@Test
+	void wrapWithConditionSkipsVoidCall() throws Exception {
+		Patched p = patched("\t@WrapWithCondition(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Player;load(I)V\"))\n"
+				+ "\tboolean onlyFive(Player player, int id) { return id == 5; }\n", "1.0.0");
+		render(p);
+		assertEquals(5, p.get("a", "c"));
+	}
+
+	@Test
+	void wrapWithConditionSkipsFieldPut() throws Exception {
+		Patched p = patched("\t@WrapWithCondition(method = \"render\", at = @At(value = \"FIELD\","
+				+ " target = \"Lcom/example/Player;lastPlayed:Lcom/example/Video;\", opcode = At.PUTSTATIC))\n"
+				+ "\tboolean keep(Video video) { calls++; return false; }\n", "1.0.0");
+		render(p);
+		assertEquals(1, p.get("t.M", "calls"));
+		assertEquals(null, p.get("a", "a"));
+	}
 }

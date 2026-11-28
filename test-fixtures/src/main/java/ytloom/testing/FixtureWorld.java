@@ -41,6 +41,7 @@ import java.util.stream.Stream;
  *   render(Video)V              method_15     k      k   (1.1.0 calls isAd() once more)
  *   lastPlayed (static Video)   field_1       a      a
  *   shown (static boolean)      field_2       b      b
+ *   lastLoaded (static int)     field_3       c      c   (load(I) stores its id)
  * com/example/Video             class_2       b      d
  *   isAd()Z                     method_10     a      a
  * com/example/Gone              class_3       e      -
@@ -90,6 +91,7 @@ public final class FixtureWorld {
 	private static final String[][] FIELDS = {
 			{"class_1", "field_1", "lastPlayed", "Lclass_2;", "a", "a"},
 			{"class_1", "field_2", "shown", "Z", "b", "b"},
+			{"class_1", "field_3", "lastLoaded", "I", "c", "c"},
 	};
 
 	private static final String DRAWABLE = "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\""

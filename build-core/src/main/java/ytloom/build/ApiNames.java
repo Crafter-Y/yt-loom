@@ -12,6 +12,7 @@ public final class ApiNames {
 
 	public static final String CALLBACK_INFO = "ytloom/api/CallbackInfo";
 	public static final String CALLBACK_RETURNABLE = "ytloom/api/CallbackInfoReturnable";
+	public static final String OPERATION = "ytloom/api/Operation";
 	public static final String RESOURCE_TRANSFORMER = "ytloom/api/res/ResourceTransformer";
 
 	public static final String MIXIN_DESC = "Lytloom/api/Mixin;";
@@ -23,7 +24,10 @@ public final class ApiNames {
 	/** Injector annotation descriptors and their kinds. */
 	public static final Map<String, InjectorKind> INJECTORS = Map.of(INJECT_DESC, InjectorKind.INJECT,
 			"Lytloom/api/ModifyReturnValue;", InjectorKind.MODIFY_RETURN_VALUE,
-			"Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE);
+			"Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE,
+			"Lytloom/api/WrapOperation;", InjectorKind.WRAP_OPERATION,
+			"Lytloom/api/Redirect;", InjectorKind.REDIRECT,
+			"Lytloom/api/WrapWithCondition;", InjectorKind.WRAP_WITH_CONDITION);
 
 	private ApiNames() {
 	}

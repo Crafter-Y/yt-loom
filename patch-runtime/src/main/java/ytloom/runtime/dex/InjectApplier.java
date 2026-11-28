@@ -51,9 +51,15 @@ public final class InjectApplier {
 					SiteEdits.passReturnValue(frame, site, bridge);
 					break;
 				case "MODIFY_EXPRESSION_VALUE INVOKE":
+				case "WRAP_OPERATION INVOKE":
+				case "REDIRECT INVOKE":
+				case "WRAP_WITH_CONDITION INVOKE":
 					SiteEdits.replaceInvoke(frame, site, bridge);
 					break;
 				case "MODIFY_EXPRESSION_VALUE FIELD":
+				case "WRAP_OPERATION FIELD":
+				case "REDIRECT FIELD":
+				case "WRAP_WITH_CONDITION FIELD":
 					SiteEdits.replaceFieldAccess(frame, site, bridge);
 					break;
 				case "MODIFY_EXPRESSION_VALUE NEW": {
