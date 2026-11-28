@@ -274,6 +274,15 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void shareTypeConflictIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@Inject(method = \"volume\", at = @At(\"HEAD\")) void a(CallbackInfoReturnable<Integer> ci, @Share(\"x\") LocalRef<Long> x) {}\n"
+				+ "@Inject(method = \"volume\", at = @At(\"RETURN\")) void b(CallbackInfoReturnable<Integer> ci, @Share(\"x\") LocalRef<String> x) {}");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("@Share(\"x\")"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

@@ -85,8 +85,18 @@ public final class BridgeGenerator {
 	private record Instance(String bridge, String mixin, String field, String mixinDesc) {
 	}
 
-	/** Where a bridge method's parameters sit: the passed value (if any), {@code self} (if any), the target's arguments. */
-	private record Slots(int value, int self, int args, int free) {
+	/** Where a bridge method's parameters sit: leading values, {@code @Share}d refs, {@code self} (if any), the target's arguments. */
+	private record Slots(int value, int shares, int self, int args, int free) {
+	}
+
+	/** The handler's parameters without its trailing {@code @Share} ones. */
+	private static int handlerArgs(ResolvedInject inject) {
+		return Type.getArgumentTypes(inject.handlerDesc()).length - inject.shares().size();
+	}
+
+	/** Loads the {@code @Share}d refs, the handler's last arguments. */
+	private static void loadShares(MethodVisitor mv, ResolvedInject inject, Slots slots) {
+		for (int i = 0; i < inject.shares().size(); i++) mv.visitVarInsn(Opcodes.ALOAD, slots.shares() + i);
 	}
 
 	/** Whether the bridge passes the returned value through, rather than returning the callback. */
@@ -154,16 +164,18 @@ public final class BridgeGenerator {
 			default -> handler.getReturnType();
 		};
 		List<Type> params = new ArrayList<>(leading);
+		for (int i = 0; i < inject.shares().size(); i++) params.add(Type.getObjectType(ApiNames.LOCAL_REF));
 		if (!inject.isStatic()) params.add(Type.getObjectType(inject.namedOwner()));
 		params.addAll(List.of(target.getArgumentTypes()));
 		String desc = Type.getMethodDescriptor(returned, params.toArray(Type[]::new));
 
-		int self = 0;
-		for (Type t : leading) self += t.getSize();
+		int shares = 0;
+		for (Type t : leading) shares += t.getSize();
+		int self = shares + inject.shares().size();
 		int args = self + (inject.isStatic() ? 0 : 1);
 		int free = 0;
 		for (Type p : params) free += p.getSize();
-		Slots slots = new Slots(0, self, args, free);
+		Slots slots = new Slots(0, shares, self, args, free);
 
 		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, desc, null, null);
 		mv.visitCode();
@@ -248,7 +260,7 @@ public final class BridgeGenerator {
 			slotOf[i] = slot;
 			slot += values.get(i).getSize();
 		}
-		boolean withParams = Type.getArgumentTypes(inject.handlerDesc()).length > switch (inject.kind()) {
+		boolean withParams = handlerArgs(inject) > switch (inject.kind()) {
 			case MODIFY_RECEIVER -> values.size();
 			default -> 1;
 		};
@@ -284,6 +296,7 @@ public final class BridgeGenerator {
 			default -> loadAll(mv, values, 0);
 		}
 		if (withParams) loadAll(mv, List.of(target.getArgumentTypes()), slots.args());
+		loadShares(mv, inject, slots);
 		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
 		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
 		switch (inject.kind()) {
@@ -326,9 +339,10 @@ public final class BridgeGenerator {
 			mv.visitMethodInsn(Opcodes.INVOKESPECIAL, operation, "<init>", "()V", false);
 		}
 		Type handler = Type.getMethodType(inject.handlerDesc());
-		if (handler.getArgumentTypes().length > values.size() + (operation != null ? 1 : 0)) {
+		if (handlerArgs(inject) > values.size() + (operation != null ? 1 : 0)) {
 			loadAll(mv, List.of(target.getArgumentTypes()), slots.args());
 		}
+		loadShares(mv, inject, slots);
 		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
 		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
 		if (shape != Shape.CONDITION) {
@@ -347,13 +361,8 @@ public final class BridgeGenerator {
 			int mLocal, int valueLocal, Type value) {
 		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
 		mv.visitVarInsn(value.getOpcode(Opcodes.ILOAD), valueLocal);
-		if (Type.getArgumentTypes(inject.handlerDesc()).length > 1) {
-			int slot = slots.args();
-			for (Type p : target.getArgumentTypes()) {
-				mv.visitVarInsn(p.getOpcode(Opcodes.ILOAD), slot);
-				slot += p.getSize();
-			}
-		}
+		if (handlerArgs(inject) > 1) loadAll(mv, List.of(target.getArgumentTypes()), slots.args());
+		loadShares(mv, inject, slots);
 		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
 		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
 		mv.visitInsn(value.getOpcode(Opcodes.IRETURN));
@@ -446,6 +455,7 @@ public final class BridgeGenerator {
 			slot += p.getSize();
 		}
 		mv.visitVarInsn(Opcodes.ALOAD, ciLocal);
+		loadShares(mv, inject, slots);
 		if (inject.staticHandler()) {
 			mv.visitMethodInsn(Opcodes.INVOKESTATIC, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
 		} else {

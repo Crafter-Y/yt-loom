@@ -19,9 +19,16 @@ public final class InjectApplier {
 
 	public static Method apply(Method target, InjectEntry inject) {
 		AtEntry.Point point = inject.at().point();
-		if (inject.kind().equals("INJECT") && point == AtEntry.Point.HEAD) return EntryInjector.inject(target, inject);
+		if (inject.kind().equals("INJECT") && point == AtEntry.Point.HEAD && inject.shares().isEmpty()) return EntryInjector.inject(target, inject);
 		MethodFrame frame = MethodFrame.open(target);
 		frame.scratchBelowParams(1);
+		if (!inject.shares().isEmpty()) {
+			String type = inject.callbackType();
+			String localRef = type.substring(0, type.lastIndexOf('/') + 1) + "LocalRef;";
+			int[] registers = new int[inject.shares().size()];
+			for (int i = 0; i < registers.length; i++) registers[i] = frame.share(inject.shares().get(i), localRef);
+			frame.passShares(registers);
+		}
 		List<Integer> sites = SiteMatcher.match(frame.code(), frame.bodyStart(), inject.at());
 		if (sites.size() != inject.expectedMatches()) {
 			throw new LoomPatchException(describe(inject) + " matches " + sites.size() + " sites, but the build found " + inject.expectedMatches() + "; an earlier patch probably changed the method");
@@ -31,6 +38,10 @@ public final class InjectApplier {
 		for (int i = sites.size() - 1; i >= 0; i--) {
 			int site = sites.get(i);
 			switch (inject.kind() + " " + point) {
+				case "INJECT HEAD":
+					// With shares: right after the frame header, which creates them.
+					SiteEdits.callAfter(frame, site - 1, bridge, inject.callbackType(), inject.cancellable(), ret);
+					break;
 				case "INJECT RETURN":
 				case "INJECT TAIL":
 					if (ret.equals("V")) SiteEdits.callAt(frame, site, bridge, inject.callbackType(), inject.cancellable(), ret);

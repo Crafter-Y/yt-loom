@@ -139,7 +139,7 @@ public final class LoomDataCodec {
 	}
 
 	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
-	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption expectedMatches",
+	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption expectedMatches n shares…",
 	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null;
 	// "interface patchId owner iface"
 
@@ -159,6 +159,7 @@ public final class LoomDataCodec {
 			fields.add(Integer.toString(i.argIndex()));
 			fields.add(i.ifOption());
 			fields.add(Integer.toString(i.expectedMatches()));
+			addList(fields, i.shares());
 			line(out, fields);
 		}
 		for (InterfaceEntry i : data.interfaces()) line(out, List.of("interface", i.patchId(), i.owner(), i.iface()));
@@ -189,7 +190,7 @@ public final class LoomDataCodec {
 				case "inject":
 					injects.add(new InjectEntry(r.next(), r.next(), r.next(), r.next(), r.flag(), r.flag(),
 							r.next(), r.next(), r.next(), r.next(), r.next(), readAt(r), Integer.parseInt(r.next()), r.next(),
-							Integer.parseInt(r.next())));
+							Integer.parseInt(r.next()), r.list()));
 					break;
 				case "interface":
 					interfaces.add(new InterfaceEntry(r.next(), r.next(), r.next()));

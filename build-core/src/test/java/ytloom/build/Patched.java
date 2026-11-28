@@ -10,6 +10,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 /** A project built with {@link LoomDataBuilder}, every patch applied to a fixture APK, loaded on the JVM. */
@@ -26,15 +27,22 @@ final class Patched {
 
 	/** @param options patch id → option values, as a patcher passes them */
 	static Patched of(LoomBuildInput input, String version, Map<String, Map<String, Object>> options) throws Exception {
-		Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/patched")), "data");
-		LoomDataBuilder.build(input, out);
-		LoomPatchRuntime runtime = new LoomPatchRuntime(new URLClassLoader(new URL[]{out.toUri().toURL()}, null), input.prefix().id());
-		FakeAdapter adapter = new FakeAdapter(input.apks().get(version));
-		for (ClassDef cls : runtime.extensionClasses(version)) adapter.put(cls);
-		runtime.applyCore(adapter, version);
-		for (PatchEntry patch : runtime.catalog().patches()) {
-			runtime.applyPatch(adapter, version, patch.id());
-			runtime.applyOptions(adapter, patch.id(), options.getOrDefault(patch.id(), Map.of()));
+		return of(List.of(input), version, options);
+	}
+
+	/** Several bundles applied one after the other to the same APK, as in one patching run. */
+	static Patched of(List<LoomBuildInput> inputs, String version, Map<String, Map<String, Object>> options) throws Exception {
+		FakeAdapter adapter = new FakeAdapter(inputs.get(0).apks().get(version));
+		for (LoomBuildInput input : inputs) {
+			Path out = Files.createTempDirectory(Files.createDirectories(Path.of("build/patched")), "data");
+			LoomDataBuilder.build(input, out);
+			LoomPatchRuntime runtime = new LoomPatchRuntime(new URLClassLoader(new URL[]{out.toUri().toURL()}, null), input.prefix().id());
+			for (ClassDef cls : runtime.extensionClasses(version)) adapter.put(cls);
+			runtime.applyCore(adapter, version);
+			for (PatchEntry patch : runtime.catalog().patches()) {
+				runtime.applyPatch(adapter, version, patch.id());
+				runtime.applyOptions(adapter, patch.id(), options.getOrDefault(patch.id(), Map.of()));
+			}
 		}
 		return new Patched(adapter.load(Patched.class.getClassLoader()));
 	}

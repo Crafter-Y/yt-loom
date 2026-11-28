@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
@@ -234,6 +235,7 @@ public final class ModelReader {
 
 		@Override
 		public MethodVisitor visitMethod(int access, String methodName, String descriptor, String signature, String[] exceptions) {
+			Map<Integer, String> shareNames = new TreeMap<>();
 			if (methodName.equals("<init>") && (access & Opcodes.ACC_PUBLIC) != 0) publicCtors.add(descriptor);
 			if (methodName.equals("<clinit>")) return new InitializerReader();
 			return new MethodVisitor(Opcodes.ASM9) {
@@ -250,6 +252,17 @@ public final class ModelReader {
 				}
 
 				@Override
+				public AnnotationVisitor visitParameterAnnotation(int parameter, String annotation, boolean visible) {
+					if (!annotation.equals(ApiNames.SHARE_DESC)) return null;
+					return new AnnotationVisitor(Opcodes.ASM9) {
+						@Override
+						public void visit(String key, Object value) {
+							if (key.equals("value")) shareNames.put(parameter, (String) value);
+						}
+					};
+				}
+
+				@Override
 				public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
 					if (cancelCall == null && isCancelCall(owner, name, desc)) cancelCall = name;
 				}
@@ -260,9 +273,45 @@ public final class ModelReader {
 					injects.add(new InjectorDecl(methodName, descriptor, access, kind, inject.method,
 							inject.at != null ? inject.at : AtDecl.HEAD, inject.sliceFrom != null ? inject.sliceFrom : AtDecl.HEAD,
 							inject.sliceTo != null ? inject.sliceTo : AtDecl.TAIL, inject.cancellable, List.copyOf(inject.versions),
-							cancelCall, inject.index, null, List.of()));
+							cancelCall, inject.index, null, shares(shareNames, signature)));
 				}
 			};
+		}
+
+		/** The {@code @Share} parameters in order, each with its {@code LocalRef} type argument from the generic signature. */
+		private static List<ShareDecl> shares(Map<Integer, String> names, String signature) {
+			List<String> params = signature == null ? List.of() : parameterSignatures(signature);
+			List<ShareDecl> shares = new ArrayList<>();
+			names.forEach((index, name) -> {
+				String param = index < params.size() ? params.get(index) : "";
+				int open = param.indexOf('<');
+				shares.add(new ShareDecl(name, open < 0 ? "Ljava/lang/Object;" : param.substring(open + 1, param.lastIndexOf('>'))));
+			});
+			return List.copyOf(shares);
+		}
+
+		/** The parameter parts of a generic method signature, nesting kept: {@code (La<Lb;>;I)V} → {@code La<Lb;>;}, {@code I}. */
+		private static List<String> parameterSignatures(String signature) {
+			List<String> params = new ArrayList<>();
+			int i = signature.indexOf('(') + 1;
+			while (signature.charAt(i) != ')') {
+				int start = i;
+				while (signature.charAt(i) == '[') i++;
+				char c = signature.charAt(i);
+				if (c == 'L' || c == 'T') {
+					int depth = 0;
+					while (true) {
+						char d = signature.charAt(i++);
+						if (d == '<') depth++;
+						else if (d == '>') depth--;
+						else if (d == ';' && depth == 0) break;
+					}
+				} else {
+					i++;
+				}
+				params.add(signature.substring(start, i));
+			}
+			return params;
 		}
 
 		private static boolean isCancelCall(String owner, String name, String desc) {

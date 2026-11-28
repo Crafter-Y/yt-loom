@@ -1,6 +1,7 @@
 package ytloom.build;
 
 import org.junit.jupiter.api.Test;
+import ytloom.build.ext.ProjectPrefix;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
@@ -255,5 +256,38 @@ class InjectorEndToEndTest {
 		assertTrue(video instanceof Runnable);
 		((Runnable) video).run();
 		assertEquals(1, p.get("t.M", "calls"));
+	}
+
+	static final String SHARE_PAIR = "\t@Inject(method = \"volume\", at = @At(\"HEAD\"))\n"
+			+ "\tvoid start(CallbackInfoReturnable<Integer> ci, @Share(\"x\") LocalRef<Integer> x) { x.set(ADD); }\n"
+			+ "\t@ModifyReturnValue(method = \"volume\", at = @At(\"RETURN\"))\n"
+			+ "\tint end(int v, @Share(\"x\") LocalRef<Integer> x) { return v + x.get(); }\n";
+
+	@Test
+	void shareCarriesValueFromHeadToReturn() throws Exception {
+		Patched p = patched(SHARE_PAIR.replace("ADD", "35"), "1.0.0");
+		assertEquals(42, p.call(p.create("a"), "d"));
+	}
+
+	@Test
+	void shareIsFreshPerInvocation() throws Exception {
+		Patched p = patched("\t@Inject(method = \"volume\", at = @At(\"HEAD\"))\n"
+				+ "\tvoid start(CallbackInfoReturnable<Integer> ci, @Share(\"n\") LocalRef<Integer> n) { if (n.get() != null) calls++; n.set(1); }\n",
+				"1.0.0");
+		Object player = p.create("a");
+		p.call(player, "d");
+		p.call(player, "d");
+		assertEquals(0, p.get("t.M", "calls"));
+	}
+
+	@Test
+	void sharesOfTwoBundlesDoNotMix() throws Exception {
+		LoomBuildInput first = LoomDataBuilderTest.input(Map.of("t.M", mixin(SHARE_PAIR.replace("ADD", "1"))), List.of());
+		LoomBuildInput second = LoomDataBuilderTest.input(Map.of("u.M", mixin(SHARE_PAIR.replace("ADD", "10")).replace("package t;", "package u;")), List.of());
+		second = new LoomBuildInput(ProjectPrefix.of("com.example", "other"), "other", "Other", second.versions(), second.compileVersion(),
+				second.classRoots(), second.runtimeJars(), second.apiJar(), second.namedJar(), second.androidJar(), second.namedV2(),
+				second.snapshots(), second.apks(), second.apkMd5s(), second.resDir(), "other_", second.aapt2(), second.resourceCacheDir());
+		Patched p = Patched.of(List.of(first, second), "1.0.0", Map.of());
+		assertEquals(18, p.call(p.create("a"), "d"));
 	}
 }

@@ -36,7 +36,7 @@ public final class SiteEdits {
 		for (CharSequence t : called.getParameterTypes()) types.add(t.toString());
 		int[] registers = registers(site);
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams(registers.length);
+		int s = scratch(f, registers.length);
 		index += f.bodyStart() - start;
 		List<BuilderInstruction> code = new ArrayList<>();
 		int offset = 0;
@@ -44,7 +44,7 @@ public final class SiteEdits {
 			code.add(move(type, s + offset, registers[offset]));
 			offset += width(type);
 		}
-		code.add(callBridge(f, bridge, s));
+		code.addAll(callBridge(f, bridge, s));
 		replace(f.code(), index, code);
 	}
 
@@ -55,7 +55,7 @@ public final class SiteEdits {
 		int[] registers = registers(init);
 		int object = registers[0];
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams(Math.max(1, registers.length - 1));
+		int s = scratch(f, registers.length - 1);
 		int shift = f.bodyStart() - start;
 		List<BuilderInstruction> code = new ArrayList<>();
 		int offset = 0;
@@ -63,8 +63,7 @@ public final class SiteEdits {
 			code.add(move(type.toString(), s + offset, registers[1 + offset]));
 			offset += width(type.toString());
 		}
-		int from = registers.length > 1 ? s : f.paramStart();
-		code.add(callBridge(f, bridge, from));
+		code.addAll(callBridge(f, bridge, s));
 		code.add(moveResult("L", object));
 		replace(f.code(), initIndex + shift, code);
 		f.code().replaceInstruction(newIndex + shift, new BuilderInstruction10x(Opcode.NOP));
@@ -79,12 +78,12 @@ public final class SiteEdits {
 		boolean put = name.startsWith("IPUT") || name.startsWith("SPUT");
 		int value = ((OneRegisterInstruction) site).getRegisterA();
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams((instance ? 1 : 0) + (put ? width(type) : 0));
+		int s = scratch(f, (instance ? 1 : 0) + (put ? width(type) : 0));
 		index += f.bodyStart() - start;
 		List<BuilderInstruction> code = new ArrayList<>();
 		if (instance) code.add(move("L", s, ((TwoRegisterInstruction) site).getRegisterB()));
 		if (put) code.add(move(type, s + (instance ? 1 : 0), value));
-		code.add(callBridge(f, bridge, s));
+		code.addAll(callBridge(f, bridge, s));
 		if (!put) code.add(moveResult(type, value));
 		replace(f.code(), index, code);
 	}
@@ -92,9 +91,9 @@ public final class SiteEdits {
 	/** After {@code index}, passes {@code register} (of {@code type}) through {@code bridge(value, …) → value}. */
 	public static void passValueAfter(MethodFrame f, int index, int register, String type, MethodReference bridge) {
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams(width(type));
+		int s = scratch(f, width(type));
 		int at = index + f.bodyStart() - start + 1;
-		List<BuilderInstruction> code = List.of(move(type, s, register), callBridge(f, bridge, s), moveResult(type, register));
+		List<BuilderInstruction> code = valueThrough(f, bridge, type, s, register);
 		for (int i = 0; i < code.size(); i++) f.code().addInstruction(at + i, code.get(i));
 	}
 
@@ -103,9 +102,9 @@ public final class SiteEdits {
 		String type = f.returnType();
 		int register = ((OneRegisterInstruction) f.code().getInstructions().get(returnIndex)).getRegisterA();
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams(width(type));
+		int s = scratch(f, width(type));
 		insertBefore(f.code(), returnIndex + f.bodyStart() - start,
-				List.of(move(type, s, register), callBridge(f, bridge, s), moveResult(type, register)));
+				valueThrough(f, bridge, type, s, register));
 	}
 
 	/** Calls {@code bridge(…)} before {@code index}; when cancellable, returns from the method if the callback was cancelled. */
@@ -123,10 +122,10 @@ public final class SiteEdits {
 	private static void call(MethodFrame f, int index, boolean after, MethodReference bridge, String callbackType,
 			boolean cancellable, String returnType) {
 		int start = f.bodyStart();
-		int s = f.scratchBelowParams(cancellable ? 3 : 1);
+		int s = scratch(f, cancellable ? 3 : 1);
 		int at = index + f.bodyStart() - start + (after ? 1 : 0);
 		List<BuilderInstruction> code = new ArrayList<>();
-		code.add(HeadBlock.invokeStatic(bridge, f.paramStart(), f.code().getRegisterCount() - f.paramStart()));
+		code.addAll(callBridge(f, bridge, f.paramStart() - f.passed().length));
 		int branch = -1;
 		if (cancellable) {
 			if (s + 2 > 255) throw new LoomPatchException("too many registers for a cancellable inject in " + f.describe());
@@ -149,11 +148,30 @@ public final class SiteEdits {
 		}
 	}
 
-	/** {@code invoke-static/range {from .. last parameter}}. */
-	private static BuilderInstruction callBridge(MethodFrame f, MethodReference bridge, int from) {
+	/** {@code count} scratch registers for site values, plus room for the passed shares right below the parameters. */
+	private static int scratch(MethodFrame f, int count) {
+		return f.scratchBelowParams(count + f.passed().length);
+	}
+
+	/** Copies the passed shares right below the parameters, then {@code invoke-static/range {from .. last parameter}}. */
+	private static List<BuilderInstruction> callBridge(MethodFrame f, MethodReference bridge, int from) {
+		List<BuilderInstruction> code = new ArrayList<>();
+		int[] shares = f.passed();
+		int sharesAt = f.paramStart() - shares.length;
+		for (int i = 0; i < shares.length; i++) code.add(new BuilderInstruction32x(Opcode.MOVE_OBJECT_16, sharesAt + i, shares[i]));
 		int count = f.code().getRegisterCount() - from;
 		if (count > 255) throw new LoomPatchException("too many registers for a bridge call in " + f.describe());
-		return HeadBlock.invokeStatic(bridge, from, count);
+		code.add(HeadBlock.invokeStatic(bridge, from, count));
+		return code;
+	}
+
+	/** {@code register} through {@code bridge(value, …) → value}. */
+	private static List<BuilderInstruction> valueThrough(MethodFrame f, MethodReference bridge, String type, int s, int register) {
+		List<BuilderInstruction> code = new ArrayList<>();
+		code.add(move(type, s, register));
+		code.addAll(callBridge(f, bridge, s));
+		code.add(moveResult(type, register));
+		return code;
 	}
 
 	/** Puts {@code code} in place of the instruction at {@code index}, keeping its labels on the first new one. */

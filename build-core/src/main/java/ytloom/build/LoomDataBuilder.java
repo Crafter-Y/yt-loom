@@ -41,6 +41,7 @@ import ytloom.runtime.data.AccessEntry;
 import ytloom.runtime.data.Catalog;
 import ytloom.runtime.data.FieldEntry;
 import ytloom.runtime.data.InjectEntry;
+import ytloom.runtime.dex.MethodFrame;
 import ytloom.runtime.data.InterfaceEntry;
 import ytloom.runtime.data.OptionEntry;
 import ytloom.runtime.data.PatchEntry;
@@ -317,7 +318,7 @@ public final class LoomDataBuilder {
 		String callbackType = "L" + ApiNames.callback(voidTarget).replace(ApiNames.PACKAGE, prefix.api()) + ";";
 		return new InjectEntry(patchId, "L" + r.officialOwner() + ";", r.officialName(), r.officialDesc(), r.isStatic(),
 				r.cancellable(), "L" + bridge.owner() + ";", bridge.name(), bridgeDesc, callbackType, r.kind().name(), r.at(), r.argIndex(), null,
-				r.expectedMatches());
+				r.expectedMatches(), r.shares().stream().map(name -> MethodFrame.SHARE_PREFIX + prefix.id() + "$" + name).toList());
 	}
 
 	/** Fails with the general problems first, then each version's under an "In V:" heading. */

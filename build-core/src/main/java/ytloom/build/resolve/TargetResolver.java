@@ -13,11 +13,14 @@ import ytloom.build.mappings.VersionMappings;
 import ytloom.build.model.InjectorDecl;
 import ytloom.build.model.InjectorKind;
 import ytloom.build.model.MixinDecl;
+import ytloom.build.model.ShareDecl;
 import ytloom.runtime.sites.AtEntry;
 import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -61,6 +64,7 @@ public final class TargetResolver {
 		String mixinName = binary(mixin.className());
 		List<String> targets = targets(mixin, version, mappings, problems);
 		List<ResolvedInject> resolved = new ArrayList<>();
+		checkShareTypes(mixin, mixinName, problems);
 		for (InjectorDecl inject : mixin.injects()) {
 			boolean applies = (mixin.versions().isEmpty() || mixin.versions().contains(version))
 					&& (inject.versions().isEmpty() || inject.versions().contains(version));
@@ -151,7 +155,7 @@ public final class TargetResolver {
 		}
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site, inject.argIndex()));
+				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site, inject.argIndex(), shareNames(inject)));
 	}
 
 	/** An {@code @Add}: the method must be new on the target; its official name is that of the member it overrides, if any. */
@@ -210,7 +214,27 @@ public final class TargetResolver {
 		AtEntry head = new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null);
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner, name, namedDesc,
 				officialOwner, officialName, mappings.officialDesc(namedDesc), false, false, ctor.get(), InjectorKind.ADD, head, staticHandler,
-				1, null, superCall ? 1 : -1));
+				1, null, superCall ? 1 : -1, List.of()));
+	}
+
+	private static List<String> shareNames(InjectorDecl inject) {
+		return inject.shares().stream().map(ShareDecl::name).toList();
+	}
+
+	/** A share name means one value per target method call, so all its handlers there must agree on its type. */
+	private static void checkShareTypes(MixinDecl mixin, String mixinName, Problems problems) {
+		Map<String, String> types = new HashMap<>();
+		for (InjectorDecl inject : mixin.injects()) {
+			for (ShareDecl share : inject.shares()) {
+				String key = methodName(inject.method()) + " " + share.name();
+				String known = types.putIfAbsent(key, share.type());
+				if (known != null && !known.equals(share.type())) {
+					problems.add(mixinName + "." + inject.handlerName() + ": @Share(\"" + share.name() + "\") is LocalRef<"
+							+ HandlerCheck.simple(Type.getType(share.type())) + "> here but LocalRef<" + HandlerCheck.simple(Type.getType(known))
+							+ "> in another handler of " + methodName(inject.method()));
+				}
+			}
+		}
 	}
 
 	/** Whether each {@code new-instance} site reaches its constructor without being copied. */

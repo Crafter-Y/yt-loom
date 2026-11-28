@@ -12,6 +12,7 @@ import ytloom.build.sites.ConstantUse;
 import ytloom.runtime.sites.AtEntry;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,7 +38,11 @@ final class HandlerCheck {
 			return fail(inject.kind() + " cannot replace a super call; only the class itself can make it");
 		}
 		Type target = Type.getMethodType(targetNamedDesc);
-		Type handler = Type.getMethodType(inject.handlerDesc());
+		Type handler = withoutShares();
+		if (handler == null) return fail("must take its @Share parameters last, each a LocalRef");
+		if (!inject.shares().isEmpty() && (inject.kind() == InjectorKind.WRAP_METHOD || inject.kind() == InjectorKind.OVERWRITE)) {
+			return fail(inject.kind() + " cannot take @Share parameters");
+		}
 		return switch (inject.kind()) {
 			case INJECT -> injectHandler(target, handler);
 			case MODIFY_RETURN_VALUE -> modifyReturnValue(target, handler, at);
@@ -167,6 +172,19 @@ final class HandlerCheck {
 		}
 		return fail("must be " + simple(value) + " " + inject.handlerName() + "(" + simple(value) + " value[, "
 				+ describeArgs(target) + "]), but is " + describe(handler));
+	}
+
+	/** The handler's type without its trailing {@code @Share} parameters, or null when they are not last or not LocalRef. */
+	private Type withoutShares() {
+		Type handler = Type.getMethodType(inject.handlerDesc());
+		Type[] args = handler.getArgumentTypes();
+		int shares = inject.shares().size();
+		if (shares == 0) return handler;
+		if (shares > args.length) return null;
+		for (int i = args.length - shares; i < args.length; i++) {
+			if (!args[i].getInternalName().equals(ApiNames.LOCAL_REF)) return null;
+		}
+		return Type.getMethodType(handler.getReturnType(), Arrays.copyOf(args, args.length - shares));
 	}
 
 	/** Each numeric constant site must be used as the handler's type; strings need a String handler. */

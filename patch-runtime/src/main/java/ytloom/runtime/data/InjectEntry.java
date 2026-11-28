@@ -2,6 +2,7 @@ package ytloom.runtime.data;
 
 import ytloom.runtime.sites.AtEntry;
 
+import java.util.List;
 import java.util.Objects;
 
 /** One injector applied to a target method. Types are dex types, descriptors dex form. */
@@ -21,6 +22,7 @@ public final class InjectEntry {
 	private final int argIndex;
 	private final String ifOption;
 	private final int expectedMatches;
+	private final List<String> shares;
 
 	/** An {@code @Inject} at method entry. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
@@ -33,6 +35,14 @@ public final class InjectEntry {
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
 			String ifOption, int expectedMatches) {
+		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, kind, at, argIndex,
+				ifOption, expectedMatches, List.of());
+	}
+
+	/** {@code shares}: the keys of the {@code @Share}d values the bridge takes after the site values. */
+	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
+			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
+			String ifOption, int expectedMatches, List<String> shares) {
 		this.patchId = patchId;
 		this.owner = owner;
 		this.name = name;
@@ -48,6 +58,7 @@ public final class InjectEntry {
 		this.argIndex = argIndex;
 		this.ifOption = ifOption;
 		this.expectedMatches = expectedMatches;
+		this.shares = List.copyOf(shares);
 	}
 
 	public String patchId() {
@@ -117,6 +128,10 @@ public final class InjectEntry {
 		return expectedMatches;
 	}
 
+	public List<String> shares() {
+		return shares;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (!(o instanceof InjectEntry)) return false;
@@ -125,13 +140,13 @@ public final class InjectEntry {
 				&& isStatic == i.isStatic && cancellable == i.cancellable && bridgeOwner.equals(i.bridgeOwner)
 				&& bridgeName.equals(i.bridgeName) && bridgeDesc.equals(i.bridgeDesc) && callbackType.equals(i.callbackType)
 				&& kind.equals(i.kind) && at.equals(i.at) && argIndex == i.argIndex && Objects.equals(ifOption, i.ifOption)
-				&& expectedMatches == i.expectedMatches;
+				&& expectedMatches == i.expectedMatches && shares.equals(i.shares);
 	}
 
 	@Override
 	public int hashCode() {
 		return Objects.hash(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, kind, at,
-				argIndex, ifOption, expectedMatches);
+				argIndex, ifOption, expectedMatches, shares);
 	}
 
 	@Override
