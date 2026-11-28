@@ -214,7 +214,8 @@ class EntryInjectorTest {
 		call(trip, target, "store", "kept");
 		assertEquals("kept", trip.loaded.getField("last").get(null));
 		assertEquals(List.of(List.of("second", "kept"), List.of(target, "kept")), Bridges.calls);
-		assertEquals(trip.original.get("store").getImplementation().getRegisterCount() + 1,
-				trip.injected.get("store").getImplementation().getRegisterCount(), "expanded once, by one register");
+		// A frame: one scratch register plus the preserved this and s.
+		assertEquals(trip.original.get("store").getImplementation().getRegisterCount() + 3,
+				trip.injected.get("store").getImplementation().getRegisterCount(), "expanded once");
 	}
 }

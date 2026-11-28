@@ -21,12 +21,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipFile;
 
 /**
- * Compiles a target class, dexes it with D8, injects with {@link EntryInjector}, writes the dex with dexlib2, turns it
- * back into JVM classes with dex2jar and loads it, so tests can run injected code on the JVM.
+ * Compiles a target class with D8, edits its dex methods, writes them with dexlib2 and loads them back through dex2jar.
  */
 final class DexRoundTrip {
 	final Map<String, Method> injected = new HashMap<>();
@@ -44,6 +45,20 @@ final class DexRoundTrip {
 	/** @param extra methods to add to the target class, made from its (unpatched) class def; each replaces a method of the same signature */
 	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects, Function<ClassDef, List<Method>> extra)
 			throws Exception {
+		return run(source, (name, m) -> {
+			Method out = m;
+			for (InjectEntry inject : injects.getOrDefault(name, List.of())) out = EntryInjector.inject(out, inject);
+			return out;
+		}, extra);
+	}
+
+	/** @param edits target method name → edit of its dex method */
+	static DexRoundTrip edit(String source, Map<String, UnaryOperator<Method>> edits) throws Exception {
+		return run(source, (name, m) -> edits.getOrDefault(name, UnaryOperator.identity()).apply(m), cls -> List.of());
+	}
+
+	private static DexRoundTrip run(String source, BiFunction<String, Method, Method> transform, Function<ClassDef, List<Method>> extra)
+			throws Exception {
 		DexRoundTrip trip = new DexRoundTrip();
 		Path dir = Files.createDirectories(Path.of("build/dex-round-trip"));
 		Path apk = FixtureApk.create(Files.createTempFile(dir, "target", ".apk"),
@@ -57,8 +72,7 @@ final class DexRoundTrip {
 			List<Method> methods = new ArrayList<>();
 			for (Method m : cls.getMethods()) {
 				trip.original.put(m.getName(), ImmutableMethod.of(m));
-				Method out = ImmutableMethod.of(m);
-				for (InjectEntry inject : injects.getOrDefault(m.getName(), List.of())) out = EntryInjector.inject(out, inject);
+				Method out = transform.apply(m.getName(), ImmutableMethod.of(m));
 				trip.injected.put(m.getName(), out);
 				methods.add(out);
 			}
@@ -74,7 +88,7 @@ final class DexRoundTrip {
 		pool.writeTo(new FileDataStore(outDex.toFile()));
 		Path jar = Files.createTempFile(dir, "injected", ".jar");
 		Files.delete(jar);
-		Dex2jar.from(Files.readAllBytes(outDex)).to(jar);
+		Dex2jar.from(Files.readAllBytes(outDex)).computeFrames(true).to(jar);
 		ClassLoader loader = new URLClassLoader(new URL[]{jar.toUri().toURL()}, DexRoundTrip.class.getClassLoader());
 		trip.loaded = loader.loadClass("t.Target");
 		return trip;
