@@ -21,6 +21,7 @@ import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.data.LoomDataCodec;
 import ytloom.runtime.data.PatchEntry;
 import ytloom.runtime.data.VersionData;
+import ytloom.testing.FakeAdapter;
 import ytloom.testing.FixtureWorld;
 
 import java.io.Writer;

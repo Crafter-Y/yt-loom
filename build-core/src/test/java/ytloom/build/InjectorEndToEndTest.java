@@ -1,0 +1,91 @@
+package ytloom.build;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+/** Injectors built from source, applied to the fixture APK by the patch runtime, run on the JVM (official names: Player = a). */
+class InjectorEndToEndTest {
+	static String mixin(String body) {
+		return "package t;\nimport ytloom.api.*;\nimport com.example.*;\n@Mixin(Player.class)\npublic class M {\n"
+				+ "\tpublic static Object seen;\n\tpublic static int calls;\n\tpublic M(Player p) {}\n" + body + "}\n";
+	}
+
+	static Patched patched(String body, String version) throws Exception {
+		return Patched.of(LoomDataBuilderTest.input(Map.of("t.M", mixin(body)), List.of()), version);
+	}
+
+	static Object render(Patched p) throws Exception {
+		Object video = p.create("b");
+		p.call(p.create("a"), "k", video);
+		return video;
+	}
+
+	@Test
+	void headInjectRunsInPatchedCode() throws Exception {
+		Patched p = patched("\t@Inject(method = \"play\", at = @At(\"HEAD\")) void onPlay(Video v, CallbackInfo ci) { seen = v; }\n", "1.0.0");
+		Object video = p.create("b");
+		p.call(p.create("a"), "a", video);
+		assertSame(video, p.get("t.M", "seen"));
+	}
+
+	@Test
+	void modifyReturnValueReplacesTheReturnedValue() throws Exception {
+		String body = "\t@ModifyReturnValue(method = \"volume\", at = @At(\"RETURN\")) int doubled(int v) { return v * 2; }\n";
+		Patched old = patched(body, "1.0.0");
+		assertEquals(14, old.call(old.create("a"), "d"));
+		Patched newer = patched(body, "1.1.0");
+		assertEquals(14, newer.call(newer.create("c"), "e"));
+	}
+
+	@Test
+	void modifyExpressionValueOnFlagCall() throws Exception {
+		Patched p = patched("\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"INVOKE\","
+				+ " target = \"Lcom/example/Player;flag(JZ)Z\", constant = \"222L\"))\n"
+				+ "\tboolean force(boolean original) { calls++; seen = original; return true; }\n", "1.0.0");
+		render(p);
+		assertEquals(true, p.get("a", "b"));
+		assertEquals(1, p.get("t.M", "calls"));
+		assertEquals(false, p.get("t.M", "seen"));
+	}
+
+	@Test
+	void modifyExpressionValueOnFieldGetAndNew() throws Exception {
+		Patched p = patched("\tpublic static Object made;\n"
+				+ "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"NEW\", target = \"com/example/Video\"))\n"
+				+ "\tVideo replace(Video original) { made = new Video(); return (Video) made; }\n"
+				+ "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"FIELD\","
+				+ " target = \"Lcom/example/Player;lastPlayed:Lcom/example/Video;\", opcode = At.GETSTATIC))\n"
+				+ "\tVideo read(Video original) { seen = original; return original; }\n", "1.0.0");
+		render(p);
+		Object first = p.get("t.M", "made");
+		assertSame(first, p.get("a", "a"));
+		render(p);
+		assertSame(first, p.get("t.M", "seen"), "the second render reads what the first stored");
+		assertSame(p.get("t.M", "made"), p.get("a", "a"));
+	}
+
+	@Test
+	void modifyExpressionValueLongAndDouble() throws Exception {
+		Patched p = patched("\tpublic static long id;\n\tpublic static double speed;\n"
+				+ "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"CONSTANT\", constant = \"111L\")) long id(long v) { id = v; return v; }\n"
+				+ "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"CONSTANT\", constant = \"1.5\")) double speed(double v) { speed = v; return v * 2; }\n",
+				"1.0.0");
+		render(p);
+		assertEquals(111L, p.get("t.M", "id"));
+		assertEquals(1.5, p.get("t.M", "speed"));
+	}
+
+	@Test
+	void handlerMayTakeTargetParameters() throws Exception {
+		Patched p = patched("\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"INVOKE\","
+				+ " target = \"Lcom/example/Video;isAd()Z\", ordinal = 0)) boolean first(boolean v, Video video) { seen = video; return v; }\n",
+				"1.0.0");
+		Object video = render(p);
+		assertSame(video, p.get("t.M", "seen"));
+	}
+}

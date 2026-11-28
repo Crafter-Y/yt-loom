@@ -2,6 +2,7 @@ package ytloom.runtime.dex;
 
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
 import ytloom.runtime.LoomPatchException;
@@ -23,8 +24,7 @@ public final class InjectApplier {
 		frame.scratchBelowParams(1);
 		List<Integer> sites = SiteMatcher.match(frame.code(), frame.bodyStart(), inject.at());
 		if (sites.size() != inject.expectedMatches()) {
-			throw new LoomPatchException(inject.at() + " in " + inject.owner() + "->" + inject.name() + inject.desc() + " matches "
-					+ sites.size() + " sites, but the build found " + inject.expectedMatches() + "; an earlier patch probably changed the method");
+			throw new LoomPatchException(describe(inject) + " matches " + sites.size() + " sites, but the build found " + inject.expectedMatches() + "; an earlier patch probably changed the method");
 		}
 		MethodReference bridge = bridge(inject);
 		String ret = target.getReturnType();
@@ -46,11 +46,43 @@ public final class InjectApplier {
 						SiteEdits.callAt(frame, site, bridge, inject.callbackType(), inject.cancellable(), ret);
 					}
 					break;
+				case "MODIFY_RETURN_VALUE RETURN":
+				case "MODIFY_RETURN_VALUE TAIL":
+					SiteEdits.passReturnValue(frame, site, bridge);
+					break;
+				case "MODIFY_EXPRESSION_VALUE INVOKE":
+					SiteEdits.replaceInvoke(frame, site, bridge);
+					break;
+				case "MODIFY_EXPRESSION_VALUE FIELD":
+					SiteEdits.replaceFieldAccess(frame, site, bridge);
+					break;
+				case "MODIFY_EXPRESSION_VALUE NEW": {
+					int init = SiteMatcher.constructorCall(frame.code().getInstructions(), site);
+					if (init < 0) throw new LoomPatchException(describe(inject) + ": the object made at " + site + " is copied before construction");
+					SiteEdits.passValueAfter(frame, init, register(frame, site), valueType(bridge), bridge);
+					break;
+				}
+				case "MODIFY_EXPRESSION_VALUE CONSTANT":
+					SiteEdits.passValueAfter(frame, site, register(frame, site), valueType(bridge), bridge);
+					break;
 				default:
 					throw new LoomPatchException("Unsupported injector " + inject.kind() + " at " + point);
 			}
 		}
 		return frame.finish();
+	}
+
+	private static String describe(InjectEntry inject) {
+		return inject.at() + " in " + inject.owner() + "->" + inject.name() + inject.desc();
+	}
+
+	private static int register(MethodFrame frame, int site) {
+		return ((OneRegisterInstruction) frame.code().getInstructions().get(site)).getRegisterA();
+	}
+
+	/** The type value bridges take first and return. */
+	private static String valueType(MethodReference bridge) {
+		return bridge.getParameterTypes().get(0).toString();
 	}
 
 	/** A call's {@code move-result} belongs to it: "after the call" means after that. */

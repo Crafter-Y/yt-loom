@@ -1,4 +1,4 @@
-package ytloom.runtime;
+package ytloom.testing;
 
 import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
@@ -8,27 +8,41 @@ import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
 import com.android.tools.smali.dexlib2.immutable.ImmutableField;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import com.googlecode.d2j.dex.Dex2jar;
+import ytloom.runtime.PatcherAdapter;
+
 
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** A patcher stand-in: a mutable map of the classes of an APK. */
-final class FakeAdapter implements PatcherAdapter {
-	final Map<String, ClassDef> classes = new LinkedHashMap<>();
+public final class FakeAdapter implements PatcherAdapter {
+	public final Map<String, ClassDef> classes = new LinkedHashMap<>();
 
-	FakeAdapter() {
+	public FakeAdapter() {
 	}
 
-	FakeAdapter(Path apk) throws IOException {
+	/** The classes of every {@code classes*.dex} of {@code apk}. */
+	public FakeAdapter(Path apk) throws IOException {
 		try (ZipFile zip = new ZipFile(apk.toFile())) {
-			byte[] dex = zip.getInputStream(zip.getEntry("classes.dex")).readAllBytes();
-			for (ClassDef c : new DexBackedDexFile(Opcodes.getDefault(), dex).getClasses()) classes.put(c.getType(), ImmutableClassDef.of(c));
+			for (ZipEntry entry : Collections.list(zip.entries())) {
+				if (!entry.getName().startsWith("classes") || !entry.getName().endsWith(".dex")) continue;
+				byte[] dex = zip.getInputStream(entry).readAllBytes();
+				for (ClassDef c : new DexBackedDexFile(Opcodes.getDefault(), dex).getClasses()) classes.putIfAbsent(c.getType(), ImmutableClassDef.of(c));
+			}
 		}
 	}
 
@@ -103,10 +117,32 @@ final class FakeAdapter implements PatcherAdapter {
 	@Override
 	public void setMethodAccess(String owner, String name, String descWithReturn, int flags) {
 		rebuild(owner, f -> f, methods -> {
-			methods.replaceAll(m -> m.getName().equals(name) && LoomPatchRuntime.desc(m).equals(descWithReturn)
+			methods.replaceAll(m -> m.getName().equals(name) && desc(m).equals(descWithReturn)
 					? new ImmutableMethod(m.getDefiningClass(), m.getName(), m.getParameters(), m.getReturnType(), flags,
 					m.getAnnotations(), m.getHiddenApiRestrictions(), m.getImplementation()) : m);
 			return methods;
 		}, classes.get(owner).getAccessFlags());
+	}
+
+	/** Adds or replaces a class, e.g. an extension class. */
+	public void put(ClassDef cls) {
+		classes.put(cls.getType(), ImmutableClassDef.of(cls));
+	}
+
+	/** Writes the classes as dex, turns them back into JVM classes with dex2jar and loads them. */
+	public ClassLoader load(ClassLoader parent) throws IOException {
+		Path dir = Files.createDirectories(Path.of("build/fake-adapter"));
+		DexPool pool = new DexPool(Opcodes.getDefault());
+		classes.values().forEach(pool::internClass);
+		Path dex = Files.createTempFile(dir, "patched", ".dex");
+		pool.writeTo(new FileDataStore(dex.toFile()));
+		Path jar = Files.createTempFile(dir, "patched", ".jar");
+		Files.delete(jar);
+		Dex2jar.from(Files.readAllBytes(dex)).computeFrames(true).to(jar);
+		return new URLClassLoader(new URL[]{jar.toUri().toURL()}, parent);
+	}
+
+	private static String desc(Method m) {
+		return "(" + String.join("", m.getParameterTypes()) + ")" + m.getReturnType();
 	}
 }

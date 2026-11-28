@@ -9,6 +9,7 @@ import ytloom.build.ApiNames;
 import ytloom.build.model.InjectorKind;
 import ytloom.build.resolve.CtorKind;
 import ytloom.build.resolve.ResolvedInject;
+import ytloom.build.resolve.SiteCall;
 import ytloom.runtime.sites.AtEntry;
 
 import java.util.ArrayList;
@@ -32,7 +33,9 @@ import java.util.List;
  * }
  * </pre>
  *
- * At a return of a non-void target the bridge takes the returned value first and returns the value to return.
+ * At a return of a non-void target the bridge takes the returned value first and returns the value to return. Value
+ * injectors take the value (or the selected call's receiver and arguments, which the bridge then calls) first and return
+ * the handler's result.
  */
 public final class BridgeGenerator {
 	private BridgeGenerator() {
@@ -81,19 +84,56 @@ public final class BridgeGenerator {
 				&& Type.getMethodType(inject.namedDesc()).getReturnType().getSort() != Type.VOID;
 	}
 
+	/** What a bridge takes first and returns. */
+	private enum Shape {
+		/** {@code (self?, args…) → callback} */
+		CALLBACK,
+		/** {@code (returned, self?, args…) → value to return}, for {@code @Inject} at a return */
+		RETURN_VALUE,
+		/** {@code (value, self?, args…) → handler result} */
+		VALUE,
+		/** {@code (receiver?, call arguments…, self?, args…) → handler result}; the bridge performs the call or field read */
+		SITE
+	}
+
+	private static Shape shape(ResolvedInject inject) {
+		if (inject.kind() == InjectorKind.INJECT) return passesReturnValue(inject) ? Shape.RETURN_VALUE : Shape.CALLBACK;
+		AtEntry.Point point = inject.at().point();
+		return point == AtEntry.Point.INVOKE || point == AtEntry.Point.FIELD ? Shape.SITE : Shape.VALUE;
+	}
+
+	/** The selected call's receiver (unless static) and arguments, or the read field's object (unless static). */
+	private static List<Type> siteValues(SiteCall site) {
+		List<Type> values = new ArrayList<>();
+		if (!site.isStatic()) values.add(Type.getObjectType(site.owner()));
+		if (!site.isField()) values.addAll(List.of(Type.getArgumentTypes(site.desc())));
+		return values;
+	}
+
 	private static BridgeMethod generateMethod(ClassWriter cw, String name, ResolvedInject inject, Instance instance) {
 		Type target = Type.getMethodType(inject.namedDesc());
 		Type ret = target.getReturnType();
-		boolean passValue = passesReturnValue(inject);
+		Type handler = Type.getMethodType(inject.handlerDesc());
+		Shape shape = shape(inject);
 		String callback = ApiNames.callback(ret.getSort() == Type.VOID);
-		List<Type> params = new ArrayList<>();
-		if (passValue) params.add(ret);
+		List<Type> leading = switch (shape) {
+			case CALLBACK -> List.of();
+			case RETURN_VALUE -> List.of(ret);
+			case VALUE -> List.of(handler.getArgumentTypes()[0]);
+			case SITE -> siteValues(inject.site());
+		};
+		Type returned = switch (shape) {
+			case CALLBACK -> Type.getObjectType(callback);
+			case RETURN_VALUE -> ret;
+			default -> handler.getReturnType();
+		};
+		List<Type> params = new ArrayList<>(leading);
 		if (!inject.isStatic()) params.add(Type.getObjectType(inject.namedOwner()));
 		params.addAll(List.of(target.getArgumentTypes()));
-		Type returned = passValue ? ret : Type.getObjectType(callback);
 		String desc = Type.getMethodDescriptor(returned, params.toArray(Type[]::new));
 
-		int self = passValue ? ret.getSize() : 0;
+		int self = 0;
+		for (Type t : leading) self += t.getSize();
 		int args = self + (inject.isStatic() ? 0 : 1);
 		int free = 0;
 		for (Type p : params) free += p.getSize();
@@ -102,11 +142,54 @@ public final class BridgeGenerator {
 		MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, desc, null, null);
 		mv.visitCode();
 		int mLocal = slots.free();
+		int valueLocal = 0;
+		if (shape == Shape.SITE) {
+			valueLocal = slots.free();
+			mLocal = valueLocal + returned.getSize();
+			emitSite(mv, inject.site(), leading);
+			mv.visitVarInsn(returned.getOpcode(Opcodes.ISTORE), valueLocal);
+		}
 		if (!inject.staticHandler()) emitGetOrCreateInstance(mv, inject, instance, slots, mLocal, mLocal + 1);
-		emitHandlerCall(mv, inject, instance, target, callback, slots, mLocal, mLocal + 2, passValue);
+		if (shape == Shape.CALLBACK || shape == Shape.RETURN_VALUE) {
+			emitHandlerCall(mv, inject, instance, target, callback, slots, mLocal, mLocal + 2, shape == Shape.RETURN_VALUE);
+		} else {
+			emitValueHandler(mv, inject, instance, target, slots, mLocal, valueLocal, returned);
+		}
 		mv.visitMaxs(0, 0);
 		mv.visitEnd();
 		return new BridgeMethod(instance.bridge(), name, desc, inject);
+	}
+
+	/** Performs the selected call or field read with the bridge's leading parameters; leaves the result on the stack. */
+	private static void emitSite(MethodVisitor mv, SiteCall site, List<Type> values) {
+		int slot = 0;
+		for (Type t : values) {
+			mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot);
+			slot += t.getSize();
+		}
+		if (site.isField()) {
+			mv.visitFieldInsn(site.isStatic() ? Opcodes.GETSTATIC : Opcodes.GETFIELD, site.owner(), site.name(), site.desc());
+		} else {
+			int opcode = site.isStatic() ? Opcodes.INVOKESTATIC : site.isInterface() ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL;
+			mv.visitMethodInsn(opcode, site.owner(), site.name(), site.desc(), site.isInterface());
+		}
+	}
+
+	/** {@code return [m.]handler(value[, args…])} */
+	private static void emitValueHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
+			int mLocal, int valueLocal, Type value) {
+		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
+		mv.visitVarInsn(value.getOpcode(Opcodes.ILOAD), valueLocal);
+		if (Type.getArgumentTypes(inject.handlerDesc()).length > 1) {
+			int slot = slots.args();
+			for (Type p : target.getArgumentTypes()) {
+				mv.visitVarInsn(p.getOpcode(Opcodes.ILOAD), slot);
+				slot += p.getSize();
+			}
+		}
+		int opcode = inject.staticHandler() ? Opcodes.INVOKESTATIC : Opcodes.INVOKEVIRTUAL;
+		mv.visitMethodInsn(opcode, instance.mixin(), inject.handlerName(), inject.handlerDesc(), false);
+		mv.visitInsn(value.getOpcode(Opcodes.IRETURN));
 	}
 
 	/** {@code m = <field>; if (m == null) synchronized (bridge class) { re-read; create and store if still null }} */

@@ -7,6 +7,8 @@ dependencies {
 	api "com.android.tools:r8:${r8_version}"
 	api "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
 	api "net.fabricmc:mapping-io:${mappingio_version}"
+	api "de.femtopedia.dex2jar:dex-translator:${dex2jar_version}"
+	api project(':patch-runtime')
 
 	testImplementation platform("org.junit:junit-bom:${junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'

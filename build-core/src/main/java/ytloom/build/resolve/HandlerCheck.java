@@ -1,0 +1,166 @@
+package ytloom.build.resolve;
+
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.iface.Method;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import org.objectweb.asm.Type;
+import ytloom.build.ApiNames;
+import ytloom.build.Problems;
+import ytloom.build.model.InjectorDecl;
+import ytloom.build.sites.ConstantUse;
+import ytloom.runtime.sites.AtEntry;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/** Checks a handler's signature against its injector kind, target and site. */
+final class HandlerCheck {
+	private final InjectorDecl inject;
+	private final String where;
+	private final String targetName;
+	private final String version;
+	private final Problems problems;
+
+	HandlerCheck(InjectorDecl inject, String where, String targetName, String version, Problems problems) {
+		this.inject = inject;
+		this.where = where;
+		this.targetName = targetName;
+		this.version = version;
+		this.problems = problems;
+	}
+
+	/** Whether the handler fits; adds a problem otherwise. */
+	boolean check(String targetNamedDesc, AtEntry at, SiteCall site) {
+		Type target = Type.getMethodType(targetNamedDesc);
+		Type handler = Type.getMethodType(inject.handlerDesc());
+		return switch (inject.kind()) {
+			case INJECT -> injectHandler(target, handler);
+			case MODIFY_RETURN_VALUE -> modifyReturnValue(target, handler, at);
+			case MODIFY_EXPRESSION_VALUE -> modifyExpressionValue(target, handler, at, site);
+			default -> fail(inject.kind() + " is not supported yet");
+		};
+	}
+
+	private boolean injectHandler(Type target, Type handler) {
+		boolean isVoid = target.getReturnType().getSort() == Type.VOID;
+		List<Type> args = new ArrayList<>(List.of(target.getArgumentTypes()));
+		args.add(Type.getObjectType(ApiNames.callback(isVoid)));
+		if (handler.equals(Type.getMethodType(Type.VOID_TYPE, args.toArray(Type[]::new)))) return true;
+		List<String> parts = new ArrayList<>();
+		for (Type t : target.getArgumentTypes()) parts.add(simple(t));
+		parts.add(isVoid ? "CallbackInfo" : "CallbackInfoReturnable<" + boxed(target.getReturnType()) + ">");
+		return fail("must be void " + inject.handlerName() + "(" + String.join(", ", parts) + "), but is " + describe(handler));
+	}
+
+	private boolean modifyReturnValue(Type target, Type handler, AtEntry at) {
+		if (at.point() != AtEntry.Point.RETURN && at.point() != AtEntry.Point.TAIL) return fail("@ModifyReturnValue needs @At(\"RETURN\") or @At(\"TAIL\")");
+		if (target.getReturnType().getSort() == Type.VOID) return fail(targetName + " returns nothing");
+		return valueHandler(target, handler, target.getReturnType());
+	}
+
+	private boolean modifyExpressionValue(Type target, Type handler, AtEntry at, SiteCall site) {
+		Type value = switch (at.point()) {
+			case INVOKE -> {
+				if (site.name().equals("<init>")) yield null;
+				Type ret = Type.getReturnType(site.desc());
+				yield ret.getSort() == Type.VOID ? null : ret;
+			}
+			case FIELD -> site.isGet() ? Type.getType(site.desc()) : null;
+			case NEW -> Type.getObjectType(site.owner());
+			case CONSTANT -> handler.getArgumentTypes().length == 0 ? null : handler.getArgumentTypes()[0];
+			default -> null;
+		};
+		if (value == null) {
+			return fail("@ModifyExpressionValue needs a site that produces a value: a non-void call, a field read"
+					+ " (opcode = At.GETFIELD or At.GETSTATIC), NEW or CONSTANT");
+		}
+		return valueHandler(target, handler, value);
+	}
+
+	/** {@code T handler(T value)} or {@code T handler(T value, target parameters…)}. */
+	private boolean valueHandler(Type target, Type handler, Type value) {
+		List<Type> withParams = new ArrayList<>(List.of(value));
+		withParams.addAll(List.of(target.getArgumentTypes()));
+		if (handler.equals(Type.getMethodType(value, value)) || handler.equals(Type.getMethodType(value, withParams.toArray(Type[]::new)))) {
+			return true;
+		}
+		return fail("must be " + simple(value) + " " + inject.handlerName() + "(" + simple(value) + " value[, "
+				+ describeArgs(target) + "]), but is " + describe(handler));
+	}
+
+	/** Each numeric constant site must be used as the handler's type; strings need a String handler. */
+	boolean checkConstants(Method method, List<Integer> sites) {
+		Type value = Type.getMethodType(inject.handlerDesc()).getArgumentTypes()[0];
+		List<Instruction> insns = new ArrayList<>();
+		method.getImplementation().getInstructions().forEach(insns::add);
+		for (int site : sites) {
+			Opcode op = insns.get(site).getOpcode();
+			if (op == Opcode.CONST_STRING || op == Opcode.CONST_STRING_JUMBO) {
+				if (!value.getDescriptor().equals("Ljava/lang/String;")) return fail("constant " + inject.at().constant() + " is a String, but the handler takes " + simple(value));
+				continue;
+			}
+			Optional<Character> used = ConstantUse.provenType(method, site);
+			if (used.isEmpty()) {
+				return fail("cannot tell how constant " + inject.at().constant() + " is used in " + targetName + " in " + version
+						+ "; pick another site");
+			}
+			char want = value.getSort() == Type.OBJECT || value.getSort() == Type.ARRAY ? 'L' : value.getDescriptor().charAt(0);
+			if (used.get() != want) {
+				return fail("constant " + inject.at().constant() + " is used as " + typeName(used.get()) + " in " + targetName + " in "
+						+ version + ", but the handler takes " + simple(value));
+			}
+		}
+		return true;
+	}
+
+	private boolean fail(String message) {
+		problems.add(where + ": handler for " + targetName + " in " + version + " " + message);
+		return false;
+	}
+
+	private String describe(Type handler) {
+		return simple(handler.getReturnType()) + " " + inject.handlerName() + "(" + describeArgs(handler) + ")";
+	}
+
+	private static String describeArgs(Type method) {
+		List<String> parts = new ArrayList<>();
+		for (Type t : method.getArgumentTypes()) parts.add(simple(t));
+		return String.join(", ", parts);
+	}
+
+	private static String typeName(char c) {
+		return switch (c) {
+			case 'I' -> "int";
+			case 'J' -> "long";
+			case 'F' -> "float";
+			case 'D' -> "double";
+			case 'Z' -> "boolean";
+			case 'B' -> "byte";
+			case 'S' -> "short";
+			case 'C' -> "char";
+			default -> "a reference";
+		};
+	}
+
+	static String simple(Type type) {
+		if (type.getSort() == Type.ARRAY) return simple(type.getElementType()) + "[]".repeat(type.getDimensions());
+		String name = type.getClassName();
+		int dot = name.lastIndexOf('.');
+		return dot < 0 ? name : name.substring(dot + 1);
+	}
+
+	private static String boxed(Type type) {
+		return switch (type.getSort()) {
+			case Type.BOOLEAN -> "Boolean";
+			case Type.BYTE -> "Byte";
+			case Type.CHAR -> "Character";
+			case Type.SHORT -> "Short";
+			case Type.INT -> "Integer";
+			case Type.LONG -> "Long";
+			case Type.FLOAT -> "Float";
+			case Type.DOUBLE -> "Double";
+			default -> simple(type);
+		};
+	}
+}

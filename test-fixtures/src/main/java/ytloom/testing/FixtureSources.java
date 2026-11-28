@@ -16,6 +16,7 @@ public final class FixtureSources {
 			"com.example.Player", "package com.example;\n"
 					+ "public class Player {\n"
 					+ "\tpublic static Video lastPlayed;\n"
+					+ "\tpublic static boolean shown;\n"
 					+ "\tpublic void play(Video video) { lastPlayed = video; }\n"
 					+ "\tpublic int secret() { return 3; }\n"
 					+ "\tpublic static Player create() { return new Player(); }\n"
@@ -30,9 +31,11 @@ public final class FixtureSources {
 					+ "\tpublic Player(Video video) { this(video.isAd() ? 1 : 0); }\n"
 					+ "\tpublic static boolean flag(long id, boolean def) { return def; }\n"
 					+ "\tpublic void render(Video video) {\n"
+					+ "\t\tVideo previous = lastPlayed;\n"
 					+ "\t\tboolean ad = video.isAd(); boolean again = video.isAd();\n"
 					+ "\t\tboolean on = flag(111L, false); boolean off = flag(222L, false);\n"
-					+ "\t\tint size = 5; Video made = new Video(); lastPlayed = made; Video last = lastPlayed; load(size);\n"
+					+ "\t\tVideo made = new Video(); lastPlayed = made; load(5);\n"
+					+ "\t\tshown = off; seek(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
 			"com.example.Video", "package com.example;\npublic class Video {\n\tpublic boolean isAd() { return false; }\n}\n",
@@ -43,6 +46,7 @@ public final class FixtureSources {
 	public static final Map<String, String> OFFICIAL_1_0_0 = Map.of(
 			"a", "public class a {\n"
 					+ "\tpublic static b a;\n"
+					+ "\tpublic static boolean b;\n"
 					+ "\tpublic void a(b video) { a = video; }\n"
 					+ "\tprivate int b() { return 3; }\n"
 					+ "\tpublic static a c() { return new a(); }\n"
@@ -57,9 +61,11 @@ public final class FixtureSources {
 					+ "\tpublic a(b video) { this(video.a() ? 1 : 0); }\n"
 					+ "\tpublic static boolean j(long id, boolean def) { return def; }\n"
 					+ "\tpublic void k(b video) {\n"
+					+ "\t\tb previous = a;\n"
 					+ "\t\tboolean ad = video.a(); boolean again = video.a();\n"
 					+ "\t\tboolean on = j(111L, false); boolean off = j(222L, false);\n"
-					+ "\t\tint size = 5; b made = new b(); a = made; b last = a; h(size);\n"
+					+ "\t\tb made = new b(); a = made; h(5);\n"
+					+ "\t\tb = off; e(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
 			"b", "public class b {\n\tpublic boolean a() { return false; }\n}\n",
@@ -70,6 +76,7 @@ public final class FixtureSources {
 	public static final Map<String, String> OFFICIAL_1_1_0 = Map.of(
 			"c", "public class c {\n"
 					+ "\tpublic static d a;\n"
+					+ "\tpublic static boolean b;\n"
 					+ "\tpublic void b(d video) { a = video; }\n"
 					+ "\tprivate int c() { return 3; }\n"
 					+ "\tpublic static c d() { return new c(); }\n"
@@ -83,9 +90,11 @@ public final class FixtureSources {
 					+ "\tpublic c(d video) { this(video.a() ? 1 : 0); }\n"
 					+ "\tpublic static boolean j(long id, boolean def) { return def; }\n"
 					+ "\tpublic void k(d video) {\n"
+					+ "\t\td previous = a;\n"
 					+ "\t\tboolean ad = video.a(); boolean again = video.a(); boolean third = video.a();\n"
 					+ "\t\tboolean on = j(111L, false); boolean off = j(222L, false);\n"
-					+ "\t\tint size = 5; d made = new d(); a = made; d last = a; h(size);\n"
+					+ "\t\td made = new d(); a = made; h(5);\n"
+					+ "\t\tb = off; f(previous == null ? 1L : 2L, 1.5);\n"
 					+ "\t}\n"
 					+ "}\n",
 			"d", "public class d {\n\tpublic boolean a() { return false; }\n}\n",

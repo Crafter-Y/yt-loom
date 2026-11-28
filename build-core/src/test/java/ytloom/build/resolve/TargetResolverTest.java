@@ -233,6 +233,14 @@ class TargetResolverTest {
 	}
 
 	@Test
+	void constantTypeMismatchIsError() {
+		MixinDecl m = mixin("@Mixin(Player.class)", TARGET_CTOR
+				+ "@ModifyExpressionValue(method = \"render\", at = @At(value = \"CONSTANT\", constant = \"5\")) String five(String v) { return v; }");
+		String problems = problemsOf(m, "1.0.0");
+		assertTrue(problems.contains("used as int") && problems.contains("String"), problems);
+	}
+
+	@Test
 	void invalidCtorFails() {
 		MixinDecl m = mixin("@Mixin(Player.class)", "public M(String s) {}\n"
 				+ "@Inject(method = \"nop\", at = @At(\"HEAD\")) void onNop(CallbackInfo ci) {}");

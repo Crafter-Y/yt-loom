@@ -8,6 +8,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction;
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction;
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction;
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
@@ -76,6 +77,21 @@ public final class SiteMatcher {
 			default:
 				return false;
 		}
+	}
+
+	/** The {@code <init>} call that initialises the object a {@code new-instance} made, or -1 if a copy of it is used first. */
+	public static int constructorCall(List<? extends Instruction> insns, int newIndex) {
+		int register = ((OneRegisterInstruction) insns.get(newIndex)).getRegisterA();
+		for (int i = newIndex + 1; i < insns.size(); i++) {
+			Instruction insn = insns.get(i);
+			Opcode op = insn.getOpcode();
+			if ((op == Opcode.INVOKE_DIRECT || op == Opcode.INVOKE_DIRECT_RANGE) && registers(insn)[0] == register
+					&& ((MethodReference) ((ReferenceInstruction) insn).getReference()).getName().equals("<init>")) return i;
+			if (op.name().startsWith("MOVE_OBJECT") && insn instanceof TwoRegisterInstruction
+					&& ((TwoRegisterInstruction) insn).getRegisterB() == register) return -1;
+			if (writes(insn, register)) return -1;
+		}
+		return -1;
 	}
 
 	static boolean isInvoke(Opcode op) {

@@ -1,5 +1,7 @@
 package ytloom.build.resolve;
 
+import com.android.tools.smali.dexlib2.iface.Method;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import ytloom.build.ApiNames;
@@ -9,8 +11,10 @@ import ytloom.build.apk.ClassInfo;
 import ytloom.build.apk.MemberInfo;
 import ytloom.build.mappings.VersionMappings;
 import ytloom.build.model.InjectorDecl;
+import ytloom.build.model.InjectorKind;
 import ytloom.build.model.MixinDecl;
 import ytloom.runtime.sites.AtEntry;
+import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -107,25 +111,46 @@ public final class TargetResolver {
 		}
 		String namedDesc = mappings.namedDesc(target.desc());
 		boolean isStatic = (target.access() & Opcodes.ACC_STATIC) != 0;
-		if (!handlerMatches(inject, namedDesc, where, namedOwner, version, problems)) return Optional.empty();
+		String targetName = binary(namedOwner) + "." + methodName(inject.method());
+		SiteResolver sites = new SiteResolver(where, version, mappings, apk, problems);
+		Optional<AtEntry> at = sites.official(inject);
+		if (at.isEmpty()) return Optional.empty();
+		Optional<List<Integer>> matches = sites.sites(at.get(), inject.at(), target, targetName);
+		if (matches.isEmpty()) return Optional.empty();
+		SiteCall site = sites.siteCall(target, matches.get());
+		HandlerCheck handler = new HandlerCheck(inject, where, targetName, version, problems);
+		if (!handler.check(namedDesc, at.get(), site)) return Optional.empty();
+		if (at.get().point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.INJECT
+				&& !constructed(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())) {
+			problems.add(where + ": the object made at the selected NEW in " + targetName + " in " + version
+					+ " is copied or replaced before its constructor runs, which yt-loom cannot follow");
+			return Optional.empty();
+		}
+		if (inject.kind() == InjectorKind.MODIFY_EXPRESSION_VALUE && at.get().point() == AtEntry.Point.CONSTANT
+				&& !handler.checkConstants(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())) {
+			return Optional.empty();
+		}
 
 		boolean staticHandler = (inject.handlerAccess() & Opcodes.ACC_STATIC) != 0;
 		Optional<CtorKind> ctor = staticHandler ? Optional.of(CtorKind.NONE) : ctorKind(mixin, namedOwner, isStatic, multiTarget);
 		if (ctor.isEmpty()) {
 			String need = isStatic ? "a public no-arg constructor (static target)"
 					: multiTarget ? "a public no-arg or (Object) constructor (several targets)"
-					: "a public constructor taking " + simple(Type.getObjectType(namedOwner)) + " (or Object), or a public no-arg one";
+					: "a public constructor taking " + HandlerCheck.simple(Type.getObjectType(namedOwner)) + " (or Object), or a public no-arg one";
 			problems.add(binary(mixin.className()) + ": invalid constructor; needs " + need);
 			return Optional.empty();
 		}
-		SiteResolver sites = new SiteResolver(where, version, mappings, apk, problems);
-		Optional<AtEntry> at = sites.official(inject);
-		if (at.isEmpty()) return Optional.empty();
-		Optional<Integer> matches = sites.count(at.get(), inject.at(), target, binary(namedOwner) + "." + methodName(inject.method()));
-		if (matches.isEmpty()) return Optional.empty();
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get()));
+				ctor.get(), inject.kind(), at.get(), staticHandler, matches.get().size(), site));
+	}
+
+	/** Whether each {@code new-instance} site reaches its constructor without being copied. */
+	private static boolean constructed(Method method, List<Integer> sites) {
+		List<Instruction> insns = new ArrayList<>();
+		method.getImplementation().getInstructions().forEach(insns::add);
+		for (int site : sites) if (SiteMatcher.constructorCall(insns, site) < 0) return false;
+		return true;
 	}
 
 	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */
@@ -169,21 +194,6 @@ public final class TargetResolver {
 		return Optional.of(candidates.getFirst());
 	}
 
-	/** Whether the handler takes the target's parameters plus the matching callback and returns void; else a problem. */
-	private static boolean handlerMatches(InjectorDecl inject, String targetNamedDesc, String where, String namedOwner,
-			String version, Problems problems) {
-		Type targetType = Type.getMethodType(targetNamedDesc);
-		boolean isVoid = targetType.getReturnType().getSort() == Type.VOID;
-		List<Type> expectedArgs = new ArrayList<>(List.of(targetType.getArgumentTypes()));
-		expectedArgs.add(Type.getObjectType(ApiNames.callback(isVoid)));
-		String expectedDesc = Type.getMethodDescriptor(Type.VOID_TYPE, expectedArgs.toArray(Type[]::new));
-		if (inject.handlerDesc().equals(expectedDesc)) return true;
-		problems.add(where + ": handler for " + binary(namedOwner) + "." + methodName(inject.method()) + " in " + version
-				+ " must be void " + inject.handlerName() + expectedSignature(targetType, isVoid) + ", but is "
-				+ inject.handlerName() + readable(Type.getMethodType(inject.handlerDesc())));
-		return false;
-	}
-
 	private static Optional<CtorKind> ctorKind(MixinDecl mixin, String namedOwner, boolean isStatic, boolean multiTarget) {
 		boolean noArg = mixin.publicCtorDescs().contains("()V");
 		boolean object = mixin.publicCtorDescs().contains("(Ljava/lang/Object;)V");
@@ -193,40 +203,6 @@ public final class TargetResolver {
 		if (object) return Optional.of(CtorKind.TARGET_OBJECT);
 		if (noArg) return Optional.of(CtorKind.NO_ARG);
 		return Optional.empty();
-	}
-
-	private static String expectedSignature(Type target, boolean isVoid) {
-		List<String> parts = new ArrayList<>();
-		for (Type t : target.getArgumentTypes()) parts.add(simple(t));
-		parts.add(isVoid ? "CallbackInfo" : "CallbackInfoReturnable<" + boxed(target.getReturnType()) + ">");
-		return "(" + String.join(", ", parts) + ")";
-	}
-
-	private static String readable(Type method) {
-		List<String> parts = new ArrayList<>();
-		for (Type t : method.getArgumentTypes()) parts.add(simple(t));
-		return "(" + String.join(", ", parts) + ")";
-	}
-
-	static String simple(Type type) {
-		if (type.getSort() == Type.ARRAY) return simple(type.getElementType()) + "[]".repeat(type.getDimensions());
-		String name = type.getClassName();
-		int dot = name.lastIndexOf('.');
-		return dot < 0 ? name : name.substring(dot + 1);
-	}
-
-	private static String boxed(Type type) {
-		return switch (type.getSort()) {
-			case Type.BOOLEAN -> "Boolean";
-			case Type.BYTE -> "Byte";
-			case Type.CHAR -> "Character";
-			case Type.SHORT -> "Short";
-			case Type.INT -> "Integer";
-			case Type.LONG -> "Long";
-			case Type.FLOAT -> "Float";
-			case Type.DOUBLE -> "Double";
-			default -> simple(type);
-		};
 	}
 
 	static String binary(String internalName) {

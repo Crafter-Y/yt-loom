@@ -29,6 +29,8 @@ final class SiteResolver {
 	private final VersionMappings mappings;
 	private final ApkIndex apk;
 	private final Problems problems;
+	/** The main point's target in compile names, once {@link #official} resolved it. */
+	private String[] named;
 
 	SiteResolver(String where, String version, VersionMappings mappings, ApkIndex apk, Problems problems) {
 		this.where = where;
@@ -42,6 +44,7 @@ final class SiteResolver {
 	Optional<AtEntry> official(InjectorDecl inject) {
 		Optional<AtEntry> at = official(inject.at(), null, null);
 		if (at.isEmpty()) return at;
+		String[] main = named;
 		AtEntry from = null;
 		AtEntry to = null;
 		if (!inject.sliceFrom().point().equals("HEAD")) {
@@ -54,6 +57,7 @@ final class SiteResolver {
 			if (t.isEmpty()) return Optional.empty();
 			to = t.get();
 		}
+		named = main;
 		AtEntry a = at.get();
 		return Optional.of(new AtEntry(a.point(), a.target(), a.opcode(), a.constant(), a.ordinal(), a.shift(), from, to));
 	}
@@ -61,6 +65,7 @@ final class SiteResolver {
 	private Optional<AtEntry> official(AtDecl at, AtEntry from, AtEntry to) {
 		AtEntry.Point point = AtEntry.Point.valueOf(at.point());
 		String target = null;
+		named = null;
 		if (point == AtEntry.Point.INVOKE || point == AtEntry.Point.FIELD || point == AtEntry.Point.NEW) {
 			if (at.target() == null) {
 				problems.add(where + ": @At(\"" + at.point() + "\") needs a target");
@@ -81,9 +86,17 @@ final class SiteResolver {
 		return Optional.of(new AtEntry(point, target, at.opcode(), at.constant(), at.ordinal(), AtEntry.Shift.valueOf(at.shift()), from, to));
 	}
 
-	/** How many sites {@code at} selects in the target, after checking them; empty after a problem. */
-	Optional<Integer> count(AtEntry at, AtDecl written, MemberInfo target, String namedTarget) {
-		if (at.point() == AtEntry.Point.HEAD) return Optional.of(1);
+	/** The selected call or field access with the opcode of its first site; null for other points. */
+	SiteCall siteCall(MemberInfo target, List<Integer> sites) {
+		if (named == null || sites.isEmpty()) return null;
+		List<Instruction> insns = new ArrayList<>();
+		apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation().getInstructions().forEach(insns::add);
+		return new SiteCall(named[0], named[1], named[2], insns.get(sites.get(0)).getOpcode());
+	}
+
+	/** The sites {@code at} selects in the target, after checking them; empty after a problem. */
+	Optional<List<Integer>> sites(AtEntry at, AtDecl written, MemberInfo target, String namedTarget) {
+		if (at.point() == AtEntry.Point.HEAD) return Optional.of(List.of(0));
 		Optional<Method> method = apk.dexMethod(target.owner(), target.name(), target.desc());
 		MethodImplementation code = method.map(Method::getImplementation).orElse(null);
 		if (code == null) {
@@ -117,7 +130,7 @@ final class SiteResolver {
 				return Optional.empty();
 			}
 		}
-		return Optional.of(sites.size());
+		return Optional.of(sites);
 	}
 
 	/** Index of the {@code <init>} call on {@code this}, or MAX_VALUE without one. */
@@ -155,6 +168,7 @@ final class SiteResolver {
 				problems.add(where + ": @At target " + written + " needs a descriptor; it is not a YouTube class");
 				return Optional.empty();
 			}
+			named = new String[]{owner, name, desc};
 			return Optional.of("L" + owner + ";->" + name + (method ? "" : ":") + mappings.officialDesc(desc));
 		}
 		String officialOwner = mappings.toOfficialClass(owner);
@@ -181,6 +195,7 @@ final class SiteResolver {
 			return Optional.empty();
 		}
 		MemberInfo m = found.get(0);
+		named = new String[]{owner, name, mappings.namedDesc(m.desc())};
 		return Optional.of("L" + officialOwner + ";->" + m.name() + (method ? "" : ":") + m.desc());
 	}
 
@@ -188,6 +203,7 @@ final class SiteResolver {
 	private Optional<String> type(String written) {
 		String owner = written.startsWith("L") && written.endsWith(";") ? written.substring(1, written.length() - 1) : written;
 		owner = owner.replace('.', '/');
+		named = new String[]{owner, "<init>", "()V"};
 		if (!mappings.knowsNamedClass(owner)) return Optional.of("L" + owner + ";");
 		String official = mappings.toOfficialClass(owner);
 		if (apk.cls(official).isEmpty()) {

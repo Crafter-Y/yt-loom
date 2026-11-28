@@ -21,7 +21,9 @@ public final class ApiNames {
 	public static final String OPTION_DESC = "Lytloom/api/Option;";
 
 	/** Injector annotation descriptors and their kinds. */
-	public static final Map<String, InjectorKind> INJECTORS = Map.of(INJECT_DESC, InjectorKind.INJECT);
+	public static final Map<String, InjectorKind> INJECTORS = Map.of(INJECT_DESC, InjectorKind.INJECT,
+			"Lytloom/api/ModifyReturnValue;", InjectorKind.MODIFY_RETURN_VALUE,
+			"Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE);
 
 	private ApiNames() {
 	}
