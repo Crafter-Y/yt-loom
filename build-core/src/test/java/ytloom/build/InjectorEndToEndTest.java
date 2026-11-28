@@ -331,4 +331,14 @@ class InjectorEndToEndTest {
 		Object clip = p.create("i");
 		assertEquals("clip video", p.call(clip, "b"));
 	}
+
+	@Test
+	void returnInjectAfterCancellableInjectInSameMethod() throws Exception {
+		String first = mixin("\t@Inject(method = \"render\", at = @At(value = \"INVOKE\", target = \"Lcom/example/Video;isAd()Z\", ordinal = 0),"
+				+ " cancellable = true) void maybe(Video v, CallbackInfo ci) {}\n").replace("class M", "class A").replace("public M(", "public A(");
+		String second = mixin("\t@Inject(method = \"render\", at = @At(\"RETURN\")) void end(Video v, CallbackInfo ci) { calls++; }\n");
+		Patched p = Patched.of(LoomDataBuilderTest.input(Map.of("t.A", first, "t.M", second), List.of()), "1.0.0");
+		render(p);
+		assertEquals(1, p.get("t.M", "calls"));
+	}
 }

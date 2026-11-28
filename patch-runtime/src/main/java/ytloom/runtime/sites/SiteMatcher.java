@@ -63,7 +63,8 @@ public final class SiteMatcher {
 		switch (at.point()) {
 			case RETURN:
 			case TAIL:
-				return op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
+				boolean isReturn = op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
+				return isReturn && !endsCancelPath(insns, i);
 			case INVOKE:
 				if (!isInvoke(op) || !describe((MethodReference) ((ReferenceInstruction) insn).getReference()).equals(at.target())) return false;
 				return literal == null || hasConstantArgument(insns, lo, i, literal);
@@ -92,6 +93,17 @@ public final class SiteMatcher {
 			if (writes(insn, register)) return -1;
 		}
 		return -1;
+	}
+
+	/** Whether the return at {@code i} is the early return a cancellable yt-loom inject added: it follows a callback call. */
+	private static boolean endsCancelPath(List<Instruction> insns, int i) {
+		for (int j = Math.max(0, i - 3); j < i; j++) {
+			Instruction insn = insns.get(j);
+			if (!(insn instanceof ReferenceInstruction) || !(((ReferenceInstruction) insn).getReference() instanceof MethodReference)) continue;
+			String owner = ((MethodReference) ((ReferenceInstruction) insn).getReference()).getDefiningClass();
+			if (owner.endsWith("/api/CallbackInfo;") || owner.endsWith("/api/CallbackInfoReturnable;")) return true;
+		}
+		return false;
 	}
 
 	static boolean isInvoke(Opcode op) {
