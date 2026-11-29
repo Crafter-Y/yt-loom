@@ -36,15 +36,15 @@ public final class MethodWrapper {
 	/** A new public method {@code name(desc)} on {@code owner} that returns {@code bridge(this, params…)}. */
 	public static Method added(String owner, String name, String desc, MethodReference bridge) {
 		List<ImmutableMethodParameter> params = new ArrayList<>();
-		for (String p : EntryInjector.parameterTypes(desc)) params.add(new ImmutableMethodParameter(p, null, null));
-		Method shape = new ImmutableMethod(owner, name, params, EntryInjector.returnType(desc), AccessFlags.PUBLIC.getValue(), null, null, null);
+		for (String p : InjectApplier.parameterTypes(desc)) params.add(new ImmutableMethodParameter(p, null, null));
+		Method shape = new ImmutableMethod(owner, name, params, InjectApplier.returnType(desc), AccessFlags.PUBLIC.getValue(), null, null, null);
 		return overwrite(shape, bridge);
 	}
 
 	/** {@code superName(desc)}: a public method that makes the {@code invoke-super} call {@code name} on the superclass. */
 	public static Method superCall(ClassDef owner, String name, String desc, String superName) {
-		List<String> types = EntryInjector.parameterTypes(desc);
-		String ret = EntryInjector.returnType(desc);
+		List<String> types = InjectApplier.parameterTypes(desc);
+		String ret = InjectApplier.returnType(desc);
 		List<ImmutableMethodParameter> params = new ArrayList<>();
 		for (String p : types) params.add(new ImmutableMethodParameter(p, null, null));
 		int paramRegisters = 1;

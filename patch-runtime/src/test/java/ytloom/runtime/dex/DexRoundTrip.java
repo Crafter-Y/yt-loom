@@ -47,7 +47,7 @@ final class DexRoundTrip {
 			throws Exception {
 		return run(source, (name, m) -> {
 			Method out = m;
-			for (InjectEntry inject : injects.getOrDefault(name, List.of())) out = EntryInjector.inject(out, inject);
+			for (InjectEntry inject : injects.getOrDefault(name, List.of())) out = InjectApplier.apply(out, inject);
 			return out;
 		}, extra);
 	}

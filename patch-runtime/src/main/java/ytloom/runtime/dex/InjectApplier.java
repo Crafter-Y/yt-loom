@@ -10,6 +10,7 @@ import ytloom.runtime.data.InjectEntry;
 import ytloom.runtime.sites.AtEntry;
 import ytloom.runtime.sites.SiteMatcher;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Applies one {@link InjectEntry} to its target method. */
@@ -19,7 +20,12 @@ public final class InjectApplier {
 
 	public static Method apply(Method target, InjectEntry inject) {
 		AtEntry.Point point = inject.at().point();
-		if (inject.kind().equals("INJECT") && point == AtEntry.Point.HEAD && inject.shares().isEmpty()) return EntryInjector.inject(target, inject);
+		if (inject.kind().equals("INJECT") && point == AtEntry.Point.HEAD && inject.shares().isEmpty()) {
+			// plain HEAD injects run before the parameter copies, in the order they were applied, as Mixin's do
+			MethodFrame head = MethodFrame.open(target);
+			head.addHeadBlock(new HeadBlock(bridge(inject), inject.cancellable(), inject.callbackType()));
+			return head.finish();
+		}
 		MethodFrame frame = MethodFrame.open(target);
 		frame.scratchBelowParams(1);
 		if (!inject.shares().isEmpty()) {
@@ -121,7 +127,24 @@ public final class InjectApplier {
 	}
 
 	public static MethodReference bridge(InjectEntry inject) {
-		return new ImmutableMethodReference(inject.bridgeOwner(), inject.bridgeName(), EntryInjector.parameterTypes(inject.bridgeDesc()),
-				EntryInjector.returnType(inject.bridgeDesc()));
+		return new ImmutableMethodReference(inject.bridgeOwner(), inject.bridgeName(), parameterTypes(inject.bridgeDesc()),
+				returnType(inject.bridgeDesc()));
+	}
+
+	static String returnType(String desc) {
+		return desc.substring(desc.indexOf(')') + 1);
+	}
+
+	/** Parameter types of a dex method descriptor {@code (Lcom/a;IJ)V}. */
+	static List<String> parameterTypes(String desc) {
+		List<String> types = new ArrayList<>();
+		int i = 1;
+		while (desc.charAt(i) != ')') {
+			int start = i;
+			while (desc.charAt(i) == '[') i++;
+			if (desc.charAt(i) == 'L') i = desc.indexOf(';', i);
+			types.add(desc.substring(start, ++i));
+		}
+		return types;
 	}
 }

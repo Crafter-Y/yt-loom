@@ -46,27 +46,26 @@ final class SiteResolver {
 
 	/** The point with its slice, all in V's official names; empty after a problem. */
 	Optional<AtEntry> official(InjectorDecl inject) {
-		Optional<AtEntry> at = official(inject.at(), null, null);
-		if (at.isEmpty()) return at;
-		String[] main = named;
 		AtEntry from = null;
 		AtEntry to = null;
 		if (!inject.sliceFrom().point().equals("HEAD")) {
-			Optional<AtEntry> f = official(inject.sliceFrom(), null, null);
+			Optional<AtEntry> f = official(inject.sliceFrom());
 			if (f.isEmpty()) return Optional.empty();
 			from = f.get();
 		}
 		if (!inject.sliceTo().point().equals("TAIL")) {
-			Optional<AtEntry> t = official(inject.sliceTo(), null, null);
+			Optional<AtEntry> t = official(inject.sliceTo());
 			if (t.isEmpty()) return Optional.empty();
 			to = t.get();
 		}
-		named = main;
+		// the main point last, so named holds its target
+		Optional<AtEntry> at = official(inject.at());
+		if (at.isEmpty()) return at;
 		AtEntry a = at.get();
 		return Optional.of(new AtEntry(a.point(), a.target(), a.opcode(), a.constant(), a.ordinal(), a.shift(), from, to));
 	}
 
-	private Optional<AtEntry> official(AtDecl at, AtEntry from, AtEntry to) {
+	private Optional<AtEntry> official(AtDecl at) {
 		AtEntry.Point point = AtEntry.Point.valueOf(at.point());
 		String target = null;
 		named = null;
@@ -87,7 +86,7 @@ final class SiteResolver {
 			problems.add(where + ": @At(\"CONSTANT\") needs a constant");
 			return Optional.empty();
 		}
-		return Optional.of(new AtEntry(point, target, at.opcode(), at.constant(), at.ordinal(), AtEntry.Shift.valueOf(at.shift()), from, to));
+		return Optional.of(new AtEntry(point, target, at.opcode(), at.constant(), at.ordinal(), AtEntry.Shift.valueOf(at.shift()), null, null));
 	}
 
 	/** The selected call or field access with the opcode of its first site; null for other points. */

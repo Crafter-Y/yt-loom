@@ -16,7 +16,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class EntryInjectorTest {
+class HeadInjectTest {
 	static final String TARGET = "package t;\n"
 			+ "public class Target {\n"
 			+ "\tpublic static java.util.List<String> log = new java.util.ArrayList<>();\n"

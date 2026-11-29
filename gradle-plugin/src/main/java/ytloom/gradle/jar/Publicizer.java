@@ -21,12 +21,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/**
- * Makes every class, field, method and inner-class entry of a jar public, so project code compiles against private and
- * package-private YouTube members (a blanket access widener; the patch adds matching access at patch time). Fields of
- * classes also lose {@code final}, so mixins can write them; other flags stay. Output is deterministic: sorted entries,
- * fixed timestamps.
- */
+/** Makes a jar's classes and members public and class fields non-final, deterministically; the patch widens to match. */
 public final class Publicizer {
 	/** Changes whenever the output changes, so cached jars of an older publicizer are rebuilt. */
 	static final int FORMAT = 2;

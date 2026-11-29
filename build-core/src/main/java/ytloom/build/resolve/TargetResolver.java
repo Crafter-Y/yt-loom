@@ -1,7 +1,5 @@
 package ytloom.build.resolve;
 
-import com.android.tools.smali.dexlib2.iface.Method;
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import ytloom.build.ApiNames;
@@ -15,7 +13,6 @@ import ytloom.build.model.InjectorKind;
 import ytloom.build.model.MixinDecl;
 import ytloom.build.model.ShareDecl;
 import ytloom.runtime.sites.AtEntry;
-import ytloom.runtime.sites.SiteMatcher;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -138,8 +135,7 @@ public final class TargetResolver {
 		HandlerCheck handler = new HandlerCheck(inject, where, targetName, version, problems);
 		if (!handler.check(namedDesc, at.get(), site)) return Optional.empty();
 		if (at.get().point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.INJECT
-				&& (!constructed(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())
-				|| !sites.sameConstructor(target, matches.get()))) {
+				&& !sites.sameConstructor(target, matches.get())) {
 			problems.add(where + ": the object made at the selected NEW in " + targetName + " in " + version
 					+ " is copied or replaced before its constructor runs, or the sites call different constructors; yt-loom cannot follow that");
 			return Optional.empty();
@@ -242,14 +238,6 @@ public final class TargetResolver {
 		}
 	}
 
-	/** Whether each {@code new-instance} site reaches its constructor without being copied. */
-	private static boolean constructed(Method method, List<Integer> sites) {
-		List<Instruction> insns = new ArrayList<>();
-		method.getImplementation().getInstructions().forEach(insns::add);
-		for (int site : sites) if (SiteMatcher.constructorCall(insns, site) < 0) return false;
-		return true;
-	}
-
 	/** A method's named name; an override without its own mapping is named like the method it overrides, as in the named jar. */
 	static String namedMethodName(String owner, MemberInfo m, VersionMappings mappings, ApkIndex apk) {
 		String own = mappings.namedMethodName(owner, m.name(), m.desc());
@@ -270,10 +258,7 @@ public final class TargetResolver {
 		return paren < 0 ? method : method.substring(0, paren);
 	}
 
-	/**
-	 * The one method of {@code cls} that {@code method} (a named name or {@code <init>}, optionally with a named descriptor)
-	 * names; no match or several matches is a problem.
-	 */
+	/** The one method of {@code cls} that {@code method} (named name or {@code <init>}, optional named desc) names; else a problem. */
 	private static Optional<MemberInfo> findTarget(ClassInfo cls, String method, String where, String namedOwner, String version,
 			VersionMappings mappings, ApkIndex apk, Problems problems) {
 		String methodName = methodName(method);

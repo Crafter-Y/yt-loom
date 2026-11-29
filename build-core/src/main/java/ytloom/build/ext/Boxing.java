@@ -5,7 +5,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
 /** Bytecode for moving values between primitive and {@code Object} form. */
-final class Boxing {
+public final class Boxing {
 	private Boxing() {
 	}
 
@@ -48,7 +48,7 @@ final class Boxing {
 		}
 	}
 
-	static Type boxed(Type type) {
+	public static Type boxed(Type type) {
 		return Type.getObjectType(switch (type.getSort()) {
 			case Type.BOOLEAN -> "java/lang/Boolean";
 			case Type.BYTE -> "java/lang/Byte";

@@ -77,8 +77,7 @@ public final class SiteMatcher {
 		switch (at.point()) {
 			case RETURN:
 			case TAIL:
-				boolean isReturn = op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
-				return isReturn && !endsCancelPath(insns, i);
+				return isReturn(op) && !endsCancelPath(insns, i);
 			case INVOKE:
 				if (!isInvoke(op) || !describe((MethodReference) ((ReferenceInstruction) insn).getReference()).equals(at.target())) return false;
 				return literal == null || hasConstantArgument(insns, lo, i, literal);
@@ -116,10 +115,18 @@ public final class SiteMatcher {
 			Opcode op = insn.getOpcode();
 			if (op.name().startsWith("MOVE_RESULT") || op == Opcode.CHECK_CAST || op == Opcode.IF_EQZ) continue;
 			if (!(insn instanceof ReferenceInstruction) || !(((ReferenceInstruction) insn).getReference() instanceof MethodReference)) return false;
-			String owner = ((MethodReference) ((ReferenceInstruction) insn).getReference()).getDefiningClass();
-			return owner.endsWith("/api/CallbackInfo;") || owner.endsWith("/api/CallbackInfoReturnable;");
+			return isCallbackType(((MethodReference) ((ReferenceInstruction) insn).getReference()).getDefiningClass());
 		}
 		return false;
+	}
+
+	public static boolean isReturn(Opcode op) {
+		return op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
+	}
+
+	/** Whether {@code type} is yt-loom's callback type of any bundle; relocation keeps it under {@code <pkg>/api/}. */
+	public static boolean isCallbackType(String type) {
+		return type.endsWith("/api/CallbackInfo;") || type.endsWith("/api/CallbackInfoReturnable;");
 	}
 
 	static boolean isInvoke(Opcode op) {

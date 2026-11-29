@@ -4,6 +4,7 @@ import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.iface.Method;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
 import org.objectweb.asm.Type;
+import ytloom.build.ext.Boxing;
 import ytloom.build.ApiNames;
 import ytloom.build.Problems;
 import ytloom.build.model.InjectorDecl;
@@ -137,7 +138,7 @@ final class HandlerCheck {
 		if (handler.equals(Type.getMethodType(Type.VOID_TYPE, args.toArray(Type[]::new)))) return true;
 		List<String> parts = new ArrayList<>();
 		for (Type t : target.getArgumentTypes()) parts.add(simple(t));
-		parts.add(isVoid ? "CallbackInfo" : "CallbackInfoReturnable<" + boxed(target.getReturnType()) + ">");
+		parts.add(isVoid ? "CallbackInfo" : "CallbackInfoReturnable<" + simple(Boxing.boxed(target.getReturnType())) + ">");
 		return fail("must be void " + inject.handlerName() + "(" + String.join(", ", parts) + "), but is " + describe(handler));
 	}
 
@@ -249,19 +250,5 @@ final class HandlerCheck {
 		String name = type.getClassName();
 		int dot = name.lastIndexOf('.');
 		return dot < 0 ? name : name.substring(dot + 1);
-	}
-
-	private static String boxed(Type type) {
-		return switch (type.getSort()) {
-			case Type.BOOLEAN -> "Boolean";
-			case Type.BYTE -> "Byte";
-			case Type.CHAR -> "Character";
-			case Type.SHORT -> "Short";
-			case Type.INT -> "Integer";
-			case Type.LONG -> "Long";
-			case Type.FLOAT -> "Float";
-			case Type.DOUBLE -> "Double";
-			default -> simple(type);
-		};
 	}
 }

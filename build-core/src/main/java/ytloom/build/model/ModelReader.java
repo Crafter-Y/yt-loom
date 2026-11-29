@@ -347,7 +347,7 @@ public final class ModelReader {
 
 		MixinDecl mixinDecl() {
 			return new MixinDecl(name, List.copyOf(mixin.classes), List.copyOf(mixin.strings), List.copyOf(mixin.versions),
-					injectsWithClassOption(), Set.copyOf(publicCtors), List.copyOf(mixin.implement), ifOption);
+					injectsWithClassOption(), Set.copyOf(publicCtors), List.copyOf(mixin.implement));
 		}
 
 		TransformDecl transformDecl() {

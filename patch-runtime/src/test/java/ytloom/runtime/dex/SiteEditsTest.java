@@ -53,7 +53,7 @@ class SiteEditsTest {
 	}
 
 	static MethodReference bridge(String name, String desc) {
-		return new ImmutableMethodReference(SiteBridges.TYPE, name, EntryInjector.parameterTypes(desc), EntryInjector.returnType(desc));
+		return new ImmutableMethodReference(SiteBridges.TYPE, name, InjectApplier.parameterTypes(desc), InjectApplier.returnType(desc));
 	}
 
 	static int index(MethodFrame f, Predicate<Instruction> p) {
@@ -140,7 +140,7 @@ class SiteEditsTest {
 		UnaryOperator<Method> site = replace("concat",
 				bridge("concat", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"));
 		DexRoundTrip trip = DexRoundTrip.edit(TARGET, Map.of("greet",
-				m -> EntryInjector.inject(site.apply(EntryInjector.inject(m, head)), second)));
+				m -> InjectApplier.apply(site.apply(InjectApplier.apply(m, head)), second)));
 		assertEquals("hi!", run(trip, "greet", "hi"));
 		assertEquals(2, Bridges.calls.size(), "both head blocks ran");
 		assertEquals(List.of("second", "hi"), Bridges.calls.get(1));

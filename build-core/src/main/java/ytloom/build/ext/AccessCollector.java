@@ -23,10 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Lists the APK classes and members our (official-name) classes use but ART would refuse: non-public ones, plus
- * superclasses we extend, methods we override and final fields we write, which must also be non-final.
- */
+/** The APK members our classes use that ART would refuse: non-public ones, overridden or extended ones, final fields we write. */
 public final class AccessCollector {
 	private AccessCollector() {
 	}

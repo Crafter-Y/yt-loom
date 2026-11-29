@@ -33,10 +33,6 @@ import java.util.List;
  *     return ci;
  * }
  * </pre>
- *
- * At a return of a non-void target the bridge takes the returned value first and returns the value to return. Value
- * injectors take the value (or the selected call's receiver and arguments, which the bridge then calls) first and return
- * the handler's result.
  */
 public final class BridgeGenerator {
 	private BridgeGenerator() {

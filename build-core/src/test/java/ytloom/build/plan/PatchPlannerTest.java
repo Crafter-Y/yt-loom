@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PatchPlannerTest {
 	private static MixinDecl mixin(String name) {
-		return new MixinDecl(name, List.of("com/example/Player"), List.of(), List.of(), List.of(), Set.of("()V"), List.of(), null);
+		return new MixinDecl(name, List.of("com/example/Player"), List.of(), List.of(), List.of(), Set.of("()V"), List.of());
 	}
 
 	private static PatchDecl patch(String cls, String name, List<String> include, List<String> dependsOn) {

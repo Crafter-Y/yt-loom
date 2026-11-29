@@ -16,6 +16,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableTypeReference;
 
+import ytloom.runtime.sites.SiteMatcher;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -73,7 +75,7 @@ final class HeadBlock {
 			}
 			String callback = ((MethodReference) ((ReferenceInstruction) instructions.get(i + 2)).getReference()).getDefiningClass();
 			int j = i + 5; // after invoke, move-result-object, invoke-virtual, move-result, if-eqz
-			while (j < instructions.size() && !isReturn(instructions.get(j).getOpcode())) j++;
+			while (j < instructions.size() && !SiteMatcher.isReturn(instructions.get(j).getOpcode())) j++;
 			blocks.add(new HeadBlock(bridge, true, callback));
 			i = j + 1;
 		}
@@ -85,11 +87,7 @@ final class HeadBlock {
 		Opcode op = instruction.getOpcode();
 		if (op != Opcode.INVOKE_STATIC && op != Opcode.INVOKE_STATIC_RANGE) return false;
 		String returnType = ((MethodReference) ((ReferenceInstruction) instruction).getReference()).getReturnType();
-		return returnType.endsWith("/api/CallbackInfo;") || returnType.endsWith("/api/CallbackInfoReturnable;");
-	}
-
-	static boolean isReturn(Opcode op) {
-		return op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
+		return SiteMatcher.isCallbackType(returnType);
 	}
 
 	/** The cancelled path: return the callback's value (0/false/null when unset) in the target's return type. */

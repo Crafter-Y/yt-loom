@@ -27,7 +27,7 @@ import ytloom.build.ext.ProjectPrefix
 import ytloom.build.res.Aapt2
 import ytloom.runtime.LoomPatchRuntime
 import ytloom.runtime.data.InjectEntry
-import ytloom.runtime.dex.EntryInjector
+import ytloom.runtime.dex.InjectApplier
 import ytloom.testing.FixtureWorld
 import ytloom.testing.InMemoryCompiler
 import java.io.ByteArrayInputStream
@@ -131,7 +131,7 @@ class LoadBundleTest {
             "p", "La;", "a", "(Lb;)V", false, true, "Lt/M\$LoomBridge;", "inject\$0",
             "(La;Lb;)Lytloom/p/p/api/CallbackInfo;", "Lytloom/p/p/api/CallbackInfo;",
         )
-        val injected = EntryInjector.inject(play, inject)
+        val injected = InjectApplier.apply(play, inject)
 
         val pool = DexPool(Opcodes.forApi(26))
         pool.internClass(ImmutableClassDef(player.type, player.accessFlags, player.superclass, player.interfaces, null, null,
