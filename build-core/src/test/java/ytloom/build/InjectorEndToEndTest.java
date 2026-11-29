@@ -306,6 +306,16 @@ class InjectorEndToEndTest {
 	}
 
 	@Test
+	void injectsThatBreakEachOtherFailTheBuild() {
+		// the first replaces the literal 222L, so the second's constant-argument match finds nothing at patch time
+		String body = "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"CONSTANT\", constant = \"222L\")) long id(long v) { return v; }\n"
+				+ "\t@ModifyArg(method = \"render\", " + FLAG_222 + ", index = 1) boolean def(boolean v) { return v; }\n";
+		LoomBuildInput input = LoomDataBuilderTest.input(Map.of("t.M", mixin(body)), List.of());
+		LoomBuildException e = assertThrows(LoomBuildException.class, () -> Patched.of(input, "1.0.0"));
+		assertTrue(e.getMessage().contains("t.M.def") && e.getMessage().contains("matches 0 sites"), e.getMessage());
+	}
+
+	@Test
 	void ifOptionNamingNonBooleanOptionIsError() {
 		LoomBuildInput input = LoomDataBuilderTest.input(Map.of("t.M", mixin(GATED.replace("boolean on = true", "String on = \"x\""))), List.of());
 		LoomBuildException e = assertThrows(LoomBuildException.class, () -> Patched.of(input, "1.0.0"));

@@ -321,6 +321,7 @@ public final class LoomDataBuilder {
 		}
 		Set<FieldEntry> fields = new LinkedHashSet<>();
 		List<InjectEntry> injects = new ArrayList<>();
+		List<InjectOrderCheck.Labeled> labeled = new ArrayList<>();
 		for (BridgeMethod bridge : bridges) {
 			ResolvedInject r = bridge.inject();
 			String patchId = patchOfMixin.get(r.mixin());
@@ -329,7 +330,9 @@ public final class LoomDataBuilder {
 						"L" + r.mixin() + ";", r.isStatic()));
 			}
 			injects.add(injectEntry(patchId, bridge, mappings));
+			labeled.add(new InjectOrderCheck.Labeled(injects.get(injects.size() - 1), r.mixin().replace('/', '.') + "." + r.handlerName()));
 		}
+		InjectOrderCheck.check(labeled, apk, v, problems);
 		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects, interfaces), dex);
 	}
 
