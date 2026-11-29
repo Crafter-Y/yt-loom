@@ -61,7 +61,7 @@ class LoomDataCodecTest {
 		AtEntry at = new AtEntry(AtEntry.Point.FIELD, "Lc;->f:I", AtEntry.GETFIELD, "\"a\tb\"", 1, AtEntry.Shift.AFTER, from, null);
 		VersionData data = new VersionData("1.1.0", List.of(), List.of(), List.of(),
 				List.of(new InjectEntry("x", "Lc;", "b", "(Ld;)V", false, true, "Lcom/example/M$LoomBridge;", "inject$0",
-						"(Lc;Ld;)V", "Lytloom/p/x/api/CallbackInfo;", "WRAP_OPERATION", at, 2, "flag", 3)));
+						"(Lc;Ld;)V", "Lytloom/p/x/api/CallbackInfo;", "WRAP_OPERATION", at, 2, "flag", 3, List.of())));
 		StringWriter out = new StringWriter();
 		LoomDataCodec.writeVersion(data, out);
 		assertEquals(data, LoomDataCodec.readVersion(new StringReader(out.toString())));

@@ -38,7 +38,7 @@ class InjectApplierTest {
 
 	static InjectEntry entry(String name, String desc, String bridge, String bridgeDesc, AtEntry at) {
 		return new InjectEntry("p", "Lt/Target;", name, desc, false, false, SiteBridges.TYPE, bridge, bridgeDesc,
-				Bridges.CI, "INJECT", at, -1, null, 1);
+				Bridges.CI, "INJECT", at, -1, null, 1, List.of());
 	}
 
 	@SuppressWarnings("unchecked")
@@ -74,13 +74,13 @@ class InjectApplierTest {
 
 	static InjectEntry entry(String name, String desc, String bridge, String bridgeDesc, AtEntry at, int expected) {
 		return new InjectEntry("p", "Lt/Target;", name, desc, false, false, SiteBridges.TYPE, bridge, bridgeDesc,
-				Bridges.CI, "INJECT", at, -1, null, expected);
+				Bridges.CI, "INJECT", at, -1, null, expected, List.of());
 	}
 
 	@Test
 	void cancellableInjectAtInvokeReturnsEarly() throws Exception {
 		InjectEntry inject = new InjectEntry("p", "Lt/Target;", "steps", "()V", false, true, Bridges.TYPE, "self",
-				"(Ljava/lang/Object;)" + Bridges.CI, Bridges.CI, "INJECT", HELPER, -1, null, 1);
+				"(Ljava/lang/Object;)" + Bridges.CI, Bridges.CI, "INJECT", HELPER, -1, null, 1, List.of());
 		DexRoundTrip trip = apply("steps", inject);
 		log(trip).clear();
 		Bridges.cancel = true;

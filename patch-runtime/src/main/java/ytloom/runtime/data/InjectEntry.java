@@ -28,18 +28,10 @@ public final class InjectEntry {
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType) {
 		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, "INJECT",
-				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null, 1);
+				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null, 1, List.of());
 	}
 
-	/** {@code kind}: the injector annotation's name in upper snake case, e.g. {@code MODIFY_ARG}. */
-	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
-			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
-			String ifOption, int expectedMatches) {
-		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, kind, at, argIndex,
-				ifOption, expectedMatches, List.of());
-	}
-
-	/** {@code shares}: the keys of the {@code @Share}d values the bridge takes after the site values. */
+	/** {@code kind}: the injector annotation in upper snake case; {@code shares}: keys of the {@code @Share}d values the bridge takes. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
 			String ifOption, int expectedMatches, List<String> shares) {
