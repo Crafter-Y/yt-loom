@@ -6,7 +6,6 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -206,30 +205,14 @@ public final class FixtureWorld {
 		return VERSIONS;
 	}
 
-	/** Writes part 1's release layout (metadata JSON plus assets) into {@code out}, for {@code ytLoom.mappingsSource}. */
+	/** Writes the release assets (metadata and gzipped Tiny files) into {@code out}, for {@code ytLoom.mappingsSource}. */
 	public Path writeRelease(Path out, String mappingsBuild) {
-		try {
-			Files.createDirectories(out);
-			for (String version : VERSIONS) {
-				Files.copy(snapshots.get(version), out.resolve("intermediary-" + version + ".tiny"),
-						StandardCopyOption.REPLACE_EXISTING);
-			}
-			Files.writeString(out.resolve("yt-mappings-" + mappingsBuild + "-v2.tiny"), namedV2Text());
-			Files.writeString(out.resolve("yt-mappings-" + mappingsBuild + "-mergedv2.tiny"), mergedV2Text());
-			StringBuilder json = new StringBuilder("{\n  \"schemaVersion\": 1,\n  \"mappings\": \"" + mappingsBuild
-					+ "\",\n  \"compileVersion\": \"" + COMPILE_VERSION + "\",\n  \"package\": \"com.google.android.youtube\",\n"
-					+ "  \"versions\": {\n");
-			for (int i = 0; i < VERSIONS.size(); i++) {
-				String version = VERSIONS.get(i);
-				json.append("    \"").append(version).append("\": { \"apkMd5\": \"").append(apkMd5.get(version))
-						.append("\" }").append(i + 1 < VERSIONS.size() ? ",\n" : "\n");
-			}
-			json.append("  }\n}\n");
-			Files.writeString(out.resolve("yt-mappings-" + mappingsBuild + ".json"), json);
-			return out;
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+		Map<String, String> tiny = new LinkedHashMap<>();
+		for (String version : VERSIONS) {
+			tiny.put("named-" + version, namedV2Text());
+			tiny.put("intermediary-" + version, snapshotText(column(version)));
 		}
+		return ReleaseAssets.write(out, mappingsBuild, apkMd5, tiny);
 	}
 
 	private static int column(String version) {
@@ -274,26 +257,6 @@ public final class FixtureWorld {
 				if (f[0].equals(cls[0]) && f[2] != null) {
 					out.append("\tf\t").append(f[3]).append('\t').append(f[1]).append('\t').append(f[2]).append('\n');
 				}
-			}
-		}
-		return out.toString();
-	}
-
-	private static String mergedV2Text() {
-		int col = column(COMPILE_VERSION);
-		StringBuilder out = new StringBuilder("tiny\t2\t0\tofficial\tintermediary\tnamed\n");
-		for (String[] cls : CLASSES) {
-			if (cls[col] == null) continue;
-			out.append("c\t").append(cls[col]).append('\t').append(cls[0]).append('\t').append(namedClass(cls[0])).append('\n');
-			for (String[] m : METHODS) {
-				if (!m[0].equals(cls[0]) || m[col + 2] == null) continue;
-				out.append("\tm\t").append(mapDesc(m[3], c -> officialClass(c, col))).append('\t').append(m[col + 2])
-						.append('\t').append(m[1]).append('\t').append(m[2] != null ? m[2] : m[1]).append('\n');
-			}
-			for (String[] f : FIELDS) {
-				if (!f[0].equals(cls[0]) || f[col + 2] == null) continue;
-				out.append("\tf\t").append(mapDesc(f[3], c -> officialClass(c, col))).append('\t').append(f[col + 2])
-						.append('\t').append(f[1]).append('\t').append(f[2] != null ? f[2] : f[1]).append('\n');
 			}
 		}
 		return out.toString();

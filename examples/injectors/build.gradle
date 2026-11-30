@@ -9,6 +9,4 @@ ytLoom {
 	apkDir = file('../apks')
 	versions = ['20.21.37', '20.40.45']
 	compileVersion = '20.21.37'
-	mappingsRepository = new File(System.getProperty('user.home'), '.m2/repository').toURI().toString()
-	mappings = '20.21.37+build.local'
 }

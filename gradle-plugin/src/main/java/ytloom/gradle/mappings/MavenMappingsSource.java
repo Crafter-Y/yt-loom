@@ -9,15 +9,12 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository;
 
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Mappings builds published by yt-re as the Maven module {@code com.github.Crafter-Y.yt-re:yt-mappings:<build>}: the
- * metadata is the main artifact ({@code .json}), the Tiny files are classifiers {@code mergedv2}, {@code v2} and
- * {@code intermediary-<version>}. GitHub Packages needs a token even for public packages.
+ * Mappings releases published by yt-re as the Maven module {@code com.github.Crafter-Y.yt-re:yt-mappings:<build>}: the
+ * metadata is the main artifact ({@code .json}), the gzipped Tiny files are classifiers {@code named-<version>} and
+ * {@code intermediary-<version>} ({@code .tiny.gz}). GitHub Packages needs a token even for public packages.
  */
 public final class MavenMappingsSource implements MappingsSource {
 	public static final String GROUP = "com.github.Crafter-Y.yt-re";
@@ -34,30 +31,41 @@ public final class MavenMappingsSource implements MappingsSource {
 	}
 
 	@Override
-	public ReleaseFiles fetch(MappingsBuild build, Collection<String> versions) {
+	public ReleaseMetadata metadata(MappingsBuild build) {
 		ensureRepository();
-		ReleaseMetadata metadata = ReleaseMetadata.read(resolve(build.toString(), null, "json"));
-		MappingsSource.checkVersions(metadata, versions);
-		Path merged = resolve(build.toString(), "mergedv2", "tiny");
-		Path named = resolve(build.toString(), "v2", "tiny");
-		Map<String, Path> intermediaries = new LinkedHashMap<>();
-		for (String version : versions) {
-			intermediaries.put(version, resolve(build.toString(), "intermediary-" + version, "tiny"));
-		}
-		return new ReleaseFiles(metadata, merged, named, Map.copyOf(intermediaries));
+		return ReleaseMetadata.read(resolve(build.toString(), null, "json"));
 	}
 
-	/** The newest {@code <compileVersion>+build.<N>}; {@code fresh} skips Gradle's cache of version listings. */
-	public MappingsBuild latest(String compileVersion, boolean fresh) {
+	@Override
+	public Path asset(MappingsBuild build, String classifier) {
 		ensureRepository();
-		Configuration configuration = configuration(compileVersion + "+build.+", null, "json");
-		if (fresh) configuration.getResolutionStrategy().cacheDynamicVersionsFor(0, TimeUnit.SECONDS);
+		return resolve(build.toString(), classifier, "tiny.gz");
+	}
+
+	/** The newest numbered release, else a local one; {@code fresh} skips Gradle's cache of version listings. */
+	public MappingsBuild latest(boolean fresh) {
+		ensureRepository();
 		try {
-			ResolvedDependency resolved = configuration.getResolvedConfiguration().getFirstLevelModuleDependencies().iterator().next();
-			return MappingsBuild.parse(resolved.getModuleVersion());
-		} catch (RuntimeException e) {
-			throw failure("No mappings build of YouTube " + compileVersion + " found", e);
+			return latest(fresh, false);
+		} catch (RuntimeException numbered) {
+			try {
+				return latest(fresh, true);
+			} catch (RuntimeException e) {
+				throw failure("No mappings release found", e);
+			}
 		}
+	}
+
+	private MappingsBuild latest(boolean fresh, boolean allowLocal) {
+		Configuration configuration = configuration("+", null, "json");
+		if (fresh) configuration.getResolutionStrategy().cacheDynamicVersionsFor(0, TimeUnit.SECONDS);
+		if (!allowLocal) {
+			configuration.getResolutionStrategy().getComponentSelection().all(selection -> {
+				if (selection.getCandidate().getVersion().endsWith("+build.local")) selection.reject("local build");
+			});
+		}
+		ResolvedDependency resolved = configuration.getResolvedConfiguration().getFirstLevelModuleDependencies().iterator().next();
+		return MappingsBuild.parse(resolved.getModuleVersion());
 	}
 
 	private void ensureRepository() {
@@ -66,9 +74,9 @@ public final class MavenMappingsSource implements MappingsSource {
 			repo.setName(REPOSITORY_NAME);
 			repo.setUrl(url);
 			repo.metadataSources(MavenArtifactRepository.MetadataSources::mavenPom);
-			String token = property("ytLoom.githubToken", "GITHUB_TOKEN");
+			String token = token();
 			if (token != null && isHttp()) {
-				String user = property("ytLoom.githubUser", "GITHUB_ACTOR");
+				String user = property("ytLoom.githubUser", "gpr.user", "GITHUB_ACTOR");
 				repo.credentials(credentials -> {
 					credentials.setUsername(user != null ? user : "yt-loom");
 					credentials.setPassword(token);
@@ -81,8 +89,14 @@ public final class MavenMappingsSource implements MappingsSource {
 		});
 	}
 
-	private String property(String gradleProperty, String environment) {
+	private String token() {
+		return property("ytLoom.githubToken", "gpr.key", "GITHUB_TOKEN");
+	}
+
+	/** The first of two Gradle properties and an environment variable that is set. */
+	private String property(String gradleProperty, String fallbackProperty, String environment) {
 		String value = project.getProviders().gradleProperty(gradleProperty)
+				.orElse(project.getProviders().gradleProperty(fallbackProperty))
 				.orElse(project.getProviders().environmentVariable(environment)).getOrNull();
 		return value == null || value.isBlank() ? null : value;
 	}
@@ -116,11 +130,11 @@ public final class MavenMappingsSource implements MappingsSource {
 
 	private GradleException failure(String message, RuntimeException e) {
 		boolean github = url.toString().startsWith("https://maven.pkg.github.com/");
-		String hint = github && property("ytLoom.githubToken", "GITHUB_TOKEN") == null
-				? " GitHub Packages needs a token even for public packages: set ytLoom.githubToken (and ytLoom.githubUser)"
-				+ " in ~/.gradle/gradle.properties to a token with read:packages."
+		String hint = github && token() == null
+				? " GitHub Packages needs a token even for public packages: set ytLoom.githubToken (and ytLoom.githubUser),"
+				+ " or gpr.key (and gpr.user), in ~/.gradle/gradle.properties to a token with read:packages."
 				: "";
 		return new GradleException(message + " in " + url + ": " + e.getMessage() + "." + hint
-				+ " Pin ytLoom.mappings or keep yt-loom.lock to build offline.", e);
+				+ " Use --offline to build with what Gradle has cached.", e);
 	}
 }

@@ -1,7 +1,9 @@
 package ytloom.build.mappings;
 
 import net.fabricmc.mappingio.MappingReader;
+import net.fabricmc.mappingio.MappingWriter;
 import net.fabricmc.mappingio.adapter.MappingSourceNsSwitch;
+import net.fabricmc.mappingio.format.MappingFormat;
 import net.fabricmc.mappingio.tree.MappingTree;
 import net.fabricmc.mappingio.tree.MemoryMappingTree;
 
@@ -29,25 +31,46 @@ public final class VersionMappings {
 	}
 
 	public static VersionMappings load(String version, Path namedV2, Path snapshot) {
-		MemoryMappingTree tree = new MemoryMappingTree();
+		MemoryMappingTree tree;
 		try {
-			MappingReader.read(snapshot, new MappingSourceNsSwitch(tree, "intermediary"));
-			MappingReader.read(namedV2, tree);
+			tree = join(namedV2, snapshot);
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not read the mappings of " + version, e);
 		}
-		int named = tree.getNamespaceId("named");
-		for (MappingTree.ClassMapping cls : tree.getClasses()) {
-			if (cls.getDstName(named) == null) cls.setDstName(cls.getSrcName(), named);
-			for (MappingTree.MethodMapping m : cls.getMethods()) {
-				if (m.getDstName(named) == null) m.setDstName(m.getSrcName(), named);
-			}
-			for (MappingTree.FieldMapping f : cls.getFields()) {
-				if (f.getDstName(named) == null) f.setDstName(f.getSrcName(), named);
-			}
-		}
+		fillMissing(tree, "named");
 		tree.setIndexByDstNames(true);
 		return new VersionMappings(version, tree);
+	}
+
+	/** Writes Tiny v2 {@code official intermediary named} for the named jar; missing names are the intermediary one. */
+	public static void writeMerged(Path namedV2, Path snapshot, Path out) throws IOException {
+		MemoryMappingTree tree = join(namedV2, snapshot);
+		fillMissing(tree, "official");
+		fillMissing(tree, "named");
+		try (MappingWriter writer = MappingWriter.create(out, MappingFormat.TINY_2_FILE)) {
+			tree.accept(new MappingSourceNsSwitch(writer, "official"));
+		}
+	}
+
+	/** Tree with source {@code intermediary}: the snapshot's official names plus the named names. */
+	private static MemoryMappingTree join(Path namedV2, Path snapshot) throws IOException {
+		MemoryMappingTree tree = new MemoryMappingTree();
+		MappingReader.read(snapshot, new MappingSourceNsSwitch(tree, "intermediary"));
+		MappingReader.read(namedV2, tree);
+		return tree;
+	}
+
+	private static void fillMissing(MemoryMappingTree tree, String namespace) {
+		int ns = tree.getNamespaceId(namespace);
+		for (MappingTree.ClassMapping cls : tree.getClasses()) {
+			if (cls.getDstName(ns) == null) cls.setDstName(cls.getSrcName(), ns);
+			for (MappingTree.MethodMapping m : cls.getMethods()) {
+				if (m.getDstName(ns) == null) m.setDstName(m.getSrcName(), ns);
+			}
+			for (MappingTree.FieldMapping f : cls.getFields()) {
+				if (f.getDstName(ns) == null) f.setDstName(f.getSrcName(), ns);
+			}
+		}
 	}
 
 	public String version() {

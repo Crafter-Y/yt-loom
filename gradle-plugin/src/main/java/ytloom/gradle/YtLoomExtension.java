@@ -21,16 +21,13 @@ public abstract class YtLoomExtension {
 	/** Version whose named jar is on the compile classpath; defaults to the newest configured version. */
 	public abstract Property<String> getCompileVersion();
 
-	/** Optional pinned mappings build, e.g. {@code 20.21.37+build.12}. */
+	/** Optional pinned mappings build, e.g. {@code 20.40.45+build.1}. */
 	public abstract Property<String> getMappings();
 
 	/** Optional local yt-re checkout or release-assets folder, used instead of the Maven repository. */
 	public abstract DirectoryProperty getMappingsSource();
 
-	/**
-	 * Maven repository URL with the {@code com.github.Crafter-Y.yt-re:yt-mappings} module; default yt-re's GitHub
-	 * Packages, which needs {@code ytLoom.githubToken}.
-	 */
+	/** Maven repository with yt-re's mappings; default its GitHub Packages, which needs a token (ytLoom.githubToken or gpr.key). */
 	public abstract Property<String> getMappingsRepository();
 
 	/** Android platform whose {@code android.jar} goes on {@code compileOnly}; default 35. */
@@ -85,7 +82,7 @@ public abstract class YtLoomExtension {
 		if (extension.getMappings().isPresent()) {
 			String mappings = extension.getMappings().get();
 			if (!MappingsBuild.isValid(mappings)) {
-				throw new GradleException("ytLoom.mappings must look like <version>+build.<N> (e.g. 20.21.37+build.12), got: " + mappings);
+				throw new GradleException("ytLoom.mappings must look like <version>+build.<N> (e.g. 20.40.45+build.1), got: " + mappings);
 			}
 		}
 	}

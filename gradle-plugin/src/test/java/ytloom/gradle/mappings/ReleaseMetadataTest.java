@@ -15,20 +15,20 @@ class ReleaseMetadataTest {
 	Path tmp;
 
 	@Test
-	void readsBuildCompileVersionAndApkSums() {
-		ReleaseMetadata metadata = ReleaseMetadata.read(FixtureRelease.resourceDir().resolve("yt-mappings-1.0.0+build.3.json"));
+	void readsBuildAndApkSums() {
+		ReleaseMetadata metadata = ReleaseMetadata.read(FixtureRelease.copyTo(tmp).resolve("yt-mappings-1.0.0+build.3.json"));
 		assertEquals(Set.of("1.0.0", "0.9.0"), metadata.apkMd5ByVersion().keySet());
 		assertEquals("00000000000000000000000000000100", metadata.apkMd5ByVersion().get("1.0.0"));
 		assertEquals(MappingsBuild.parse("1.0.0+build.3"), metadata.mappings());
-		assertEquals("1.0.0", metadata.compileVersion());
 	}
 
 	@Test
-	void unknownSchemaFails() throws Exception {
+	void schemaOneNamesSchemaTwo() throws Exception {
 		Path json = tmp.resolve("meta.json");
-		Files.writeString(json, "{\"schemaVersion\": 2, \"mappings\": \"1.0.0+build.3\", \"compileVersion\": \"1.0.0\", \"versions\": {}}");
+		Files.writeString(json, "{\"schemaVersion\": 1, \"mappings\": \"20.21.37+build.local\", \"compileVersion\": \"20.21.37\", \"versions\": {}}");
 		GradleException e = assertThrows(GradleException.class, () -> ReleaseMetadata.read(json));
 		assertTrue(e.getMessage().contains(json.toString()), e.getMessage());
-		assertTrue(e.getMessage().contains("2"), e.getMessage());
+		assertTrue(e.getMessage().contains("schemaVersion 1"), e.getMessage());
+		assertTrue(e.getMessage().contains("reads schema 2"), e.getMessage());
 	}
 }

@@ -11,17 +11,14 @@ public final class MavenLayout {
 	private MavenLayout() {
 	}
 
-	/** Writes {@code build}'s assets from {@code assets} into the Maven repository at {@code root}. */
+	/** Copies {@code build}'s assets, already named as in Maven, from {@code assets} into the repository {@code root}. */
 	public static void publish(Path assets, Path root, String build) {
 		String module = MavenMappingsSource.MODULE;
 		Path dir = root.resolve(MavenMappingsSource.GROUP.replace('.', '/')).resolve(module).resolve(build);
 		try (Stream<Path> files = Files.list(assets)) {
 			Files.createDirectories(dir);
 			for (Path file : (Iterable<Path>) files::iterator) {
-				String name = file.getFileName().toString();
-				// intermediary-<version>.tiny is the only asset whose name does not already start with the module.
-				String published = name.startsWith("intermediary-") ? module + "-" + build + "-" + name : name;
-				Files.copy(file, dir.resolve(published));
+				Files.copy(file, dir.resolve(file.getFileName().toString()));
 			}
 			Files.writeString(dir.resolve(module + "-" + build + ".pom"), String.join("\n",
 					"<?xml version=\"1.0\" encoding=\"UTF-8\"?>",

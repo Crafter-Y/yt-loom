@@ -37,7 +37,7 @@ class NamedJarCacheTest {
 	}
 
 	private static Path merged() throws URISyntaxException {
-		return Path.of(NamedJarCacheTest.class.getResource("/release/yt-mappings-1.0.0+build.3-mergedv2.tiny").toURI());
+		return Path.of(NamedJarCacheTest.class.getResource("/release/merged-1.0.0.tiny").toURI());
 	}
 
 	private Path entry() throws URISyntaxException {
@@ -84,7 +84,7 @@ class NamedJarCacheTest {
 		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"));
 		Path first = cache.get("1.0.0", MD5, apk, merged());
 
-		Path changed = tmp.resolve("changed-mergedv2.tiny");
+		Path changed = tmp.resolve("changed-merged.tiny");
 		Files.writeString(changed, Files.readString(merged()).replace("play", "start"));
 		Path second = cache.get("1.0.0", MD5, apk, changed);
 		assertNotEquals(first.getParent(), second.getParent());

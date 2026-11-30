@@ -4,11 +4,10 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * The local files of one mappings release.
+ * The downloaded files of one mappings release, still gzipped.
  *
- * @param merged                official, intermediary, named (Tiny v2)
- * @param named                 intermediary to named (Tiny v2)
+ * @param named                 intermediary to named of the compile version (Tiny v2)
  * @param intermediaryByVersion official to intermediary snapshot per requested version (Tiny v1)
  */
-public record ReleaseFiles(ReleaseMetadata metadata, Path merged, Path named, Map<String, Path> intermediaryByVersion) {
+public record ReleaseFiles(ReleaseMetadata metadata, Path named, Map<String, Path> intermediaryByVersion) {
 }

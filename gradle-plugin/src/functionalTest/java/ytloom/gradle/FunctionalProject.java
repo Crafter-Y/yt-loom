@@ -7,6 +7,7 @@ import org.objectweb.asm.Opcodes;
 import ytloom.gradle.apk.Md5Cache;
 import ytloom.gradle.mappings.MavenLayout;
 import ytloom.testing.FixtureApk;
+import ytloom.testing.ReleaseAssets;
 import ytloom.gradle.testing.TestClasses;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -74,33 +76,20 @@ final class FunctionalProject {
 	}
 
 	/** Writes {@code releases/<build>/} with the assets of a release for 1.0.0 and 0.9.0; returns that folder. */
-	Path writeRelease(String build, String extraMergedLines) {
-		try {
-			Path out = releases.resolve(build);
-			Files.createDirectories(out);
-			Files.writeString(out.resolve("yt-mappings-" + build + "-mergedv2.tiny"),
-					"tiny\t2\t0\tofficial\tintermediary\tnamed\n"
-							+ "c\ta\tClass_1\tcom/example/Player\n"
-							+ "\tm\t()V\ta\tmethod_1\tplay\n"
-							+ extraMergedLines);
-			Files.writeString(out.resolve("yt-mappings-" + build + "-v2.tiny"),
-					"tiny\t2\t0\tintermediary\tnamed\nc\tClass_1\tcom/example/Player\n\tm\t()V\tmethod_1\tplay\n");
-			Files.writeString(out.resolve("intermediary-1.0.0.tiny"), "v1\tofficial\tintermediary\nCLASS\ta\tClass_1\nMETHOD\ta\t()V\ta\tmethod_1\n");
-			Files.writeString(out.resolve("intermediary-0.9.0.tiny"), "v1\tofficial\tintermediary\nCLASS\tb\tClass_1\nMETHOD\tb\t()V\tc\tmethod_1\n");
-			Files.writeString(out.resolve("yt-mappings-" + build + ".json"), "{\n"
-					+ "  \"schemaVersion\": 1,\n"
-					+ "  \"mappings\": \"" + build + "\",\n"
-					+ "  \"compileVersion\": \"1.0.0\",\n"
-					+ "  \"package\": \"com.google.android.youtube\",\n"
-					+ "  \"versions\": {\n"
-					+ "    \"0.9.0\": { \"apkMd5\": \"" + md5("0.9.0") + "\" },\n"
-					+ "    \"1.0.0\": { \"apkMd5\": \"" + md5("1.0.0") + "\" }\n"
-					+ "  }\n"
-					+ "}\n");
-			return out;
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+	Path writeRelease(String build, String extraNamedLines) {
+		Map<String, String> snapshots = Map.of(
+				"1.0.0", "v1\tofficial\tintermediary\nCLASS\ta\tClass_1\nMETHOD\ta\t()V\ta\tmethod_1\n",
+				"0.9.0", "v1\tofficial\tintermediary\nCLASS\tb\tClass_1\nMETHOD\tb\t()V\tc\tmethod_1\n");
+		String named = "tiny\t2\t0\tintermediary\tnamed\nc\tClass_1\tcom/example/Player\n\tm\t()V\tmethod_1\tplay\n"
+				+ extraNamedLines;
+		Map<String, String> md5s = new LinkedHashMap<>();
+		Map<String, String> tiny = new LinkedHashMap<>();
+		for (String version : snapshots.keySet()) {
+			md5s.put(version, md5(version));
+			tiny.put("named-" + version, named);
+			tiny.put("intermediary-" + version, snapshots.get(version));
 		}
+		return ReleaseAssets.write(releases.resolve(build), build, md5s, tiny);
 	}
 
 	/** Writes the release like {@link #writeRelease} and publishes it to the Maven repository {@code maven/}. */

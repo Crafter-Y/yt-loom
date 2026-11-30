@@ -1,12 +1,12 @@
 package ytloom.gradle;
 
-import org.gradle.api.GradleException;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository;
 import ytloom.gradle.apk.ApkVerifier;
 import ytloom.gradle.apk.Md5Cache;
 import ytloom.gradle.jar.NamedJarCache;
 import ytloom.gradle.mappings.LocalMappingsSource;
+import ytloom.gradle.mappings.MappingsCache;
 import ytloom.gradle.mappings.MavenMappingsSource;
 import ytloom.gradle.mappings.MappingsBuild;
 import ytloom.gradle.mappings.MappingsSource;
@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Configuration-time setup, as Loom does it: resolve the mappings release, verify every APK, build (or reuse) the
@@ -47,17 +46,18 @@ public final class YtLoomSetup {
 		} else {
 			MavenMappingsSource maven = new MavenMappingsSource(project, URI.create(extension.getMappingsRepository().get()));
 			source = maven;
-			build = pinned != null ? pinned : lockedOrLatest(project, maven, compileVersion);
+			build = pinned != null ? pinned : latest(project, maven);
 		}
+		ReleaseFiles files = source.fetch(build, compileVersion, versions);
 
-		ReleaseFiles files = source.fetch(build, versions);
-		if (!files.metadata().compileVersion().equals(compileVersion)) {
-			throw new GradleException("Mappings release " + build + " names YouTube " + files.metadata().compileVersion()
-					+ ", but ytLoom.compileVersion is " + compileVersion + "; use a release of " + compileVersion);
-		}
+		Path cacheRoot = YtLoomPlugin.cacheRoot(project);
+		MappingsCache mappingsCache = new MappingsCache(cacheRoot);
+		Path named = mappingsCache.unpack(files.named());
+		Map<String, Path> snapshots = new LinkedHashMap<>();
+		files.intermediaryByVersion().forEach((version, gz) -> snapshots.put(version, mappingsCache.unpack(gz)));
+		Path merged = mappingsCache.merged(named, snapshots.get(compileVersion));
 
 		Path apkDir = extension.getApkDir().get().getAsFile().toPath();
-		Path cacheRoot = YtLoomPlugin.cacheRoot(project);
 		Md5Cache md5Cache = new Md5Cache(cacheRoot);
 		Map<String, Path> apks = new LinkedHashMap<>();
 		for (String version : versions) {
@@ -67,9 +67,9 @@ public final class YtLoomSetup {
 		// Only the compile version gets a named jar: several on the classpath would clash.
 		NamedJarCache cache = new NamedJarCache(cacheRoot, project.getLogger()::lifecycle);
 		Path namedJar = cache.get(compileVersion, files.metadata().apkMd5ByVersion().get(compileVersion).toLowerCase(),
-				apks.get(compileVersion), files.merged());
+				apks.get(compileVersion), merged);
 
-		String notation = repository.install(namedJar, compileVersion, NamedJarCache.mappingsHash(files.merged()));
+		String notation = repository.install(namedJar, compileVersion, NamedJarCache.mappingsHash(merged));
 		project.getDependencies().add("compileOnly", notation);
 
 		project.getDependencies().add("compileOnly", repository.installModule(LocalModuleRepository.GROUP, "api",
@@ -78,9 +78,8 @@ public final class YtLoomSetup {
 		Path androidJar = AndroidSdk.androidJar(project, extension.getCompileSdk().get());
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));
 
-		return new ResolvedMappings(compileVersion, build, files.merged(), files.named(),
-				Map.copyOf(files.intermediaryByVersion()), Map.copyOf(apks), files.metadata().apkMd5ByVersion(), namedJar,
-				androidJar);
+		return new ResolvedMappings(compileVersion, build, merged, named, Map.copyOf(snapshots), Map.copyOf(apks),
+				files.metadata().apkMd5ByVersion(), namedJar, androidJar);
 	}
 
 	/** The repository serving the named jar and api modules from {@code repository}, and those of the Android SDK. */
@@ -96,27 +95,11 @@ public final class YtLoomSetup {
 		AndroidSdk.registerRepositories(project);
 	}
 
-	/**
-	 * The build {@code yt-loom.lock} pins, else the latest build of the compile version, then recorded in the lock. The
-	 * lock only holds while it names the compile version, and refreshMappings must be able to repair a lock whose
-	 * release is gone: setup runs before any task, so it re-resolves itself in both cases.
-	 */
-	private static MappingsBuild lockedOrLatest(Project project, MavenMappingsSource maven, String compileVersion) {
-		Path lockFile = project.getProjectDir().toPath().resolve(MappingsLock.FILE_NAME);
-		boolean refresh = refreshRequested(project);
-		Optional<MappingsBuild> locked = refresh ? Optional.empty()
-				: MappingsLock.read(lockFile).filter(lockedBuild -> {
-					if (lockedBuild.version().equals(compileVersion)) return true;
-					project.getLogger().lifecycle("yt-loom: " + lockFile.getFileName() + " pins " + lockedBuild
-							+ ", but the compile version is " + compileVersion + "; resolving again");
-					return false;
-				});
-		return locked.orElseGet(() -> {
-			MappingsBuild latest = maven.latest(compileVersion, refresh);
-			MappingsLock.write(lockFile, latest);
-			project.getLogger().lifecycle("yt-loom: resolved mappings " + latest + ", recorded in " + lockFile.getFileName());
-			return latest;
-		});
+	/** The newest release, as Gradle's cache of version listings knows it; refreshMappings looks it up again. */
+	private static MappingsBuild latest(Project project, MavenMappingsSource maven) {
+		MappingsBuild latest = maven.latest(refreshRequested(project));
+		project.getLogger().info("yt-loom: newest mappings release is {}", latest);
+		return latest;
 	}
 
 	private static boolean refreshRequested(Project project) {

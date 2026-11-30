@@ -41,7 +41,7 @@ class PluginFunctionalTest {
 		FunctionalProject p = FunctionalProject.create("cache");
 		// A mapping unique to this run gives a cache entry no earlier run has built.
 		String unique = "u" + System.nanoTime();
-		p.writeRelease("1.0.0+build.3", "c\t" + unique + "\tClass_9\tcom/example/" + unique + "\n");
+		p.writeRelease("1.0.0+build.3", "c\t" + unique + "\tcom/example/" + unique + "\n");
 		p.buildFile(localBlock("1.0.0+build.3"));
 
 		BuildResult first = p.runner("compileJava", "--info").build();
@@ -51,15 +51,16 @@ class PluginFunctionalTest {
 	}
 
 	@Test
-	void lockWrittenFromLatest() throws Exception {
-		FunctionalProject p = FunctionalProject.create("lock");
+	void unpinnedUsesTheNewestRelease() {
+		FunctionalProject p = FunctionalProject.create("newest");
+		p.publishRelease("0.9.0+build.1");
 		p.publishRelease("1.0.0+build.2");
 		p.publishRelease("1.0.0+build.3");
-		p.publishRelease("0.9.0+build.7");
 		p.buildFile(remoteBlock(p));
 
-		p.runner("compileJava").build();
-		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+		BuildResult result = p.runner("compileJava", "--info").build();
+		assertTrue(result.getOutput().contains("newest mappings release is 1.0.0+build.3"), result.getOutput());
+		assertFalse(Files.exists(p.dir.resolve("yt-loom.lock")));
 	}
 
 	@Test
@@ -74,7 +75,6 @@ class PluginFunctionalTest {
 
 		BuildResult result = p.runner("compileJava").build();
 		assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
-		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
 	}
 
 	@Test
@@ -89,20 +89,6 @@ class PluginFunctionalTest {
 	}
 
 	@Test
-	void offlineWithLock() throws Exception {
-		FunctionalProject p = FunctionalProject.create("offline");
-		p.publishRelease("1.0.0+build.3");
-		// Without the version listing a lookup of the latest build fails, so this proves the lock spares it.
-		Files.delete(p.maven.resolve("com/github/Crafter-Y/yt-re/yt-mappings/maven-metadata.xml"));
-		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.3\n");
-		p.buildFile(remoteBlock(p));
-
-		p.runner("compileJava").build();
-		BuildResult offline = p.runner("compileJava", "--offline", "--rerun-tasks").build();
-		assertEquals(TaskOutcome.SUCCESS, offline.task(":compileJava").getOutcome());
-	}
-
-	@Test
 	void missingApkFailsConfiguration() throws Exception {
 		FunctionalProject p = FunctionalProject.create("missing-apk");
 		p.writeRelease("1.0.0+build.3", "");
@@ -114,29 +100,26 @@ class PluginFunctionalTest {
 	}
 
 	@Test
-	void refreshMappingsUpdatesLockEvenWhenItsBuildIsGone() throws Exception {
+	void refreshMappingsReportsTheNewestRelease() {
 		FunctionalProject p = FunctionalProject.create("refresh");
-		p.publishRelease("1.0.0+build.3");
-		// The locked build was deleted from the repository; setup must not fetch it when refreshMappings is asked for.
-		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=1.0.0+build.2\n");
+		p.publishRelease("1.0.0+build.2");
 		p.buildFile(remoteBlock(p));
+		p.runner("compileJava").build();
 
-		p.runner("refreshMappings").build();
-		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+		p.publishRelease("1.0.0+build.3");
+		BuildResult result = p.runner("refreshMappings").build();
+		assertTrue(result.getOutput().contains("Newest mappings release: 1.0.0+build.3"), result.getOutput());
 	}
 
 	@Test
-	void lockOfAnotherVersionIsReResolved() throws Exception {
-		FunctionalProject p = FunctionalProject.create("stale-lock");
+	void refreshMappingsOfAPinnedBuildDoesNothing() {
+		FunctionalProject p = FunctionalProject.create("refresh-pinned");
+		p.publishRelease("1.0.0+build.2");
 		p.publishRelease("1.0.0+build.3");
-		p.publishRelease("0.9.0+build.7");
-		// Left over from when the project compiled against 0.9.0.
-		Files.writeString(p.dir.resolve("yt-loom.lock"), "mappings=0.9.0+build.7\n");
-		p.buildFile(remoteBlock(p));
+		p.buildFile(remoteBlock(p) + "\n\tmappings = '1.0.0+build.2'");
 
-		BuildResult result = p.runner("compileJava").build();
-		assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava").getOutcome());
-		assertTrue(Files.readString(p.dir.resolve("yt-loom.lock")).contains("mappings=1.0.0+build.3"));
+		BuildResult result = p.runner("refreshMappings").build();
+		assertTrue(result.getOutput().contains("pinned to 1.0.0+build.2; nothing to refresh"), result.getOutput());
 	}
 
 	@Test

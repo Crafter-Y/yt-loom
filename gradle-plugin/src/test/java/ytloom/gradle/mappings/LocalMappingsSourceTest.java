@@ -18,18 +18,16 @@ class LocalMappingsSourceTest {
 	@Test
 	void fetchesFromCheckoutLayout() {
 		FixtureRelease.copyTo(tmp.resolve("build/release-assets"));
-		ReleaseFiles files = new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), List.of("1.0.0", "0.9.0"));
-		assertTrue(Files.isRegularFile(files.merged()), files.merged().toString());
-		assertTrue(Files.isRegularFile(files.named()), files.named().toString());
+		ReleaseFiles files = new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), "1.0.0", List.of("1.0.0", "0.9.0"));
+		assertEquals("yt-mappings-1.0.0+build.3-named-1.0.0.tiny.gz", files.named().getFileName().toString());
 		assertEquals(Set.of("1.0.0", "0.9.0"), files.intermediaryByVersion().keySet());
 		files.intermediaryByVersion().values().forEach(p -> assertTrue(Files.isRegularFile(p), p.toString()));
-		assertEquals("1.0.0", files.metadata().compileVersion());
 	}
 
 	@Test
 	void fetchesFromAssetsFolder() {
 		FixtureRelease.copyTo(tmp.resolve("assets"));
-		ReleaseFiles files = new LocalMappingsSource(tmp.resolve("assets")).fetch(MappingsBuild.parse(FixtureRelease.BUILD), List.of("1.0.0"));
+		ReleaseFiles files = new LocalMappingsSource(tmp.resolve("assets")).fetch(MappingsBuild.parse(FixtureRelease.BUILD), "1.0.0", List.of("1.0.0"));
 		assertEquals(Set.of("1.0.0"), files.intermediaryByVersion().keySet());
 	}
 
@@ -37,7 +35,7 @@ class LocalMappingsSourceTest {
 	void versionWithoutSnapshotFailsListingAvailable() {
 		FixtureRelease.copyTo(tmp.resolve("build/release-assets"));
 		GradleException e = assertThrows(GradleException.class, () ->
-				new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), List.of("1.0.0", "20.40.1")));
+				new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), "1.0.0", List.of("1.0.0", "20.40.1")));
 		assertTrue(e.getMessage().contains("20.40.1"), e.getMessage());
 		assertTrue(e.getMessage().contains("0.9.0, 1.0.0"), e.getMessage());
 	}
@@ -45,7 +43,7 @@ class LocalMappingsSourceTest {
 	@Test
 	void missingAssetsTellsToBuildThem() {
 		GradleException e = assertThrows(GradleException.class, () ->
-				new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), List.of("1.0.0")));
+				new LocalMappingsSource(tmp).fetch(MappingsBuild.parse(FixtureRelease.BUILD), "1.0.0", List.of("1.0.0")));
 		assertTrue(e.getMessage().contains("Run ./gradlew buildReleaseAssets in " + tmp), e.getMessage());
 	}
 

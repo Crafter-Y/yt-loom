@@ -6,10 +6,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 /** Release assets in a local folder: a yt-re checkout (uses {@code build/release-assets}) or the assets folder itself. */
@@ -45,20 +42,13 @@ public final class LocalMappingsSource implements MappingsSource {
 	}
 
 	@Override
-	public ReleaseFiles fetch(MappingsBuild build, Collection<String> versions) {
-		Path assets = assetsDir();
-		Path json = assets.resolve(MappingsSource.metadataName(build));
-		if (!Files.isRegularFile(json)) throw missingAssets("missing " + json);
-		ReleaseMetadata metadata = ReleaseMetadata.read(json);
-		MappingsSource.checkVersions(metadata, versions);
+	public ReleaseMetadata metadata(MappingsBuild build) {
+		return ReleaseMetadata.read(require(assetsDir().resolve(MappingsSource.metadataName(build))));
+	}
 
-		Path merged = require(assets.resolve(MappingsSource.mergedName(build)));
-		Path named = require(assets.resolve(MappingsSource.namedName(build)));
-		Map<String, Path> intermediaries = new LinkedHashMap<>();
-		for (String version : versions) {
-			intermediaries.put(version, require(assets.resolve(MappingsSource.intermediaryName(version))));
-		}
-		return new ReleaseFiles(metadata, merged, named, Map.copyOf(intermediaries));
+	@Override
+	public Path asset(MappingsBuild build, String classifier) {
+		return require(assetsDir().resolve(MappingsSource.assetName(build, classifier)));
 	}
 
 	private Path require(Path file) {

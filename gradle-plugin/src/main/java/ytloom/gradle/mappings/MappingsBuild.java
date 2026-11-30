@@ -19,7 +19,7 @@ public record MappingsBuild(String version, String build) {
 	public static MappingsBuild parse(String text) {
 		Matcher m = text == null ? null : FORMAT.matcher(text);
 		if (m == null || !m.matches()) {
-			throw new IllegalArgumentException("Not a mappings build <version>+build.<N> (e.g. 20.21.37+build.12): " + text);
+			throw new IllegalArgumentException("Not a mappings build <version>+build.<N> (e.g. 20.40.45+build.1): " + text);
 		}
 		return new MappingsBuild(m.group(1), m.group(2));
 	}
