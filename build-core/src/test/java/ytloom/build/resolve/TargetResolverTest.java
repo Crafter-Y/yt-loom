@@ -363,6 +363,14 @@ class TargetResolverTest {
 		assertTrue(e.getMessage().contains("9.9.9"), e.getMessage());
 	}
 
+	@Test
+	void malformedVersionFailsBeforeAnythingIsResolved() {
+		MixinDecl m = mixin("@Mixin(value = Player.class, versions = \"1.x..\")", TARGET_CTOR
+				+ "@Inject(method = \"nop\", at = @At(\"HEAD\"), versions = \"..\") void onNop(CallbackInfo ci) {}");
+		String message = assertThrows(LoomBuildException.class, () -> TargetResolver.checkVersionSyntax(List.of(m))).getMessage();
+		assertTrue(message.contains("@Mixin(versions) names 1.x..") && message.contains("@Inject(versions) names .."), message);
+	}
+
 	private static String effectiveVersionsProblems(MixinDecl m) {
 		Problems problems = new Problems();
 		TargetResolver.effectiveVersions(m, m.injects().get(0), CONFIGURED, problems);

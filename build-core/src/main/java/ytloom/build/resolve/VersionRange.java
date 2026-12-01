@@ -22,13 +22,7 @@ public record VersionRange(int[] lower, int[] upper) {
 
 	public static boolean matches(List<String> entries, String version) {
 		if (entries.isEmpty()) return true;
-		for (String entry : entries) {
-			try {
-				if (parse(entry).contains(version)) return true;
-			} catch (IllegalArgumentException e) {
-			}
-		}
-		return false;
+		return entries.stream().anyMatch(entry -> parse(entry).contains(version));
 	}
 
 	private static int[] parts(String version) {

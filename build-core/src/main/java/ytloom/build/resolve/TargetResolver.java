@@ -39,19 +39,34 @@ public final class TargetResolver {
 		return configured.stream().filter(v -> applies(mixin, inject, v)).toList();
 	}
 
+	public static void checkVersionSyntax(List<MixinDecl> mixins) {
+		Problems problems = new Problems();
+		for (MixinDecl mixin : mixins) {
+			checkSyntax(binary(mixin.className()) + ": @Mixin(versions)", mixin.versions(), problems);
+			for (InjectorDecl inject : mixin.injects()) {
+				checkSyntax(binary(mixin.className()) + "." + inject.handlerName() + ": @Inject(versions)", inject.versions(), problems);
+			}
+		}
+		problems.throwIfAny();
+	}
+
+	private static void checkSyntax(String where, List<String> entries, Problems problems) {
+		for (String entry : entries) {
+			try {
+				VersionRange.parse(entry);
+			} catch (IllegalArgumentException e) {
+				problems.add(where + " names " + entry + ", which is neither a version nor a range like 20.26.46..");
+			}
+		}
+	}
+
 	public static boolean applies(MixinDecl mixin, InjectorDecl inject, String version) {
 		return VersionRange.matches(mixin.versions(), version) && VersionRange.matches(inject.versions(), version);
 	}
 
 	private static void checkVersions(String where, List<String> entries, List<String> configured, Problems problems) {
 		for (String entry : entries) {
-			VersionRange range;
-			try {
-				range = VersionRange.parse(entry);
-			} catch (IllegalArgumentException e) {
-				problems.add(where + " names " + entry + ", which is neither a version nor a range like 20.26.46..");
-				continue;
-			}
+			VersionRange range = VersionRange.parse(entry);
 			if (configured.stream().anyMatch(range::contains)) continue;
 			problems.add(where + " names " + entry + (entry.contains("..") ? ", which contains no configured version ("
 					: ", which is not a configured version (") + String.join(", ", configured) + ")");

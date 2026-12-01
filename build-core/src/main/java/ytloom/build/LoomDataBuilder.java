@@ -84,6 +84,7 @@ public final class LoomDataBuilder {
 		this.input = input;
 		this.prefix = input.prefix();
 		this.model = ModelReader.read(input.classRoots());
+		TargetResolver.checkVersionSyntax(model.mixins());
 		model.mixins().forEach(m -> mixinsByName.put(m.className(), m));
 	}
 
