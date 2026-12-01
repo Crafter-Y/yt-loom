@@ -121,20 +121,21 @@ public final class TargetResolver {
 		boolean isStatic = (target.access() & Opcodes.ACC_STATIC) != 0;
 		String targetName = binary(namedOwner) + "." + methodName(inject.method());
 		SiteResolver sites = new SiteResolver(where, version, mappings, apk, problems);
-		Optional<AtEntry> at = sites.official(inject);
-		if (at.isEmpty()) return Optional.empty();
-		Optional<List<Integer>> matches = sites.sites(at.get(), inject.at(), target, targetName);
+		Optional<SiteResolver.ResolvedAt> resolvedAt = sites.official(inject);
+		if (resolvedAt.isEmpty()) return Optional.empty();
+		AtEntry at = resolvedAt.get().entry();
+		Optional<List<Integer>> matches = sites.sites(at, inject.at(), target, targetName);
 		if (matches.isEmpty()) return Optional.empty();
-		SiteCall site = sites.siteCall(target, matches.get());
+		SiteCall site = sites.siteCall(resolvedAt.get().named(), target, matches.get());
 		HandlerCheck handler = new HandlerCheck(inject, where, targetName, version, problems);
-		if (!handler.check(namedDesc, at.get(), site)) return Optional.empty();
-		if (at.get().point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.INJECT
+		if (!handler.check(namedDesc, at, site)) return Optional.empty();
+		if (at.point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.INJECT
 				&& !sites.sameConstructor(target, matches.get())) {
 			problems.add(where + ": the object made at the selected NEW in " + targetName + " in " + version
 					+ " is copied or replaced before its constructor runs, or the sites call different constructors; yt-loom cannot follow that");
 			return Optional.empty();
 		}
-		if (inject.kind() == InjectorKind.MODIFY_EXPRESSION_VALUE && at.get().point() == AtEntry.Point.CONSTANT
+		if (inject.kind() == InjectorKind.MODIFY_EXPRESSION_VALUE && at.point() == AtEntry.Point.CONSTANT
 				&& !handler.checkConstants(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow(), matches.get())) {
 			return Optional.empty();
 		}
@@ -150,7 +151,7 @@ public final class TargetResolver {
 		}
 		return Optional.of(new ResolvedInject(mixin.className(), inject.handlerName(), inject.handlerDesc(), namedOwner,
 				methodName(inject.method()), namedDesc, officialOwner, target.name(), target.desc(), isStatic, inject.cancellable(),
-				ctor.get(), inject.kind(), at.get(), staticHandler, sites.candidateCount(at.get(), target), site, inject.argIndex(), shareNames(inject)));
+				ctor.get(), inject.kind(), at, staticHandler, sites.candidateCount(at, target), site, inject.argIndex(), shareNames(inject)));
 	}
 
 	private static Optional<ResolvedInject> resolveAdd(MixinDecl mixin, InjectorDecl inject, String namedOwner, boolean multiTarget,
