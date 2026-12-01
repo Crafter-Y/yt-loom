@@ -22,6 +22,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class HeadBlock {
+	private static final List<Opcode> CANCEL_CHECK = List.of(Opcode.MOVE_RESULT_OBJECT, Opcode.INVOKE_VIRTUAL_RANGE,
+			Opcode.MOVE_RESULT, Opcode.IF_EQZ);
+
 	final MethodReference bridge;
 	final boolean cancellable;
 	final String callbackType;
@@ -68,13 +71,24 @@ final class HeadBlock {
 				i++;
 				continue;
 			}
+			checkCancelCheck(instructions, i + 1);
 			String callback = ((MethodReference) ((ReferenceInstruction) instructions.get(i + 2)).getReference()).getDefiningClass();
-			int j = i + 5;
+			int j = i + 1 + CANCEL_CHECK.size();
 			while (j < instructions.size() && !SiteMatcher.isReturn(instructions.get(j).getOpcode())) j++;
 			blocks.add(new HeadBlock(bridge, true, callback));
 			i = j + 1;
 		}
 		return i;
+	}
+
+	private static void checkCancelCheck(List<? extends Instruction> instructions, int from) {
+		for (int k = 0; k < CANCEL_CHECK.size(); k++) {
+			Opcode found = from + k < instructions.size() ? instructions.get(from + k).getOpcode() : null;
+			if (found != CANCEL_CHECK.get(k)) {
+				throw new IllegalStateException("A yt-loom head block was changed: expected " + CANCEL_CHECK.get(k) + " at "
+						+ (from + k) + ", found " + found);
+			}
+		}
 	}
 
 	private static boolean isBridgeCall(Instruction instruction) {
