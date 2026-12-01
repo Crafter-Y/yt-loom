@@ -2,6 +2,11 @@ name: Publish
 
 on:
   workflow_dispatch:
+    inputs:
+      javadoc-only:
+        description: Only deploy the api javadoc, publish no packages
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,9 +24,14 @@ jobs:
           java-version: '21'
 
       - name: Build and publish
+        if: ${{ !inputs.javadoc-only }}
         run: ./gradlew build publish :api:javadoc
         env:
           GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+
+      - name: Build javadoc
+        if: ${{ inputs.javadoc-only }}
+        run: ./gradlew :api:javadoc
 
       - uses: actions/upload-pages-artifact@v3
         with:
