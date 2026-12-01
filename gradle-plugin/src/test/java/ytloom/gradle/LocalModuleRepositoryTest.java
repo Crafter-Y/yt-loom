@@ -3,11 +3,10 @@ package ytloom.gradle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.Closeable;
+import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,25 +36,30 @@ class LocalModuleRepositoryTest {
 	}
 
 	@Test
-	void losingAnInstallRaceToAnOpenJarSucceeds() throws Exception {
+	void losingAPlaceRaceToAnOpenGoodFileSucceeds() throws Exception {
+		Path target = Files.write(tmp.resolve("module.jar"), new byte[]{1, 2, 3});
+		Path tmpFile = Files.write(tmp.resolve("module.jar.tmp"), new byte[]{1, 2, 3});
+		try (RandomAccessFile held = new RandomAccessFile(target.toFile(), "r")) {
+			LocalModuleRepository.placeUnlessPresent(tmpFile, target, Files::isRegularFile);
+		}
+		assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(target));
+	}
+
+	@Test
+	void losingAPlaceRaceToABadFileFails() throws Exception {
+		Path target = Files.write(tmp.resolve("module.jar"), new byte[]{9});
+		Path tmpFile = Files.write(tmp.resolve("module.jar.tmp"), new byte[]{1, 2, 3});
+		assertThrows(IOException.class, () -> LocalModuleRepository.placeUnlessPresent(tmpFile, target, existing -> false));
+	}
+
+	@Test
+	void reinstallingLeavesNoTempFiles() throws Exception {
 		Path jar = Files.write(tmp.resolve("named.jar"), new byte[]{1, 2, 3});
 		Path repo = tmp.resolve("repo");
-		AtomicReference<Closeable> held = new AtomicReference<>();
-		LocalModuleRepository racing = new LocalModuleRepository(repo, () -> {
-			new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
-			try {
-				held.set(new RandomAccessFile(repo.resolve("yt-loom/youtube-named/1.0.0+abc/youtube-named-1.0.0+abc.jar").toFile(), "r"));
-			} catch (Exception e) {
-				throw new AssertionError(e);
-			}
-		});
-		try {
-			assertEquals("yt-loom:youtube-named:1.0.0+abc", racing.install(jar, "1.0.0", "abc"));
-		} finally {
-			if (held.get() != null) held.get().close();
-		}
+		new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
+		new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
 		try (var files = Files.list(repo.resolve("yt-loom/youtube-named/1.0.0+abc"))) {
-			assertEquals(2, files.count(), "only the jar and the pom; no temp files left");
+			assertEquals(2, files.count(), "only the jar and the pom");
 		}
 	}
 }

@@ -11,15 +11,9 @@ public final class LocalModuleRepository {
 	public static final String NAMED_MODULE = "youtube-named";
 
 	private final Path repoRoot;
-	private final Runnable beforeMove;
 
 	public LocalModuleRepository(Path repoRoot) {
-		this(repoRoot, () -> { });
-	}
-
-	LocalModuleRepository(Path repoRoot, Runnable beforeMove) {
 		this.repoRoot = repoRoot;
-		this.beforeMove = beforeMove;
 	}
 
 	public Path root() {
@@ -63,7 +57,7 @@ public final class LocalModuleRepository {
 		return group + ":" + name + ":" + moduleVersion;
 	}
 
-	private void placeJar(Path jar, Path dir, String fileName) throws IOException {
+	private static void placeJar(Path jar, Path dir, String fileName) throws IOException {
 		Path target = dir.resolve(fileName);
 		long size = Files.size(jar);
 		if (sameSize(target, size)) return;
@@ -71,7 +65,6 @@ public final class LocalModuleRepository {
 		Path tmp = Files.createTempFile(dir, fileName, ".tmp");
 		try {
 			Files.copy(jar, tmp, StandardCopyOption.REPLACE_EXISTING);
-			beforeMove.run();
 			placeUnlessPresent(tmp, target, existing -> sameSize(existing, size));
 		} finally {
 			Files.deleteIfExists(tmp);
@@ -82,11 +75,11 @@ public final class LocalModuleRepository {
 		return Files.isRegularFile(file) && Files.size(file) == size;
 	}
 
-	private interface Check {
+	interface Check {
 		boolean test(Path path) throws IOException;
 	}
 
-	private static void placeUnlessPresent(Path tmp, Path target, Check good) throws IOException {
+	static void placeUnlessPresent(Path tmp, Path target, Check good) throws IOException {
 		try {
 			Files.move(tmp, target);
 		} catch (IOException e) {
