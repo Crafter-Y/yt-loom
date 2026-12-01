@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Puts a named YouTube jar on the compile classpath (docs/01) and registers the bundle tasks (docs/02, docs/03). */
 public class YtLoomPlugin implements Plugin<Project> {
 	@Override
 	public void apply(Project project) {
@@ -29,8 +28,6 @@ public class YtLoomPlugin implements Plugin<Project> {
 		YtLoomExtension extension = project.getExtensions().create("ytLoom", YtLoomExtension.class);
 		extension.getApkDir().convention(project.getLayout().getProjectDirectory());
 		extension.getPatchOutputDir().convention(extension.getApkDir());
-		// Resource transforms run inside the patchers, which load Java 17 class files at most; extension code runs on
-		// Android, which lacks newer JDK APIs.
 		project.getTasks().named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class,
 				task -> task.getOptions().getRelease().convention(17));
 		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
@@ -117,10 +114,6 @@ public class YtLoomPlugin implements Plugin<Project> {
 		});
 	}
 
-	/**
-	 * Where the patcher CLIs are kept: {@code <gradleUserHome>/yt-loom/patchers}, outside Gradle's caches, since Morphe
-	 * keeps its default keystore next to its jar.
-	 */
 	static Path patchersDir(Project project) {
 		return project.getGradle().getGradleUserHomeDir().toPath().resolve("yt-loom").resolve("patchers");
 	}
@@ -147,7 +140,6 @@ public class YtLoomPlugin implements Plugin<Project> {
 		});
 	}
 
-	/** yt-loom's global cache, shared by every project of the user: {@code <gradleUserHome>/caches/yt-loom}. */
 	static Path cacheRoot(Project project) {
 		return project.getGradle().getGradleUserHomeDir().toPath().resolve("caches").resolve("yt-loom");
 	}

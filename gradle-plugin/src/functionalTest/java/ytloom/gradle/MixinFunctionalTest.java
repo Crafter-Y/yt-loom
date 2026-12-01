@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Mixin projects against the two-version fixture world (1.0.0 = compile version, 1.1.0). */
 class MixinFunctionalTest {
 	static final FixtureWorld WORLD = FixtureWorld.create(
 			Path.of(System.getProperty("functionalTest.dir", "build/functional")).resolve("fixture-world"));
@@ -45,7 +44,6 @@ class MixinFunctionalTest {
 
 	@Test
 	void generatesRevancedBundle() throws Exception {
-		// Also shows that a project without src/main/res needs no aapt2: the fake SDK has no build-tools.
 		FunctionalProject p = project("rvp", "");
 		BuildResult result = p.runner("generateRevancedPatch").build();
 		assertEquals(TaskOutcome.SUCCESS, result.task(":generateRevancedPatch").getOutcome());

@@ -21,12 +21,6 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * A throwaway consumer project for TestKit: fixture APKs for 1.0.0 (class {@code a} with private {@code a()V}, named
- * {@code com.example.Player.play}) and 0.9.0, a release layout {@code releases/<build>/<assets>}, and a fake SDK.
- *
- * <p>Projects live under the build directory, not a JUnit temp dir: Gradle daemons keep files open on Windows.
- */
 final class FunctionalProject {
 	final Path dir;
 	final Path apkDir;
@@ -75,7 +69,6 @@ final class FunctionalProject {
 		}
 	}
 
-	/** Writes {@code releases/<build>/} with the assets of a release for 1.0.0 and 0.9.0; returns that folder. */
 	Path writeRelease(String build, String extraNamedLines) {
 		Map<String, String> snapshots = Map.of(
 				"1.0.0", "v1\tofficial\tintermediary\nCLASS\ta\tClass_1\nMETHOD\ta\t()V\ta\tmethod_1\n",
@@ -92,7 +85,6 @@ final class FunctionalProject {
 		return ReleaseAssets.write(releases.resolve(build), build, md5s, tiny);
 	}
 
-	/** Writes the release like {@link #writeRelease} and publishes it to the Maven repository {@code maven/}. */
 	void publishRelease(String build) {
 		MavenLayout.publish(writeRelease(build, ""), maven, build);
 	}

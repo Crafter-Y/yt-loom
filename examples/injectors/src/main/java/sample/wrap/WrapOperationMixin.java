@@ -8,7 +8,6 @@ import ytloom.api.Mixin;
 import ytloom.api.Operation;
 import ytloom.api.WrapOperation;
 
-/** @WrapOperation around a call; original.call(receiver, arguments…) makes it. */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class WrapOperationMixin {
 	@WrapOperation(method = "buildProtoRequestUri", at = @At(value = "INVOKE", target = "Landroid/net/Uri;buildUpon()Landroid/net/Uri$Builder;"))

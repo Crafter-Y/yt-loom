@@ -15,7 +15,6 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Reads class files from folders and jars. */
 public final class ClassFiles {
 	private ClassFiles() {
 	}
@@ -24,7 +23,6 @@ public final class ClassFiles {
 		void accept(byte[] bytes) throws IOException;
 	}
 
-	/** Visits every {@code .class} under a folder or in a jar, in a stable order. A missing root has no classes. */
 	public static void forEach(Path root, ClassConsumer consumer) {
 		try {
 			if (Files.isDirectory(root)) {
@@ -49,12 +47,10 @@ public final class ClassFiles {
 		}
 	}
 
-	/** Internal name → class file of every class in {@code roots}; the first root that has a class wins. */
 	public static Map<String, byte[]> read(List<Path> roots) {
 		return read(roots, name -> true);
 	}
 
-	/** Like {@link #read(List)}, keeping only the classes whose internal name passes {@code filter}. */
 	public static Map<String, byte[]> read(List<Path> roots, Predicate<String> filter) {
 		Map<String, byte[]> classes = new TreeMap<>();
 		for (Path root : roots) {

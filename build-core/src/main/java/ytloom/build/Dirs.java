@@ -7,12 +7,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Folder helpers. */
 public final class Dirs {
 	private Dirs() {
 	}
 
-	/** Deletes {@code path} and everything below it; a missing path is fine. */
 	public static void deleteRecursively(Path path) throws IOException {
 		if (!Files.exists(path)) return;
 		List<Path> all;

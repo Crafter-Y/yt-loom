@@ -21,19 +21,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/**
- * Routes calls and method references from our (official-name) classes to non-public APK methods through public static
- * accessors that the core patch adds to the declaring class ({@link AccessorNames}). The methods themselves stay
- * non-public: widening a private method breaks YouTube's own {@code invoke-direct} calls to it, and widening any
- * method can make an unrelated method of a subclass override it.
- *
- * <p>Constructors and {@code super} calls to non-private methods are left to the access list, which widens them.
- */
 public final class AccessorRewriter {
 	private AccessorRewriter() {
 	}
 
-	/** @param calls the methods that need an accessor, as {@link AccessEntry.Kind#CALL} entries */
 	public record Result(Map<String, byte[]> classes, List<AccessEntry> calls) {
 	}
 
@@ -93,7 +84,6 @@ public final class AccessorRewriter {
 		}
 	}
 
-	/** The accessor for this call, or null when the call needs none (public, not in the APK, or widened instead). */
 	private static Target target(boolean special, String owner, String name, String desc, ApkIndex apk) {
 		if (owner.startsWith("[") || name.startsWith("<")) return null;
 		Resolution r = apk.resolveMethod(owner, name, desc);
@@ -102,7 +92,7 @@ public final class AccessorRewriter {
 		int access = member.access();
 		if ((access & Opcodes.ACC_PUBLIC) != 0) return null;
 		boolean isPrivate = (access & Opcodes.ACC_PRIVATE) != 0;
-		if (special && !isPrivate) return null; // super call: keeps its meaning only as invoke-super; widened instead
+		if (special && !isPrivate) return null;
 		boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
 		String declaring = member.owner();
 		String accessorDesc = isStatic ? member.desc() : "(L" + declaring + ";" + member.desc().substring(1);

@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Stand-ins for mid-method bridges: record what they get, as {@code (name, values…)}. */
 public final class SiteBridges {
 	public static final String TYPE = "Lytloom/runtime/dex/SiteBridges;";
 

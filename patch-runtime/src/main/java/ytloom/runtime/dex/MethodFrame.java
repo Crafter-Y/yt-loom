@@ -24,18 +24,14 @@ import ytloom.runtime.LoomPatchException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A method opened for editing: {@code [body][shares][scratch][preserved parameters]}, the body working on parameter copies. */
 public final class MethodFrame {
-	/** Ends the frame header {@code [head blocks][parameter copies][const/16 <first scratch>, MARKER]}. */
 	public static final int MARKER = 0x4c4d;
-	/** Starts the key a share's {@code const-string} names: {@code [const-string key][new-instance LocalRef][<init>]} per share. */
 	public static final String SHARE_PREFIX = "$loom$share$";
 
 	private final Method method;
 	private final int params;
 	private final List<HeadBlock> blocks = new ArrayList<>();
 	private MutableMethodImplementation code;
-	/** First register after the body (the first share, else the first scratch), or -1 without a frame. */
 	private int body = -1;
 	private final List<String> shares = new ArrayList<>();
 	private int[] passed = new int[0];
@@ -61,7 +57,6 @@ public final class MethodFrame {
 		return code;
 	}
 
-	/** Index of the first instruction after the frame header. */
 	public int bodyStart() {
 		return body < 0 ? 0 : copyCount() + 1 + 3 * shares.size();
 	}
@@ -70,14 +65,12 @@ public final class MethodFrame {
 		return code.getRegisterCount() - params;
 	}
 
-	/** Creates or grows the frame; returns the first of {@code registers} scratch registers right below the parameters. */
 	public int scratchBelowParams(int registers) {
 		if (body < 0) create(Math.max(registers, 1));
 		else if (scratch() < registers) grow(registers - scratch());
 		return paramStart() - registers;
 	}
 
-	/** The register holding the {@code LocalRef} of {@code key} for the current call; created in the header when new. */
 	public int share(String key, String localRefType) {
 		scratchBelowParams(1);
 		int index = shares.indexOf(key);
@@ -93,7 +86,6 @@ public final class MethodFrame {
 		return register;
 	}
 
-	/** Share registers the next bridge calls pass on, right before the parameters. */
 	public void passShares(int[] registers) {
 		passed = registers.clone();
 	}
@@ -143,12 +135,10 @@ public final class MethodFrame {
 		}
 	}
 
-	/** One copy per parameter, plus {@code this}. */
 	private int copyCount() {
 		return (isStatic(method) ? 0 : 1) + method.getParameterTypes().size();
 	}
 
-	/** The first scratch register of an existing frame at index 0, or -1. */
 	private int detect() {
 		int copies = copyCount();
 		List<BuilderInstruction> insns = code.getInstructions();
@@ -190,7 +180,6 @@ public final class MethodFrame {
 		for (int i = 0; i < header.size(); i++) code.addInstruction(i, header.get(i));
 	}
 
-	/** Adds {@code by} scratch registers; everything from the scratch up moves, the marker and the shares stay. */
 	private void grow(int by) {
 		int markerIndex = copyCount();
 		int from = body + shares.size();
@@ -213,7 +202,6 @@ public final class MethodFrame {
 		return (method.getAccessFlags() & 0x0008) != 0;
 	}
 
-	/** Registers the parameters take, including {@code this}. */
 	static int parameterRegisters(Method method) {
 		int count = isStatic(method) ? 0 : 1;
 		for (CharSequence type : method.getParameterTypes()) count += SiteEdits.width(type.toString());

@@ -7,7 +7,6 @@ import ytloom.api.At;
 import ytloom.api.Mixin;
 import ytloom.api.ModifyArgs;
 
-/** @ModifyArgs gets all arguments of a call at once and may set any of them. */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class ModifyArgsMixin {
 	@ModifyArgs(method = "buildProtoRequestUri", at = @At(value = "INVOKE",

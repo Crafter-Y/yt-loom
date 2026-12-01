@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-/** Injectors built from source, applied to the fixture APK by the patch runtime, run on the JVM (official names: Player = a). */
 class InjectorEndToEndTest {
 	static String mixin(String body) {
 		return "package t;\nimport ytloom.api.*;\nimport com.example.*;\n@Mixin(Player.class)\npublic class M {\n"
@@ -24,7 +23,6 @@ class InjectorEndToEndTest {
 		return Patched.of(LoomDataBuilderTest.input(Map.of("t.M", mixin(body)), List.of()), version);
 	}
 
-	/** A mixin on Video (official b in 1.0.0). */
 	static Patched patchedVideo(String header, String body) throws Exception {
 		String source = "package t;\nimport ytloom.api.*;\nimport com.example.*;\n" + header + "\npublic class M {\n"
 				+ "\tpublic static int calls;\n\tpublic M(Video v) {}\n" + body + "}\n";
@@ -307,7 +305,6 @@ class InjectorEndToEndTest {
 
 	@Test
 	void injectsThatBreakEachOtherFailTheBuild() {
-		// the first replaces the literal 222L, so the second's constant-argument match finds nothing at patch time
 		String body = "\t@ModifyExpressionValue(method = \"render\", at = @At(value = \"CONSTANT\", constant = \"222L\")) long id(long v) { return v; }\n"
 				+ "\t@ModifyArg(method = \"render\", " + FLAG_222 + ", index = 1) boolean def(boolean v) { return v; }\n";
 		LoomBuildInput input = LoomDataBuilderTest.input(Map.of("t.M", mixin(body)), List.of());

@@ -7,7 +7,6 @@ import ytloom.api.CallbackInfo;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
-/** Both patches include this mixin, so it becomes a hidden shared patch that is applied once. */
 @Mixin(AdSignalsPlaybackStateReporter.class)
 public class SharedMixin {
 	public SharedMixin(AdSignalsPlaybackStateReporter target) {

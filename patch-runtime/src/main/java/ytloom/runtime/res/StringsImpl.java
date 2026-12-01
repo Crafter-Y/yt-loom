@@ -6,7 +6,6 @@ import org.w3c.dom.Node;
 import ytloom.api.res.Strings;
 import ytloom.runtime.LoomPatchException;
 
-/** The {@code <string>} entries of one strings.xml; the file is opened on first use and created by {@link #set}. */
 final class StringsImpl implements Strings {
 	private final ResourceContextImpl context;
 	private final String path;
@@ -32,7 +31,6 @@ final class StringsImpl implements Strings {
 		}
 		while (element.getFirstChild() != null) element.removeChild(element.getFirstChild());
 		element.setTextContent(AndroidStrings.escape(value));
-		// aapt2 rejects text with several non-positional format specifiers ("%s and %d") unless it is not a format.
 		if (value.indexOf('%') >= 0) element.setAttribute("formatted", "false");
 	}
 

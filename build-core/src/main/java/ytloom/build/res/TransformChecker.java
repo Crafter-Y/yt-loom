@@ -18,28 +18,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Checks that a {@code @ResourceTransform} is self-contained patch code: it and its nested classes reference only the
- * JDK, the XML APIs, {@code ytloom.api.res} and the classes declaring options, never YouTube classes, mixins or other
- * extension code. Of an option class, the bundle ships only the option fields.
- */
 public final class TransformChecker {
 	private static final List<String> ALLOWED = List.of("java/", "javax/xml/", "org/w3c/dom/", "org/xml/sax/",
 			"ytloom/api/res/");
-	/** Within {@link #ALLOWED} but missing on Android, where the managers run transforms. */
 	private static final List<String> MISSING_ON_ANDROID = List.of("javax/xml/stream/");
-	/** Morphe's patcher refuses bundles with newer class files, since its Android manager cannot load them. */
 	public static final int MAX_JAVA = 17;
 
 	private TransformChecker() {
 	}
 
-	/** @param projectClasses internal name → class file, for the transform and its nested classes */
 	public static void check(String transformClass, Map<String, byte[]> projectClasses, Problems problems) {
 		check(transformClass, projectClasses, Set.of(), problems);
 	}
 
-	/** @param optionClasses classes declaring options, whose option fields a transform may read */
 	public static void check(String transformClass, Map<String, byte[]> projectClasses, Set<String> optionClasses,
 			Problems problems) {
 		byte[] bytes = projectClasses.get(transformClass);
@@ -86,11 +77,6 @@ public final class TransformChecker {
 		}
 	}
 
-	/**
-	 * Every class a class file uses: supertypes, descriptors, owners, constants, annotations. Nesting attributes
-	 * (InnerClasses, NestHost, NestMembers, EnclosingMethod) are skipped: they only say where a class is declared, so
-	 * a transform nested in a mixin is not a use of the mixin.
-	 */
 	private static Set<String> references(byte[] bytes) {
 		Set<String> refs = new TreeSet<>();
 		Remapper collector = new Remapper(Opcodes.ASM9) {
@@ -104,7 +90,6 @@ public final class TransformChecker {
 				return internalName;
 			}
 		};
-		// ClassRemapper only descends into members whose delegate visitor is non-null.
 		ClassVisitor remapper = new ClassRemapper(new ClassVisitor(Opcodes.ASM9) {
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {

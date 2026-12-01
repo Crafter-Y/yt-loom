@@ -9,7 +9,6 @@ import ytloom.api.Inject;
 import ytloom.api.LoomResources;
 import ytloom.api.Mixin;
 
-/** Uses the resources from src/main/res whenever the main activity resumes. */
 @Mixin(MainActivity.class)
 public class ResourceMixin {
 	private final MainActivity activity;

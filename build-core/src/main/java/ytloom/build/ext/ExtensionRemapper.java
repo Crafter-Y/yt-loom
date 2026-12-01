@@ -26,23 +26,10 @@ import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Remaps the extension's classes from named to one version's official names.
- *
- * <p>Only what our classes reference is resolved: classes through the mappings, members by walking the owner's named
- * hierarchy (our classes, then the named jar) up to the first class whose mappings name the member. tiny-remapper
- * propagates names over the whole compile version's hierarchy and fails wherever it changed between versions, also
- * in classes the extension never touches: a class of 20.21.37 implements two interfaces whose methods 20.40.45, which
- * dropped that class, gives one name.
- */
 public final class ExtensionRemapper {
 	private ExtensionRemapper() {
 	}
 
-	/**
-	 * @param namedJar   compile version's named jar, for inheritance
-	 * @param androidJar platform classes; members of platform classes keep their names, so it is not read
-	 */
 	public static Map<String, byte[]> remap(Map<String, byte[]> namedClasses, VersionMappings mappings, Path namedJar, Path androidJar) {
 		try (Hierarchy hierarchy = new Hierarchy(namedClasses, namedJar)) {
 			Remapper remapper = new Remapper(Opcodes.ASM9) {
@@ -57,7 +44,6 @@ public final class ExtensionRemapper {
 					return member(owner, name, descriptor, true);
 				}
 
-				/** A lambda or method reference implements its interface's method: that name must be the version's too. */
 				@Override
 				public String mapInvokeDynamicMethodName(String name, String descriptor, Handle bootstrap, Object... arguments) {
 					if (!isLambdaMetafactory(bootstrap) || arguments.length == 0 || !(arguments[0] instanceof Type sam)) return name;
@@ -94,7 +80,6 @@ public final class ExtensionRemapper {
 		return bootstrap.getOwner().equals("java/lang/invoke/LambdaMetafactory");
 	}
 
-	/** Superclasses and interfaces in named space, read lazily from our classes and the named jar. */
 	private static final class Hierarchy implements AutoCloseable {
 		private final Map<String, byte[]> ours;
 		private final ZipFile jar;
@@ -109,7 +94,6 @@ public final class ExtensionRemapper {
 			}
 		}
 
-		/** {@code cls} first, then its ancestors breadth-first. */
 		List<String> ancestors(String cls) {
 			List<String> order = new ArrayList<>();
 			Deque<String> queue = new ArrayDeque<>(List.of(cls));
@@ -151,7 +135,6 @@ public final class ExtensionRemapper {
 			try {
 				jar.close();
 			} catch (IOException ignored) {
-				// read-only
 			}
 		}
 	}

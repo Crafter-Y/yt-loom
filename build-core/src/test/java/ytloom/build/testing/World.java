@@ -4,7 +4,6 @@ import ytloom.testing.FixtureWorld;
 
 import java.nio.file.Path;
 
-/** The fixture world, generated once per test JVM. */
 public final class World {
 	private static FixtureWorld world;
 

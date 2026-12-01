@@ -99,7 +99,6 @@ class NamedJarCacheTest {
 		try {
 			List<Future<Path>> results = new ArrayList<>();
 			for (int i = 0; i < 2; i++) {
-				// Separate instances, as two Gradle daemons would have.
 				NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"));
 				results.add(pool.submit((Callable<Path>) () -> {
 					barrier.await();
@@ -144,7 +143,6 @@ class NamedJarCacheTest {
 
 	@Test
 	void libraryIntermediatesStayOutOfTheEntry() throws Exception {
-		// yt-re's NamedJar keeps intermediate jars next to its output; a cancelled build must not strand them in the entry.
 		NamedJarCache cache = new NamedJarCache(tmp.resolve("cache"), m -> { }, (apk, mappings, out) -> {
 			Files.createFile(out.resolveSibling("dex2jar-123.jar"));
 			realBuild(apk, mappings, out);

@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/** Checks that project resources only add: no name YouTube already has, no name defined twice, the project prefix. */
 public final class ResourceCheck {
 	private ResourceCheck() {
 	}

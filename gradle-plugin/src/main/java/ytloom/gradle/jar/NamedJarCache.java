@@ -20,13 +20,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-/**
- * Global cache of publicized named jars:
- * {@code <cacheRoot>/<version>/<apkMd5>-<mappingsHash>-p<publicizer format>/youtube-<version>-named.jar}.
- *
- * <p>Several builds (IDE sync and terminal) may fill the same entry at once: each builds into its own temp file next
- * to the target and moves it in atomically; the loser drops its copy. Only the final file name counts as a hit.
- */
 public final class NamedJarCache {
 	private static final long STALE_TEMP_MILLIS = 3600_000L;
 
@@ -34,7 +27,6 @@ public final class NamedJarCache {
 	private final Consumer<String> log;
 	private final Builder builder;
 
-	/** The APK to named jar step; yt-re's library in production, replaceable in tests. */
 	interface Builder {
 		void build(Path apk, Path mergedMappings, Path outputJar) throws IOException;
 	}
@@ -63,8 +55,6 @@ public final class NamedJarCache {
 			Files.createDirectories(entry);
 			deleteStaleTemps(entry);
 			String id = UUID.randomUUID().toString().replace("-", "");
-			// One folder per build: the library keeps its intermediate jars next to its output, and a killed build's
-			// leftovers then go as one stale folder.
 			Path work = Files.createDirectory(entry.resolve(id + ".tmp"));
 			Path raw = work.resolve("raw.jar");
 			Path tmp = work.resolve(fileName);
@@ -84,15 +74,12 @@ public final class NamedJarCache {
 				try {
 					Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
 				} catch (FileAlreadyExistsException e) {
-					// Another build finished first; its jar is identical.
 				} catch (AtomicMoveNotSupportedException e) {
 					try {
 						Files.move(tmp, target);
 					} catch (FileAlreadyExistsException ignored) {
-						// as above
 					}
 				} catch (IOException e) {
-					// Windows reports a lost race as access denied rather than "already exists".
 					if (!Files.isRegularFile(target)) throw e;
 				}
 				return target;
@@ -104,7 +91,6 @@ public final class NamedJarCache {
 		}
 	}
 
-	/** First 16 hex digits of the SHA-256 of the merged mappings file. */
 	public static String mappingsHash(Path mergedMappings) {
 		try (InputStream in = new DigestInputStream(Files.newInputStream(mergedMappings), sha256())) {
 			MessageDigest digest = ((DigestInputStream) in).getMessageDigest();
@@ -131,7 +117,6 @@ public final class NamedJarCache {
 				try {
 					if (now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS) Dirs.deleteRecursively(file);
 				} catch (IOException ignored) {
-					// Held by another process; leave it.
 				}
 			}
 		}

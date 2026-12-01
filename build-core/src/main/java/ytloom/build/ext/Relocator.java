@@ -10,12 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Moves classes by package prefix and rewrites every reference, including strings that name a moved class. */
 public final class Relocator {
 	private Relocator() {
 	}
 
-	/** @param packagePrefixMap old package prefix (with trailing {@code /}) → new one */
 	public static Map<String, byte[]> relocate(Map<String, byte[]> classes, Map<String, String> packagePrefixMap) {
 		List<Map.Entry<String, String>> prefixes = packagePrefixMap.entrySet().stream()
 				.sorted(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getKey().length()).reversed())

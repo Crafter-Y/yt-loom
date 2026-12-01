@@ -37,13 +37,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/** Build pipeline steps 1-6: per-version extension dex and patch data under {@code build/yt-loom/data}. */
 @CacheableTask
 public abstract class BuildLoomDataTask extends DefaultTask {
 	@Classpath
 	public abstract ConfigurableFileCollection getClassesDirs();
 
-	/** Runtime dependencies (jars), shipped relocated in the extension. */
 	@Classpath
 	public abstract ConfigurableFileCollection getRuntimeJars();
 
@@ -61,7 +59,6 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getNamedMappings();
 
-	/** Snapshots and APKs as tracked inputs; {@link #getSnapshots()}/{@link #getApks()} say which version each is. */
 	@InputFiles
 	@PathSensitive(PathSensitivity.NONE)
 	public abstract ConfigurableFileCollection getVersionFiles();
@@ -72,7 +69,6 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Internal
 	public abstract MapProperty<String, File> getApks();
 
-	/** The verified MD5 of each version's APK; keys the resource name cache. */
 	@Input
 	public abstract MapProperty<String, String> getApkMd5s();
 
@@ -92,7 +88,6 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Optional
 	public abstract Property<String> getProjectDescription();
 
-	/** The project's {@code src/main/res}; absent when the project adds no resources. */
 	@InputDirectory
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
@@ -101,17 +96,14 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 	@Input
 	public abstract Property<String> getResourcePrefix();
 
-	/** aapt2 (the SDK's or Google's); set only when {@link #getResDir()} is. */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.NONE)
 	public abstract RegularFileProperty getAapt2();
 
-	/** Resource names per APK MD5, shared across projects. */
 	@Internal
 	public abstract DirectoryProperty getResourceCacheDir();
 
-	/** The warnings found, one per line; {@code reportLoomWarnings} prints them on every build. */
 	@OutputFile
 	public abstract RegularFileProperty getWarningsFile();
 
@@ -138,7 +130,6 @@ public abstract class BuildLoomDataTask extends DefaultTask {
 				getResourceCacheDir().get().getAsFile().toPath());
 		Path warningsFile = getWarningsFile().get().getAsFile().toPath();
 		try {
-			// Cleared first, so a failing build leaves no warnings of an earlier run behind.
 			Files.write(warningsFile, List.of());
 			Files.write(warningsFile, LoomDataBuilder.build(input, out));
 		} catch (IOException e) {

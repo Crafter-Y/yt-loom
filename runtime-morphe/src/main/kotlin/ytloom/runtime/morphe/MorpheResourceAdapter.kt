@@ -4,7 +4,6 @@ import app.morphe.patcher.patch.ResourcePatchContext
 import ytloom.runtime.res.ResourceAdapter
 import java.io.File
 
-/** [ResourceAdapter] on Morphe patcher's [ResourcePatchContext]. */
 class MorpheResourceAdapter(private val context: ResourcePatchContext) : ResourceAdapter {
     override fun file(path: String): File = context[path]
 

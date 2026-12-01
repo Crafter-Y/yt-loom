@@ -12,11 +12,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Optional;
 
-/**
- * Names of one YouTube version V: the compile version's named names (Tiny v2 {@code intermediary named}) joined
- * through intermediary IDs with V's snapshot (Tiny v1 {@code official intermediary}). Entries without a named name
- * use their intermediary ID as named name.
- */
 public final class VersionMappings {
 	private final String version;
 	private final MemoryMappingTree tree;
@@ -42,7 +37,6 @@ public final class VersionMappings {
 		return new VersionMappings(version, tree);
 	}
 
-	/** Writes Tiny v2 {@code official intermediary named} for the named jar; missing names are the intermediary one. */
 	public static void writeMerged(Path namedV2, Path snapshot, Path out) throws IOException {
 		MemoryMappingTree tree = join(namedV2, snapshot);
 		fillMissing(tree, "official");
@@ -52,7 +46,6 @@ public final class VersionMappings {
 		}
 	}
 
-	/** Tree with source {@code intermediary}: the snapshot's official names plus the named names. */
 	private static MemoryMappingTree join(Path namedV2, Path snapshot) throws IOException {
 		MemoryMappingTree tree = new MemoryMappingTree();
 		MappingReader.read(snapshot, new MappingSourceNsSwitch(tree, "intermediary"));
@@ -77,7 +70,6 @@ public final class VersionMappings {
 		return version;
 	}
 
-	/** V's official name of a named class; unmapped (or absent in V) names come back unchanged. */
 	public String toOfficialClass(String namedClass) {
 		MappingTree.ClassMapping cls = tree.getClass(namedClass, named);
 		String name = cls == null ? null : cls.getDstName(official);
@@ -95,32 +87,27 @@ public final class VersionMappings {
 		return Optional.ofNullable(cls == null ? null : cls.getDstName(official));
 	}
 
-	/** Whether the mappings name this class at all (in any version: the compile version's names). */
 	public boolean knowsNamedClass(String namedClass) {
 		return tree.getClass(namedClass, named) != null;
 	}
 
-	/** Named name of V's official method; unmapped → the official name. */
 	public String namedMethodName(String officialOwner, String officialName, String officialDesc) {
 		MappingTree.MethodMapping m = tree.getMethod(officialOwner, officialName, officialDesc, official);
 		String name = m == null ? null : m.getDstName(named);
 		return name != null ? name : officialName;
 	}
 
-	/** Named name of V's official field; unmapped → the official name. */
 	public String namedFieldName(String officialOwner, String officialName, String officialDesc) {
 		MappingTree.FieldMapping f = tree.getField(officialOwner, officialName, officialDesc, official);
 		String name = f == null ? null : f.getDstName(named);
 		return name != null ? name : officialName;
 	}
 
-	/** V's official name of a method declared on {@code namedOwner}, if the mappings have one. */
 	public Optional<String> officialMethodName(String namedOwner, String namedName, String namedDesc) {
 		MappingTree.MethodMapping m = tree.getMethod(namedOwner, namedName, namedDesc, named);
 		return Optional.ofNullable(m == null ? null : m.getDstName(official));
 	}
 
-	/** V's official name of a field declared on {@code namedOwner}, if the mappings have one. */
 	public Optional<String> officialFieldName(String namedOwner, String namedName, String namedDesc) {
 		MappingTree.FieldMapping f = tree.getField(namedOwner, namedName, namedDesc, named);
 		return Optional.ofNullable(f == null ? null : f.getDstName(official));

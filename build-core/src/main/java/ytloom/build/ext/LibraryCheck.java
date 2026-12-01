@@ -20,18 +20,15 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Warns about what the shipped runtime dependencies need but the extension cannot provide. */
 public final class LibraryCheck {
 	private static final int EXAMPLES = 3;
 	private static final String SERVICES = "META-INF/services/";
-	/** Not resources: classes, native code, Kotlin metadata only kotlin-reflect reads. */
 	private static final List<String> NOT_RESOURCES = List.of(".class", ".so", ".kotlin_builtins", ".kotlin_metadata");
 	private static final List<String> LEGAL_FILES = List.of("LICENSE", "NOTICE", "README");
 
 	private LibraryCheck() {
 	}
 
-	/** Problems inside each dependency file: AARs, services, native code, resources and unpackaged classes. */
 	public static List<String> checkFiles(List<Path> runtimeJars) {
 		List<String> warnings = new ArrayList<>();
 		for (Path jar : runtimeJars) {
@@ -56,7 +53,6 @@ public final class LibraryCheck {
 		warnIfAny(warnings, unpackaged, lib + " has classes without a package, which cannot be relocated and may clash with other bundles");
 	}
 
-	/** Classes {@code source} references that {@code exists} does not know, as one warning. */
 	public static List<String> checkMissing(String source, Map<String, byte[]> classes, Predicate<String> exists) {
 		Set<String> missing = new TreeSet<>();
 		classes.values().forEach(bytes -> forEachRef(bytes, name -> {
@@ -68,7 +64,6 @@ public final class LibraryCheck {
 		return warnings;
 	}
 
-	/** Transforms run in the patcher, which has the Kotlin stdlib but none of the project's dependencies. */
 	public static List<String> checkTransforms(Map<String, byte[]> transforms, Set<String> libraryClasses) {
 		List<String> warnings = new ArrayList<>();
 		transforms.forEach((name, bytes) -> {
@@ -82,7 +77,6 @@ public final class LibraryCheck {
 		return warnings;
 	}
 
-	/** Class names of a platform jar; without one (tests), the running JDK's plus all of {@code android/}. */
 	public static Predicate<String> platform(Path androidJar) {
 		if (androidJar == null) {
 			return name -> name.startsWith("android/") || ClassLoader.getSystemResource(name + ".class") != null;
@@ -112,7 +106,6 @@ public final class LibraryCheck {
 		warnings.add(message + ": " + shown + (items.size() > EXAMPLES ? " and " + (items.size() - EXAMPLES) + " more" : ""));
 	}
 
-	/** Entry names of a jar, or file paths relative to a folder. */
 	private static List<String> entries(Path root) {
 		try {
 			if (Files.isDirectory(root)) {

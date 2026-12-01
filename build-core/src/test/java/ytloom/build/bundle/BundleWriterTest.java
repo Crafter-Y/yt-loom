@@ -36,7 +36,6 @@ class BundleWriterTest {
 		return bundle(prefix, Map.of());
 	}
 
-	/** @param transforms internal name → class file, written to the data dir's {@code transforms/} */
 	static Path bundle(ProjectPrefix prefix, Map<String, byte[]> transforms) throws Exception {
 		Path dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/bundle-test")), prefix.id());
 		Path data = dir.resolve("data");
@@ -88,7 +87,6 @@ class BundleWriterTest {
 		assertEquals(contents(bundle(prefix)), contents(bundle(prefix)));
 	}
 
-	/** Every entry but the manifest (its Timestamp differs), with its time and bytes. */
 	static List<String> contents(Path jar) throws Exception {
 		List<String> out = new ArrayList<>();
 		try (JarFile file = new JarFile(jar.toFile())) {

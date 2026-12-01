@@ -25,27 +25,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Sets option fields at the end of their class's static initializer, after its own field initializers (the defaults):
- *
- * <pre>
- * ...original code, each return-void replaced by goto/32 :options
- * :options
- * const-string v(n), "value"          (const / const-wide by type; const/4 0 for null)
- * sput-object v(n), Owner;->field:Ljava/lang/String;
- * return-void
- * </pre>
- *
- * Without a static initializer (d8 may turn constant initializers into static values and drop it), one is created.
- * A static initializer has no parameters, so the two added registers on top are free.
- */
 public final class OptionWriter {
 	private static final int EXTRA = 2;
 
 	private OptionWriter() {
 	}
 
-	/** @param values field → value, in the order to assign */
 	public static Method clinit(ClassDef owner, Map<OptionEntry, Object> values) {
 		Method old = null;
 		for (Method m : owner.getMethods()) {

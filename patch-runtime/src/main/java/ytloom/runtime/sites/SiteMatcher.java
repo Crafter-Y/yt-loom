@@ -18,24 +18,20 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Finds the instructions an {@link AtEntry} selects; the same code runs at build time and at patch time. */
 public final class SiteMatcher {
 	private SiteMatcher() {
 	}
 
-	/** Indices of the matching instructions at or after {@code fromIndex}, in order. */
 	public static List<Integer> match(MethodImplementation code, int fromIndex, AtEntry at) {
 		return select(candidates(code, fromIndex, at), at);
 	}
 
-	/** Every site {@code at} matches before TAIL and the ordinal pick one; the count patch time compares with the build. */
 	public static List<Integer> candidates(MethodImplementation code, int fromIndex, AtEntry at) {
 		List<Instruction> insns = new ArrayList<>();
 		code.getInstructions().forEach(insns::add);
 		return candidates(insns, fromIndex, at);
 	}
 
-	/** The sites of {@code candidates} that TAIL and the ordinal select. */
 	public static List<Integer> select(List<Integer> candidates, AtEntry at) {
 		List<Integer> found = at.point() == AtEntry.Point.TAIL && !candidates.isEmpty() ? List.of(candidates.get(candidates.size() - 1)) : candidates;
 		if (at.ordinal() < 0) return found;
@@ -93,7 +89,6 @@ public final class SiteMatcher {
 		}
 	}
 
-	/** The {@code <init>} call that initialises the object a {@code new-instance} made, or -1 if a copy of it is used first. */
 	public static int constructorCall(List<? extends Instruction> insns, int newIndex) {
 		int register = ((OneRegisterInstruction) insns.get(newIndex)).getRegisterA();
 		for (int i = newIndex + 1; i < insns.size(); i++) {
@@ -108,7 +103,6 @@ public final class SiteMatcher {
 		return -1;
 	}
 
-	/** Whether the return at {@code i} ends a cancel path yt-loom added: only its move-result, check-cast or if-eqz lead back to a callback call. */
 	private static boolean endsCancelPath(List<Instruction> insns, int i) {
 		for (int j = i - 1; j >= 0; j--) {
 			Instruction insn = insns.get(j);
@@ -124,7 +118,6 @@ public final class SiteMatcher {
 		return op == Opcode.RETURN_VOID || op == Opcode.RETURN || op == Opcode.RETURN_WIDE || op == Opcode.RETURN_OBJECT;
 	}
 
-	/** Whether {@code type} is yt-loom's callback type of any bundle; relocation keeps it under {@code <pkg>/api/}. */
 	public static boolean isCallbackType(String type) {
 		return type.endsWith("/api/CallbackInfo;") || type.endsWith("/api/CallbackInfoReturnable;");
 	}
@@ -145,7 +138,6 @@ public final class SiteMatcher {
 				: n.startsWith("SGET") ? AtEntry.GETSTATIC : AtEntry.PUTSTATIC;
 	}
 
-	/** Whether one of the call's argument registers was last set by {@code literal}, looking back to {@code lo}. */
 	private static boolean hasConstantArgument(List<Instruction> insns, int lo, int call, Literal literal) {
 		for (int register : registers(insns.get(call))) {
 			for (int j = call - 1; j >= lo; j--) {

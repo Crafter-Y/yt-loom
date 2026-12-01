@@ -22,14 +22,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Resolves each mixin's inject targets against one version's mappings and APK, and checks the handlers. */
 public final class TargetResolver {
 	private static final Set<String> SUPPORTED_POINTS = Set.of("HEAD", "RETURN", "TAIL", "INVOKE", "FIELD", "NEW", "CONSTANT");
 
 	private TargetResolver() {
 	}
 
-	/** Versions an inject applies to: the mixin's versions (default: all configured), narrowed by the inject's. */
 	public static List<String> effectiveVersions(MixinDecl mixin, InjectorDecl inject, List<String> configured, Problems problems) {
 		checkVersions(binary(mixin.className()) + ": @Mixin(versions)", mixin.versions(), configured, problems);
 		checkVersions(binary(mixin.className()) + "." + inject.handlerName() + ": @Inject(versions)", inject.versions(), configured, problems);
@@ -41,12 +39,10 @@ public final class TargetResolver {
 		return configured.stream().filter(v -> applies(mixin, inject, v)).toList();
 	}
 
-	/** Whether the inject applies to {@code version}: the mixin's and the inject's entries both contain it. */
 	public static boolean applies(MixinDecl mixin, InjectorDecl inject, String version) {
 		return VersionRange.matches(mixin.versions(), version) && VersionRange.matches(inject.versions(), version);
 	}
 
-	/** Each entry must be well formed; an exact version must be configured, a range must contain one. */
 	private static void checkVersions(String where, List<String> entries, List<String> configured, Problems problems) {
 		for (String entry : entries) {
 			VersionRange range;
@@ -62,7 +58,6 @@ public final class TargetResolver {
 		}
 	}
 
-	/** The injects of {@code mixin} that apply to {@code version}, one per target class. */
 	public static List<ResolvedInject> resolve(MixinDecl mixin, String version, VersionMappings mappings, ApkIndex apk,
 			Problems problems) {
 		String mixinName = binary(mixin.className());
@@ -86,7 +81,6 @@ public final class TargetResolver {
 		return resolved;
 	}
 
-	/** The mixin's target classes in compile names; unknown {@code targets} strings are problems. */
 	public static List<String> targets(MixinDecl mixin, String version, VersionMappings mappings, Problems problems) {
 		List<String> targets = new ArrayList<>(mixin.targetClasses());
 		for (String raw : mixin.targetStrings()) {
@@ -159,7 +153,6 @@ public final class TargetResolver {
 				ctor.get(), inject.kind(), at.get(), staticHandler, sites.candidateCount(at.get(), target), site, inject.argIndex(), shareNames(inject)));
 	}
 
-	/** An {@code @Add}: the method must be new on the target; its official name is that of the member it overrides, if any. */
 	private static Optional<ResolvedInject> resolveAdd(MixinDecl mixin, InjectorDecl inject, String namedOwner, boolean multiTarget,
 			String version, VersionMappings mappings, ApkIndex apk, Problems problems) {
 		String where = binary(mixin.className()) + "." + inject.handlerName();
@@ -222,7 +215,6 @@ public final class TargetResolver {
 		return inject.shares().stream().map(ShareDecl::name).toList();
 	}
 
-	/** A share name means one value per target method call, so all its handlers there must agree on its type. */
 	private static void checkShareTypes(MixinDecl mixin, String mixinName, Problems problems) {
 		Map<String, String> types = new HashMap<>();
 		for (InjectorDecl inject : mixin.injects()) {
@@ -238,7 +230,6 @@ public final class TargetResolver {
 		}
 	}
 
-	/** A method's named name; an override without its own mapping is named like the method it overrides, as in the named jar. */
 	static String namedMethodName(String owner, MemberInfo m, VersionMappings mappings, ApkIndex apk) {
 		String own = mappings.namedMethodName(owner, m.name(), m.desc());
 		if (!own.equals(m.name())) return own;
@@ -252,13 +243,11 @@ public final class TargetResolver {
 		return own;
 	}
 
-	/** {@code play} or {@code play(Lcom/example/Video;)V} → {@code play}. */
 	private static String methodName(String method) {
 		int paren = method.indexOf('(');
 		return paren < 0 ? method : method.substring(0, paren);
 	}
 
-	/** The one method of {@code cls} that {@code method} (named name or {@code <init>}, optional named desc) names; else a problem. */
 	private static Optional<MemberInfo> findTarget(ClassInfo cls, String method, String where, String namedOwner, String version,
 			VersionMappings mappings, ApkIndex apk, Problems problems) {
 		String methodName = methodName(method);

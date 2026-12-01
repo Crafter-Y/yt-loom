@@ -57,7 +57,6 @@ class TransformCheckerTest {
 
 	@Test
 	void staxFails() {
-		// Android has DOM, SAX, XPath and transform, but no javax.xml.stream.
 		List<String> problems = check(Map.of("t.T", HEADER
 				+ "@ResourceTransform public class T implements ResourceTransformer {\n"
 				+ "\tpublic void apply(ResourceContext res) { javax.xml.stream.XMLInputFactory.newInstance(); }\n}\n"));
@@ -97,7 +96,7 @@ class TransformCheckerTest {
 				+ "\tpublic void apply(ResourceContext res) { new Inner(); }\n}\n"), World.get().namedJar()));
 		byte[] inner = classes.get("t/T$Inner").clone();
 		inner[6] = 0;
-		inner[7] = 65; // Java 21
+		inner[7] = 65;
 		classes.put("t/T$Inner", inner);
 		Problems problems = new Problems();
 

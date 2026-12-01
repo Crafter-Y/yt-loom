@@ -26,14 +26,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Turns an injector's {@code @At} into V's official form and counts its matches in V's unpatched method. */
 final class SiteResolver {
 	private final String where;
 	private final String version;
 	private final VersionMappings mappings;
 	private final ApkIndex apk;
 	private final Problems problems;
-	/** The main point's target in compile names, once {@link #official} resolved it. */
 	private String[] named;
 
 	SiteResolver(String where, String version, VersionMappings mappings, ApkIndex apk, Problems problems) {
@@ -44,7 +42,6 @@ final class SiteResolver {
 		this.problems = problems;
 	}
 
-	/** The point with its slice, all in V's official names; empty after a problem. */
 	Optional<AtEntry> official(InjectorDecl inject) {
 		AtEntry from = null;
 		AtEntry to = null;
@@ -58,7 +55,6 @@ final class SiteResolver {
 			if (t.isEmpty()) return Optional.empty();
 			to = t.get();
 		}
-		// the main point last, so named holds its target
 		Optional<AtEntry> at = official(inject.at());
 		if (at.isEmpty()) return at;
 		AtEntry a = at.get();
@@ -89,7 +85,6 @@ final class SiteResolver {
 		return Optional.of(new AtEntry(point, target, at.opcode(), at.constant(), at.ordinal(), AtEntry.Shift.valueOf(at.shift()), null, null));
 	}
 
-	/** The selected call or field access with the opcode of its first site; null for other points. */
 	SiteCall siteCall(MemberInfo target, List<Integer> sites) {
 		if (named == null || sites.isEmpty()) return null;
 		List<Instruction> insns = new ArrayList<>();
@@ -104,7 +99,6 @@ final class SiteResolver {
 		return new SiteCall(named[0], named[1], named[2], first.getOpcode());
 	}
 
-	/** Whether every selected construction calls the same constructor. */
 	boolean sameConstructor(MemberInfo target, List<Integer> sites) {
 		List<Instruction> insns = new ArrayList<>();
 		apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation().getInstructions().forEach(insns::add);
@@ -124,13 +118,11 @@ final class SiteResolver {
 		return "(" + String.join("", ref.getParameterTypes()) + ")V";
 	}
 
-	/** How many sites {@code at} matches in the target before TAIL and the ordinal pick one; patch time checks this count. */
 	int candidateCount(AtEntry at, MemberInfo target) {
 		if (at.point() == AtEntry.Point.HEAD) return 1;
 		return SiteMatcher.candidates(apk.dexMethod(target.owner(), target.name(), target.desc()).orElseThrow().getImplementation(), 0, at).size();
 	}
 
-	/** The sites {@code at} selects in the target, after checking them; empty after a problem. */
 	Optional<List<Integer>> sites(AtEntry at, AtDecl written, MemberInfo target, String namedTarget) {
 		if (at.point() == AtEntry.Point.HEAD) return Optional.of(List.of(0));
 		Optional<Method> method = apk.dexMethod(target.owner(), target.name(), target.desc());
@@ -168,7 +160,6 @@ final class SiteResolver {
 		return Optional.of(sites);
 	}
 
-	/** Index of the {@code <init>} call on {@code this}, or MAX_VALUE without one. */
 	private static int superCall(Method method) {
 		List<Instruction> insns = new ArrayList<>();
 		method.getImplementation().getInstructions().forEach(insns::add);
@@ -177,7 +168,6 @@ final class SiteResolver {
 		return superCall(insns, method.getImplementation().getRegisterCount() - params);
 	}
 
-	/** Index of the {@code <init>} call on {@code self} or a copy of it, or MAX_VALUE without one. */
 	static int superCall(List<Instruction> insns, int self) {
 		Set<Integer> aliases = new HashSet<>(Set.of(self));
 		for (int i = 0; i < insns.size(); i++) {
@@ -199,7 +189,6 @@ final class SiteResolver {
 		return Integer.MAX_VALUE;
 	}
 
-	/** {@code Lpkg/Owner;name(desc)ret} or {@code Lpkg/Owner;name:type}, either without its descriptor. */
 	private Optional<String> member(String written, boolean method) {
 		int semi = written.indexOf(';');
 		if (!written.startsWith("L") || semi < 0) {
@@ -247,7 +236,6 @@ final class SiteResolver {
 		return Optional.of("L" + officialOwner + ";->" + m.name() + (method ? "" : ":") + m.desc());
 	}
 
-	/** {@code pkg/Owner} or {@code Lpkg/Owner;}. */
 	private Optional<String> type(String written) {
 		String owner = written.startsWith("L") && written.endsWith(";") ? written.substring(1, written.length() - 1) : written;
 		owner = owner.replace('.', '/');

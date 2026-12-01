@@ -2,7 +2,6 @@ package ytloom.runtime.sites;
 
 import java.util.Objects;
 
-/** An injection point in official names; references in dex form ({@code La;->b(I)V}, {@code La;->c:I}, {@code La;}). */
 public final class AtEntry {
 	public enum Point { HEAD, RETURN, TAIL, INVOKE, FIELD, NEW, CONSTANT }
 
@@ -22,7 +21,6 @@ public final class AtEntry {
 	private final AtEntry sliceFrom;
 	private final AtEntry sliceTo;
 
-	/** {@code opcode}: a JVM field opcode or 0; {@code ordinal}: -1 for every match. */
 	public AtEntry(Point point, String target, int opcode, String constant, int ordinal, Shift shift, AtEntry sliceFrom,
 			AtEntry sliceTo) {
 		this.point = point;

@@ -25,11 +25,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Patches one configured version's APK with the project's bundle, using the patcher's own CLI at the pinned version.
- * {@code --args} reaches the CLI's {@code patch} command, so other bundles, patch selection and options work as with
- * the CLI itself. Always runs: patching is an action, like {@code run}.
- */
 public abstract class PatchApkTask extends DefaultTask {
 	@Input
 	public abstract Property<String> getPatcher();
@@ -37,7 +32,6 @@ public abstract class PatchApkTask extends DefaultTask {
 	@Internal
 	public abstract RegularFileProperty getBundle();
 
-	/** Configured version → its verified APK. */
 	@Internal
 	public abstract MapProperty<String, File> getApks();
 
@@ -55,7 +49,6 @@ public abstract class PatchApkTask extends DefaultTask {
 	@Internal
 	public abstract Property<String> getProjectName();
 
-	/** Null to let the patcher use its default keystore. */
 	@Internal
 	public abstract RegularFileProperty getKeystore();
 
@@ -107,7 +100,6 @@ public abstract class PatchApkTask extends DefaultTask {
 		List<String> args = PatchCommand.arguments(cli, getBundle().get().getAsFile().toPath(), apk.toPath(), output,
 				getPatcherTempDir().get().getAsFile().toPath(), keystore, getPatcherArgs().get());
 
-		// Morphe's CLI needs Java 21; the ReVanced one runs on it too.
 		JavaLauncher java = getToolchains().launcherFor(spec -> spec.getLanguageVersion().set(JavaLanguageVersion.of(21))).get();
 		File workingDir = getPatcherTempDir().get().getAsFile();
 		workingDir.mkdirs();

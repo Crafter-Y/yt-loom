@@ -16,29 +16,10 @@ import ytloom.runtime.sites.AtEntry;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Writes {@code <mixin>$LoomBridge}: one public static method per inject that finds or creates the mixin instance
- * (held in a field the patch adds to the target), calls the handler and returns the callback object. The injected
- * code calls these methods with the target's own parameter registers.
- *
- * <pre>
- * static CallbackInfo inject$0(Player self, Video video) {
- *     M m = self.$loom$id$M;
- *     if (m == null) synchronized (M$LoomBridge.class) {
- *         m = self.$loom$id$M;
- *         if (m == null) self.$loom$id$M = m = new M(self);
- *     }
- *     CallbackInfo ci = new CallbackInfo("play", cancellable);
- *     m.onPlay(video, ci);
- *     return ci;
- * }
- * </pre>
- */
 public final class BridgeGenerator {
 	private BridgeGenerator() {
 	}
 
-	/** The bridge class of one mixin, its methods (one per inject) and the {@code Operation} classes they create. */
 	public record Bridge(String name, byte[] classFile, List<BridgeMethod> methods, List<OperationGenerator.GeneratedClass> operations) {
 	}
 
@@ -48,7 +29,6 @@ public final class BridgeGenerator {
 
 	public static Bridge generate(String mixin, List<ResolvedInject> injects, ProjectPrefix prefix) {
 		String bridge = bridgeName(mixin);
-		// Frames only merge the mixin type with null; no YouTube class hierarchy is needed.
 		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS) {
 			@Override
 			protected String getCommonSuperClass(String type1, String type2) {
@@ -77,50 +57,35 @@ public final class BridgeGenerator {
 		return new Bridge(bridge, cw.toByteArray(), List.copyOf(methods), List.copyOf(operations));
 	}
 
-	/** Names around the mixin instance of one inject. */
 	private record Instance(String bridge, String mixin, String field, String mixinDesc) {
 	}
 
-	/** Where a bridge method's parameters sit: leading values, {@code @Share}d refs, {@code self} (if any), the target's arguments. */
 	private record Slots(int value, int shares, int self, int args, int free) {
 	}
 
-	/** The handler's parameters without its trailing {@code @Share} ones. */
 	private static int handlerArgs(ResolvedInject inject) {
 		return Type.getArgumentTypes(inject.handlerDesc()).length - inject.shares().size();
 	}
 
-	/** Loads the {@code @Share}d refs, the handler's last arguments. */
 	private static void loadShares(MethodVisitor mv, ResolvedInject inject, Slots slots) {
 		for (int i = 0; i < inject.shares().size(); i++) mv.visitVarInsn(Opcodes.ALOAD, slots.shares() + i);
 	}
 
-	/** Whether the bridge passes the returned value through, rather than returning the callback. */
 	static boolean passesReturnValue(ResolvedInject inject) {
 		AtEntry.Point point = inject.at().point();
 		return inject.kind() == InjectorKind.INJECT && (point == AtEntry.Point.RETURN || point == AtEntry.Point.TAIL)
 				&& Type.getMethodType(inject.namedDesc()).getReturnType().getSort() != Type.VOID;
 	}
 
-	/** What a bridge takes first and returns. */
 	private enum Shape {
-		/** {@code (self?, args…) → callback} */
 		CALLBACK,
-		/** {@code (returned, self?, args…) → value to return}, for {@code @Inject} at a return */
 		RETURN_VALUE,
-		/** {@code (value, self?, args…) → handler result} */
 		VALUE,
-		/** {@code (receiver?, call arguments…, self?, args…) → handler result}; the bridge performs the call or field read */
 		SITE,
-		/** As {@link #SITE}, but the handler gets the site values and an {@code Operation} instead of the result */
 		WRAP,
-		/** As {@link #WRAP} without the {@code Operation} */
 		REDIRECT,
-		/** {@code (site values…, self?, args…) → void}; the bridge performs the call or write when the handler returns true */
 		CONDITION,
-		/** As {@link #SITE}; the handler changes the site values before the bridge makes the call */
 		ARGUMENTS,
-		/** {@code (self?, args…) → handler result}; a {@code @WrapMethod} handler also gets an {@code Operation} on the moved body */
 		METHOD
 	}
 
@@ -197,21 +162,18 @@ public final class BridgeGenerator {
 		return new BridgeMethod(instance.bridge(), name, desc, inject);
 	}
 
-	/** Performs the selected call or field access with the bridge's leading parameters; leaves any result on the stack. */
 	private static void emitSite(MethodVisitor mv, SiteCall site, List<Type> values) {
 		emitSiteStart(mv, site);
 		loadAll(mv, values, 0);
 		emitSiteOp(mv, site);
 	}
 
-	/** A construction starts with {@code new; dup} before its arguments; other sites start with their operands. */
 	static void emitSiteStart(MethodVisitor mv, SiteCall site) {
 		if (!site.isConstruction()) return;
 		mv.visitTypeInsn(Opcodes.NEW, site.owner());
 		mv.visitInsn(Opcodes.DUP);
 	}
 
-	/** The call, field access or constructor call itself, with its operands on the stack. */
 	static void emitSiteOp(MethodVisitor mv, SiteCall site) {
 		if (site.isConstruction()) {
 			mv.visitMethodInsn(Opcodes.INVOKESPECIAL, site.owner(), "<init>", site.desc(), false);
@@ -225,7 +187,6 @@ public final class BridgeGenerator {
 		}
 	}
 
-	/** {@code return [m.]handler(args…[, new Op(self)])} */
 	private static void emitMethodHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
 			int mLocal, String operation) {
 		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
@@ -245,7 +206,6 @@ public final class BridgeGenerator {
 		mv.visitInsn(target.getReturnType().getOpcode(Opcodes.IRETURN));
 	}
 
-	/** Lets the handler change the site values in their slots, then makes the call with them and returns its result. */
 	private static void emitArgumentsHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
 			int mLocal, List<Type> values, Type result) {
 		SiteCall site = inject.site();
@@ -315,7 +275,6 @@ public final class BridgeGenerator {
 		mv.visitInsn(result.getOpcode(Opcodes.IRETURN));
 	}
 
-	/** Loads {@code types} from consecutive slots starting at {@code slot}; returns the slot after them. */
 	private static int loadAll(MethodVisitor mv, List<Type> types, int slot) {
 		for (Type t : types) {
 			mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot);
@@ -324,7 +283,6 @@ public final class BridgeGenerator {
 		return slot;
 	}
 
-	/** {@code return [m.]handler(site values…[, new Op()][, args…])}, or for a condition: {@code if (handler(…)) <site>; return}. */
 	private static void emitWrapHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
 			int mLocal, List<Type> values, String operation, Shape shape) {
 		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
@@ -352,7 +310,6 @@ public final class BridgeGenerator {
 		mv.visitInsn(Opcodes.RETURN);
 	}
 
-	/** {@code return [m.]handler(value[, args…])} */
 	private static void emitValueHandler(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, Slots slots,
 			int mLocal, int valueLocal, Type value) {
 		if (!inject.staticHandler()) mv.visitVarInsn(Opcodes.ALOAD, mLocal);
@@ -364,7 +321,6 @@ public final class BridgeGenerator {
 		mv.visitInsn(value.getOpcode(Opcodes.IRETURN));
 	}
 
-	/** {@code m = <field>; if (m == null) synchronized (bridge class) { re-read; create and store if still null }} */
 	private static void emitGetOrCreateInstance(MethodVisitor mv, ResolvedInject inject, Instance instance, Slots slots, int mLocal,
 			int lockLocal) {
 		String mixin = instance.mixin();
@@ -398,8 +354,6 @@ public final class BridgeGenerator {
 			mv.visitMethodInsn(Opcodes.INVOKESPECIAL, mixin, "<init>", ctorDesc, false);
 		}
 		mv.visitVarInsn(Opcodes.ASTORE, mLocal);
-		// The constructor may have run a target of this mixin on the same object (the monitor is reentrant) and
-		// stored an instance already: keep that one, so the object never sees two instances.
 		loadField(mv, inject, instance, slots);
 		mv.visitInsn(Opcodes.DUP);
 		Label store = new Label();
@@ -428,7 +382,6 @@ public final class BridgeGenerator {
 		mv.visitLabel(have);
 	}
 
-	/** {@code ci = new Callback(name, cancellable[, value]); [m.]handler(args…, ci); return ci} (or the value to return). */
 	private static void emitHandlerCall(MethodVisitor mv, ResolvedInject inject, Instance instance, Type target, String callback,
 			Slots slots, int mLocal, int ciLocal, boolean passValue) {
 		Type ret = target.getReturnType();

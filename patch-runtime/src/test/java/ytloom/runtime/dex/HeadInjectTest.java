@@ -22,7 +22,6 @@ class HeadInjectTest {
 			+ "\tpublic static java.util.List<String> log = new java.util.ArrayList<>();\n"
 			+ "\tpublic static String last;\n"
 			+ "\tpublic static boolean caught;\n"
-			// No string "+": javac 17 emits invokedynamic, which dex2jar cannot turn back into JVM code.
 			+ "\tpublic void withString(String s) { log.add(\"body \".concat(s)); }\n"
 			+ "\tpublic void store(String s) { last = s; }\n"
 			+ "\tpublic void nop() {}\n"
@@ -164,7 +163,7 @@ class HeadInjectTest {
 	}
 
 	static int locals(Method m) {
-		int params = (m.getAccessFlags() & 0x8) == 0 ? 1 : 0; // ACC_STATIC
+		int params = (m.getAccessFlags() & 0x8) == 0 ? 1 : 0;
 		for (CharSequence p : m.getParameterTypes()) params += p.charAt(0) == 'J' || p.charAt(0) == 'D' ? 2 : 1;
 		return m.getImplementation().getRegisterCount() - params;
 	}
@@ -186,8 +185,6 @@ class HeadInjectTest {
 
 	@Test
 	void injectsRunInApplicationOrder() throws Exception {
-		// First a logging inject, then a cancelling one (as a shared mixin and a later patch): like Mixin, the
-		// first applied runs first, so the logger still sees the call.
 		DexRoundTrip trip = trip(
 				DexRoundTrip.entry("withString", "(Ljava/lang/String;)V", false, false, "second",
 						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI),
@@ -203,8 +200,6 @@ class HeadInjectTest {
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void secondInjectOnMethodWithoutLocalsKeepsParameters(boolean firstCancellable) throws Exception {
-		// store(String) has no locals. A cancellable first inject already expanded it, a non-cancellable one did not;
-		// either way the second inject must not expand it again.
 		DexRoundTrip trip = trip(
 				DexRoundTrip.entry("store", "(Ljava/lang/String;)V", false, firstCancellable, "second",
 						"(Ljava/lang/Object;Ljava/lang/String;)" + Bridges.CI),
@@ -214,7 +209,6 @@ class HeadInjectTest {
 		call(trip, target, "store", "kept");
 		assertEquals("kept", trip.loaded.getField("last").get(null));
 		assertEquals(List.of(List.of("second", "kept"), List.of(target, "kept")), Bridges.calls);
-		// A frame: one scratch register plus the preserved this and s.
 		assertEquals(trip.original.get("store").getImplementation().getRegisterCount() + 3,
 				trip.injected.get("store").getImplementation().getRegisterCount(), "expanded once");
 	}

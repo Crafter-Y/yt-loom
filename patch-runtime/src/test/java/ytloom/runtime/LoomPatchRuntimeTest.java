@@ -52,14 +52,12 @@ class LoomPatchRuntimeTest {
 		return runtime(data(fingerprints, extension, ACCESS, FIELD));
 	}
 
-	/** A runtime for prefix "p" reading the given bundle data folders. */
 	static LoomPatchRuntime runtime(Path... data) throws Exception {
 		URL[] urls = new URL[data.length];
 		for (int i = 0; i < data.length; i++) urls[i] = data[i].toUri().toURL();
 		return new LoomPatchRuntime(new URLClassLoader(urls, null), "p");
 	}
 
-	/** Writes bundle data for prefix "p" into a fresh folder and returns it. */
 	static Path data(Map<String, List<String>> fingerprints, List<ClassDef> extension, List<AccessEntry> access, FieldEntry field)
 			throws Exception {
 		Path dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/runtime-test")), "data");
@@ -171,7 +169,7 @@ class LoomPatchRuntimeTest {
 
 	@Test
 	void applyPatchNamesMissingMethod() throws Exception {
-		FakeAdapter adapter = apk("1.0.0"); // the data for 1.0.0 names 1.1.0's members
+		FakeAdapter adapter = apk("1.0.0");
 		LoomPatchException e = assertThrows(LoomPatchException.class,
 				() -> runtime(FINGERPRINTS, List.of()).applyPatch(adapter, "1.0.0", "hide"));
 		assertTrue(e.getMessage().contains("1.0.0") && e.getMessage().contains("Lc;"), e.getMessage());

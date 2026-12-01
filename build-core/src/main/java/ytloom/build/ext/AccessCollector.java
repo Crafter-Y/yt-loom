@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** The APK members our classes use that ART would refuse: non-public ones, overridden or extended ones, final fields we write. */
 public final class AccessCollector {
 	private AccessCollector() {
 	}
@@ -53,7 +52,6 @@ public final class AccessCollector {
 				}
 			}
 
-			// Extending and overriding: superclasses and overridden methods must be public and non-final.
 			if (node.superName != null && apk.cls(node.superName).isPresent()) {
 				entries.add(classEntry(node.superName, true));
 				for (MethodNode method : node.methods) {

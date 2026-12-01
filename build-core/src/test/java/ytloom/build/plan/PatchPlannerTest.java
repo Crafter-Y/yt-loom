@@ -47,7 +47,6 @@ class PatchPlannerTest {
 
 	@Test
 	void packagePrefixIsNotOwnership() {
-		// a/HideAds owns a/ and a/x/, not ab/.
 		LoomBuildException e = assertThrows(LoomBuildException.class, () -> PatchPlanner.plan(
 				model(List.of(mixin("ab/M1")), List.of(patch("a/HideAds", "Hide ads", List.of(), List.of()))), "p", ""));
 		assertTrue(e.getMessage().contains("ab.M1"), e.getMessage());
@@ -150,7 +149,6 @@ class PatchPlannerTest {
 
 	@Test
 	void optionOnPatchClassBelongsToThatPatch() {
-		// a/sub/Inner lies in a/'s package too; the option is still Inner's own.
 		OptionDecl o = option("a/sub/Inner", "x");
 		PatchPlan plan = PatchPlanner.plan(withOptions(List.of(patch("a/Outer", "Outer", List.of(), List.of()),
 				patch("a/sub/Inner", "Inner", List.of(), List.of())), List.of(o)), "p", "");

@@ -28,14 +28,12 @@ import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** A patcher stand-in: a mutable map of the classes of an APK. */
 public final class FakeAdapter implements PatcherAdapter {
 	public final Map<String, ClassDef> classes = new LinkedHashMap<>();
 
 	public FakeAdapter() {
 	}
 
-	/** The classes of every {@code classes*.dex} of {@code apk}. */
 	public FakeAdapter(Path apk) throws IOException {
 		try (ZipFile zip = new ZipFile(apk.toFile())) {
 			for (ZipEntry entry : Collections.list(zip.entries())) {
@@ -133,12 +131,10 @@ public final class FakeAdapter implements PatcherAdapter {
 		}, classes.get(owner).getAccessFlags());
 	}
 
-	/** Adds or replaces a class, e.g. an extension class. */
 	public void put(ClassDef cls) {
 		classes.put(cls.getType(), ImmutableClassDef.of(cls));
 	}
 
-	/** Writes the classes as dex, turns them back into JVM classes with dex2jar and loads them. */
 	public ClassLoader load(ClassLoader parent) throws IOException {
 		Path dir = Files.createDirectories(Path.of("build/fake-adapter"));
 		DexPool pool = new DexPool(Opcodes.getDefault());

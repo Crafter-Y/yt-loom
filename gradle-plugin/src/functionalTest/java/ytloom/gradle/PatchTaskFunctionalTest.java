@@ -18,14 +18,12 @@ import java.util.jar.Manifest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** patchRevanced and patchMorphe with a fake CLI in place of the downloaded one: it records the arguments it gets. */
 class PatchTaskFunctionalTest {
 	private static final String FAKE_CLI = "public class FakeCli {\n"
 			+ "\tpublic static void main(String[] args) throws Exception {\n"
 			+ "\t\tjava.nio.file.Files.write(java.nio.file.Path.of(\"args.txt\"), java.util.List.of(args));\n"
 			+ "\t}\n}\n";
 
-	/** The mixin project, with the fake CLI of {@code cli} in its own patchers folder. */
 	private static FunctionalProject project(String name, PatcherCli cli, String ytLoomExtra) throws IOException {
 		FunctionalProject p = MixinFunctionalTest.project(name, "");
 		String build = Files.readString(p.dir.resolve("build.gradle"));

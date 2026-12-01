@@ -41,12 +41,10 @@ import com.android.tools.smali.dexlib2.iface.reference.Reference;
 
 import java.util.function.IntUnaryOperator;
 
-/** Rewrites the register numbers of one instruction. */
 final class Registers {
 	private Registers() {
 	}
 
-	/** The instruction with every register mapped, or the same instance when no register changes. */
 	static BuilderInstruction map(BuilderInstruction insn, IntUnaryOperator f) {
 		Opcode op = insn.getOpcode();
 		switch (op.format) {

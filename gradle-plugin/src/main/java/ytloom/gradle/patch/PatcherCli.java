@@ -21,13 +21,6 @@ import java.util.HexFormat;
 import java.util.Properties;
 import java.util.jar.JarFile;
 
-/**
- * A patcher's command line tool, pinned to the release whose patcher the yt-loom runtime is built for. Downloaded once
- * from the GitHub release into {@code <patchersDir>/<id>/}, where it stays: Morphe keeps its data, including its default
- * keystore, next to its jar.
- *
- * @param patcherVersion the patcher version the yt-loom runtime is built for, written into the bundle's manifest
- */
 public record PatcherCli(String id, String displayName, String repository, String assetPrefix, String version,
 		String sha256, String patcherVersion, boolean bypassVerification) {
 	public static final PatcherCli REVANCED;
@@ -41,7 +34,6 @@ public record PatcherCli(String id, String displayName, String repository, Strin
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
-		// ReVanced verifies the signature of every patch bundle unless told to bypass it; yt-loom bundles are unsigned.
 		REVANCED = new PatcherCli("revanced", "ReVanced", "ReVanced/revanced-cli", "revanced-cli",
 				info.getProperty("revanced_cli_version"), info.getProperty("revanced_cli_sha256"),
 				info.getProperty("revanced_patcher_version"), true);
@@ -58,7 +50,6 @@ public record PatcherCli(String id, String displayName, String repository, Strin
 		return URI.create("https://github.com/" + repository + "/releases/download/v" + version + "/" + jarName());
 	}
 
-	/** The jar in {@code <patchersDir>/<id>/}, downloaded and checked against the pinned SHA-256 if it is not there yet. */
 	public Path ensureJar(Path patchersDir, boolean offline, Logger logger) {
 		Path jar = patchersDir.resolve(id).resolve(jarName());
 		if (Files.isRegularFile(jar)) return jar;
@@ -81,7 +72,7 @@ public record PatcherCli(String id, String displayName, String repository, Strin
 				} catch (AtomicMoveNotSupportedException e) {
 					Files.move(tmp, jar);
 				} catch (IOException e) {
-					if (!Files.isRegularFile(jar)) throw e; // a concurrent build downloaded it too
+					if (!Files.isRegularFile(jar)) throw e;
 				}
 			} finally {
 				Files.deleteIfExists(tmp);
@@ -113,7 +104,6 @@ public record PatcherCli(String id, String displayName, String repository, Strin
 		}
 	}
 
-	/** The {@code Main-Class} of the jar's manifest. */
 	public static String mainClass(Path jar) {
 		try (JarFile file = new JarFile(jar.toFile())) {
 			String main = file.getManifest() == null ? null : file.getManifest().getMainAttributes().getValue("Main-Class");

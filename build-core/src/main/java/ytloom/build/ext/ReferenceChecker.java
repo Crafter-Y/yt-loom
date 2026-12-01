@@ -25,10 +25,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Finds references from our (named) classes to YouTube classes and members that don't exist in a version. The
- * remapper leaves such names unchanged, and the app would crash at runtime.
- */
 public final class ReferenceChecker {
 	private final Set<String> namedJarClasses;
 	private final VersionMappings mappings;
@@ -41,10 +37,6 @@ public final class ReferenceChecker {
 		this.apk = apk;
 	}
 
-	/**
-	 * @param namedJarClasses classes of the compile version's named jar; with {@link VersionMappings#knowsNamedClass}
-	 *                        these decide what is a YouTube reference
-	 */
 	public static List<String> check(Map<String, byte[]> namedClasses, Set<String> namedJarClasses, VersionMappings mappings,
 			ApkIndex apk) {
 		ReferenceChecker checker = new ReferenceChecker(namedJarClasses, mappings, apk);
@@ -63,7 +55,6 @@ public final class ReferenceChecker {
 					case MethodInsnNode m when !m.name.startsWith(FieldNames.PREFIX) -> checkMember(ours, m.owner, m.name, m.desc, true);
 					case FieldInsnNode f when !f.name.startsWith(FieldNames.PREFIX) -> checkMember(ours, f.owner, f.name, f.desc, false);
 					case InvokeDynamicInsnNode indy -> {
-						// Method references point at members; a lambda implements its interface's method.
 						for (Object argument : indy.bsmArgs) {
 							if (argument instanceof Handle h && h.getTag() >= Opcodes.H_INVOKEVIRTUAL) {
 								checkMember(ours, h.getOwner(), h.getName(), h.getDesc(), true);
@@ -93,7 +84,7 @@ public final class ReferenceChecker {
 	private void checkMember(String ours, String owner, String name, String desc, boolean method) {
 		if (owner.startsWith("[") || !isYoutube(owner)) return;
 		String officialOwner = mappings.toOfficialClass(owner);
-		if (apk.cls(officialOwner).isEmpty()) return; // reported as a class reference
+		if (apk.cls(officialOwner).isEmpty()) return;
 		String officialName = officialName(officialOwner, name, desc, method).orElse(name);
 		String officialDesc = mappings.officialDesc(desc);
 		Resolution r = method ? apk.resolveMethod(officialOwner, officialName, officialDesc)
@@ -104,7 +95,6 @@ public final class ReferenceChecker {
 		}
 	}
 
-	/** The member's official name, looked up on the owner and then on its APK ancestors (members are inherited). */
 	private Optional<String> officialName(String officialOwner, String name, String namedDesc, boolean method) {
 		for (String current : apk.ancestors(officialOwner)) {
 			String namedOwner = mappings.toNamedClass(current);
@@ -115,7 +105,6 @@ public final class ReferenceChecker {
 		return Optional.empty();
 	}
 
-	/** Every class named in signatures, instructions and constants of {@code node}. */
 	static void forEachClassRef(ClassNode node, Consumer<String> consumer) {
 		if (node.superName != null) consumer.accept(node.superName);
 		node.interfaces.forEach(consumer);

@@ -67,7 +67,6 @@ class SiteEditsTest {
 				&& ((MethodReference) ((ReferenceInstruction) i).getReference()).getName().equals(name);
 	}
 
-	/** The move-result right after the call to {@code name}. */
 	static int resultOf(MethodFrame f, String name) {
 		return index(f, calls(name)) + 1;
 	}
@@ -151,7 +150,6 @@ class SiteEditsTest {
 	void reusesFrameOfAnotherBundle() throws Exception {
 		UnaryOperator<Method> ours = replace("concat",
 				bridge("concat", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"));
-		// Another bundle's edit, after ours, on the result of our bridge call.
 		UnaryOperator<Method> theirs = observeResult("concat", "Ljava/lang/String;",
 				bridge("mark", "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"));
 		DexRoundTrip once = DexRoundTrip.edit(TARGET, Map.of("greet", ours));
@@ -202,7 +200,6 @@ class SiteEditsTest {
 		UnaryOperator<Method> first = observeResult("sum", "J", bridge("observeWide", "(JLjava/lang/Object;JDI)J"));
 		UnaryOperator<Method> second = replace("times", bridge("scale", "(JDLjava/lang/Object;JDI)D"));
 		DexRoundTrip trip = DexRoundTrip.edit(TARGET, Map.of("wide", m -> second.apply(first.apply(m))));
-		// a=2, b=1.5, c=1: x1=3, x2=9, x3=7, y2=10, r=16
 		assertEquals(160.0, run(trip, "wide", 2L, 1.5, 1));
 		assertEquals(List.of(List.of("observeWide", 16L, 2L, 1.5, 1), List.of("scale", 16L, 10.0, 2L, 1.5, 1)), SiteBridges.calls);
 	}
@@ -221,7 +218,6 @@ class SiteEditsTest {
 		assertEquals(List.of(List.of("build", "x", 1)), SiteBridges.calls);
 	}
 
-	/** What revanced-patches' {@code cloneMutableAndPreserveParameters} makes: more registers and parameter copies, no marker. */
 	static MutableMethodImplementation foreignCopyRun(Method method, int extra) {
 		int oldCount = method.getImplementation().getRegisterCount();
 		MutableMethodImplementation impl = new MutableMethodImplementation(new ImmutableMethodImplementation(oldCount + extra,

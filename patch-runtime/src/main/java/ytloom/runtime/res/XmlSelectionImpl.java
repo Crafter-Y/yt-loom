@@ -23,7 +23,6 @@ final class XmlSelectionImpl implements XmlSelection {
 	@Override
 	public XmlSelection setAttribute(String qName, String value) {
 		for (Element element : elements) {
-			// Matches by qualified name whether or not the patcher parsed with namespaces, so no duplicate is added.
 			Attr existing = element.getAttributeNode(qName);
 			if (existing != null) {
 				existing.setValue(value);

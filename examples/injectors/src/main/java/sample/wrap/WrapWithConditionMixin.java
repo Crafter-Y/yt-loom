@@ -8,7 +8,6 @@ import ytloom.api.WrapWithCondition;
 
 import java.util.Map;
 
-/** @WrapWithCondition lets a field write (or void call) through when the handler returns true; false would skip it. */
 @Mixin(InnerTubeRequest.class)
 public class WrapWithConditionMixin {
 	@WrapWithCondition(method = "method_58045",

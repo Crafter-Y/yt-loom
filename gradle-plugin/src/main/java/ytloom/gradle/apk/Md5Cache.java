@@ -14,10 +14,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Properties;
 
-/**
- * MD5 sums of large files (APKs), remembered in {@code <cacheRoot>/apk-md5.properties} by absolute path, size and
- * last-modified time, so later builds don't re-hash an unchanged APK.
- */
 public final class Md5Cache {
 	private static final Object LOCK = new Object();
 	private final Path file;
@@ -42,7 +38,6 @@ public final class Md5Cache {
 				try {
 					store(properties);
 				} catch (IOException e) {
-					// Only a cache: another build may hold the file (Windows); the sum is still right, hash again next time.
 				}
 				return md5;
 			}
@@ -70,7 +65,6 @@ public final class Md5Cache {
 			try (InputStream in = Files.newInputStream(file)) {
 				properties.load(in);
 			} catch (IllegalArgumentException e) {
-				// A damaged cache is only a cache: start over.
 				properties.clear();
 			}
 		}

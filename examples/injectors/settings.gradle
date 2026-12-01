@@ -1,8 +1,6 @@
 pluginManagement {
 	includeBuild('../..')
 	repositories {
-		// yt-re's named-jar library from GitHub Packages (gpr.user and gpr.key in ~/.gradle/gradle.properties); mapping-io
-		// from Fabric; D8 and dexlib2 from Google.
 		maven {
 			url = 'https://maven.pkg.github.com/Crafter-Y/yt-re'
 			credentials {

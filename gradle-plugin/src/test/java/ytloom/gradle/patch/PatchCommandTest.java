@@ -31,7 +31,6 @@ class PatchCommandTest {
 
 	@Test
 	void selectionsBeforeTheFirstUserBundleFollowOurBundle() {
-		// Morphe applies -e, -d and -O to the -p in front of them.
 		assertEquals(List.of("patch", "-o", "out.apk", "-t", "tmp", "-p", "b.rvp", "-e", "Ours", "-p", "x.mpp", "-e", "Theirs",
 						"youtube-1.0.0.apk"),
 				command(PatcherCli.MORPHE, null, List.of("-e", "Ours", "-p", "x.mpp", "-e", "Theirs")));

@@ -21,48 +21,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * A two-version YouTube stand-in for tests: APKs of "1.0.0" (the compile version) and "1.1.0", the named jar of
- * 1.0.0, and mappings in yt-re's formats, written by {@link #create} into the given folder.
- *
- * <pre>
- * Named (1.0.0)                 Intermediary  1.0.0  1.1.0
- * com/example/Player            class_1       a      c
- *   play(Lcom/example/Video;)V  method_1      a      b
- *   secret()I (private)         method_2      b      c
- *   create()Player (static)     method_3      c      d
- *   volume()I                   method_4      d      e
- *   seek(JD)V                   method_5      e      f
- *   nop()V                      method_6      f      g
- *   legacy()V                   method_7      g      -
- *   load(I)V, load(String)V     method_8/9    h/i    h/i
- *   flag(JZ)Z (static)          method_14     j      j
- *   render(Video)V              method_15     k      k   (1.1.0 calls isAd() once more)
- *   lastPlayed (static Video)   field_1       a      a
- *   shown (static boolean)      field_2       b      b
- *   lastLoaded (static int)     field_3       c      c   (load(I) stores its id)
- *   level (int)                 field_4       d      d   (final in the APKs, as the publicizer strips it)
- * com/example/Video             class_2       b      d
- *   isAd()Z                     method_10     a      a
- *   title()String (final)       method_16     b      b
- * com/example/Clip extends Video class_5     i      i   (implements Listener; its onEvent has no own mapping)
- * com/example/Gone              class_3       e      -
- *   run()V                      method_12     a      -
- * (no name: class_9)            class_9       -      f
- *   (no name: method_11) ()V    method_11     -      a
- * com/example/Listener (iface)  class_4       g      h
- *   onEvent(Video)V             method_13     a      b
- * com/example/KeptName          (unmapped, same in both)
- * </pre>
- *
- * With an Android SDK (ANDROID_HOME or ANDROID_SDK_ROOT, platform 35 and build tools), both APKs also have a resource
- * table: {@code string/app_name}, {@code string/greeting}, {@code drawable/existing}, and in 1.1.0 {@code string/only_new}.
- */
 public final class FixtureWorld {
 	public static final String COMPILE_VERSION = "1.0.0";
 	private static final List<String> VERSIONS = List.of("1.0.0", "1.1.0");
 
-	/** intermediary, named (null = none), official 1.0.0, official 1.1.0 (null = absent). */
 	private static final String[][] CLASSES = {
 			{"class_1", "com/example/Player", "a", "c"},
 			{"class_2", "com/example/Video", "b", "d"},
@@ -72,7 +34,6 @@ public final class FixtureWorld {
 			{"class_5", "com/example/Clip", "i", "i"},
 	};
 
-	/** owner intermediary, intermediary, named, intermediary desc, official 1.0.0, official 1.1.0. */
 	private static final String[][] METHODS = {
 			{"class_1", "method_1", "play", "(Lclass_2;)V", "a", "b"},
 			{"class_1", "method_2", "secret", "()I", "b", "c"},
@@ -149,7 +110,6 @@ public final class FixtureWorld {
 		return Map.of("res/values/strings.xml", strings, "res/drawable/existing.xml", DRAWABLE);
 	}
 
-	/** {@code platforms/android-35/android.jar} of the local SDK, or null without an SDK that also has build tools. */
 	public Path androidJar() {
 		return androidJar;
 	}
@@ -164,7 +124,6 @@ public final class FixtureWorld {
 		return null;
 	}
 
-	/** {@code aapt2} of the highest numbered build tools; previews and their order do not matter for fixtures. */
 	private static Path aapt2(Path androidJar) {
 		Path buildTools = androidJar.getParent().getParent().getParent().resolve("build-tools");
 		if (!Files.isDirectory(buildTools)) return null;
@@ -178,17 +137,14 @@ public final class FixtureWorld {
 		}
 	}
 
-	/** Publicized named jar of 1.0.0; its classes run on the JVM. */
 	public Path namedJar() {
 		return dir.resolve("youtube-1.0.0-named.jar");
 	}
 
-	/** Tiny v2, namespaces {@code intermediary named}, as yt-re's {@code -v2.tiny}. */
 	public Path namedV2() {
 		return dir.resolve("named-v2.tiny");
 	}
 
-	/** Tiny v1 snapshots ({@code v1 official intermediary}) by version. */
 	public Map<String, Path> snapshots() {
 		return snapshots;
 	}
@@ -205,7 +161,6 @@ public final class FixtureWorld {
 		return VERSIONS;
 	}
 
-	/** Writes the release assets (metadata and gzipped Tiny files) into {@code out}, for {@code ytLoom.mappingsSource}. */
 	public Path writeRelease(Path out, String mappingsBuild) {
 		Map<String, String> tiny = new LinkedHashMap<>();
 		for (String version : VERSIONS) {

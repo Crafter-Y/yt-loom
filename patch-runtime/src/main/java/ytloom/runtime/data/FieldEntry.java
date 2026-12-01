@@ -2,7 +2,6 @@ package ytloom.runtime.data;
 
 import java.util.Objects;
 
-/** A field a patch adds to a YouTube class (the mixin instance holder). */
 public final class FieldEntry {
 	private final String patchId;
 	private final String owner;

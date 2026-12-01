@@ -2,7 +2,6 @@ package ytloom.build;
 
 import java.util.List;
 
-/** Fails a build with every problem found; the message lists them one per line. */
 public class LoomBuildException extends RuntimeException {
 	private final List<String> problems;
 

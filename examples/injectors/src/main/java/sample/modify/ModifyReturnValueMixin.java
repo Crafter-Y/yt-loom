@@ -6,7 +6,6 @@ import ytloom.api.At;
 import ytloom.api.Mixin;
 import ytloom.api.ModifyReturnValue;
 
-/** @ModifyReturnValue gets the returned request URI and returns the one to use. */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class ModifyReturnValueMixin {
 	@ModifyReturnValue(method = "buildProtoRequestUri", at = @At("RETURN"))

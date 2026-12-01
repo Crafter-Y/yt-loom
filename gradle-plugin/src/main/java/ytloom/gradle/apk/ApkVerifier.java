@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** Checks that {@code youtube-<version>.apk} exists in the APK folder and has the release's MD5. */
 public final class ApkVerifier {
 	private ApkVerifier() {
 	}
@@ -22,7 +21,6 @@ public final class ApkVerifier {
 		return verify(apkDir, version, expectedMd5, null);
 	}
 
-	/** Like {@link #verify(Path, String, String)}, hashing through {@code cache} when given. */
 	public static Path verify(Path apkDir, String version, String expectedMd5, Md5Cache cache) {
 		Path apk = apkDir.resolve(fileName(version));
 		if (!Files.isRegularFile(apk)) {

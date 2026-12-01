@@ -120,7 +120,6 @@ class SiteMatcherTest {
 
 	@Test
 	void realReturnRightAfterACancelPathStillMatches() {
-		// cancel path of an int method: getter, move-result, return; then the method's own return
 		MethodReference getter = new ImmutableMethodReference("Lb/api/CallbackInfoReturnable;", "getReturnValueI", List.of(), "I");
 		List<Instruction> insns = List.of(new ImmutableInstruction35c(Opcode.INVOKE_VIRTUAL, 1, 2, 0, 0, 0, 0, getter),
 				new ImmutableInstruction11x(Opcode.MOVE_RESULT, 0), new ImmutableInstruction11x(Opcode.RETURN, 0),

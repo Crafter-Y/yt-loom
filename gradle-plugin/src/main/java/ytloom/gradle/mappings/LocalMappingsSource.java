@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Release assets in a local folder: a yt-re checkout (uses {@code build/release-assets}) or the assets folder itself. */
 public final class LocalMappingsSource implements MappingsSource {
 	private final Path dir;
 
@@ -22,7 +21,6 @@ public final class LocalMappingsSource implements MappingsSource {
 		return Files.isDirectory(checkoutAssets) ? checkoutAssets : dir;
 	}
 
-	/** The single build whose metadata the folder holds; used when no build is pinned. */
 	public MappingsBuild availableBuild() {
 		List<Path> metadata;
 		try (Stream<Path> files = Files.isDirectory(assetsDir()) ? Files.list(assetsDir()) : Stream.empty()) {

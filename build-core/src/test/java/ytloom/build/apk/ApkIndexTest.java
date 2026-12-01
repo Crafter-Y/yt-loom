@@ -26,7 +26,6 @@ class ApkIndexTest {
 
 	@Test
 	void missingInVersion() {
-		// play's 1.0.0 name does not exist on Player in 1.1.0.
 		assertEquals(Resolution.Kind.MISSING, index("1.1.0").resolveMethod("c", "a", "(Ld;)V").kind());
 		assertEquals(Resolution.Kind.MISSING, index("1.1.0").resolveField("c", "zz", "I").kind());
 	}

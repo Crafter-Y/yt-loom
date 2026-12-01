@@ -13,17 +13,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Picks, per version, a few method signatures that exist in that version's APK and in no other configured version,
- * so the patch-time runtime can tell versions apart (ReVanced does not tell patches the app version).
- */
 public final class FingerprintGenerator {
 	static final int SIZE = 3;
 
 	private FingerprintGenerator() {
 	}
 
-	/** @param byVersion APK indexes in configured order */
 	public static Map<String, List<String>> generate(Map<String, ApkIndex> byVersion) {
 		Map<String, Set<String>> signatures = new LinkedHashMap<>();
 		byVersion.forEach((v, apk) -> signatures.put(v, signatures(apk)));
@@ -51,7 +46,6 @@ public final class FingerprintGenerator {
 		return result;
 	}
 
-	/** Every method of the APK as {@code Lcls;->name(params)ret}. */
 	public static Set<String> signatures(ApkIndex apk) {
 		Set<String> signatures = new HashSet<>();
 		for (String name : apk.classNames()) {

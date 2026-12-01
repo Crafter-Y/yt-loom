@@ -8,7 +8,6 @@ import ytloom.api.Operation;
 
 import java.util.Map;
 
-/** Adds Runnable and an override of the inherited method_58045 to WatchNextRequest; the override still calls super. */
 @Mixin(value = WatchNextRequest.class, implement = Runnable.class)
 public class AddedMethodMixin {
 	private final WatchNextRequest target;

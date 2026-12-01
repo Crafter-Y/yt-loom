@@ -65,21 +65,14 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 
-/**
- * Build pipeline steps 1-6: read the model, plan patches, and per version resolve targets, generate bridges,
- * relocate, check references, remap, collect access, dex, and write the patch-time data. Also checks and packages
- * the project's resources and resource transforms; transforms are patch code and stay out of the extension.
- */
 public final class LoomDataBuilder {
 	private final LoomBuildInput input;
 	private final ProjectPrefix prefix;
 	private final ProjectModel model;
 	private final Map<String, MixinDecl> mixinsByName = new LinkedHashMap<>();
-	/** Problems that concern no single version. */
 	private final Problems general = new Problems();
 	private final List<String> warnings = new ArrayList<>();
 
-	/** Project, api and library classes in named space, plus the libraries' keep rules. */
 	private record Extension(Map<String, byte[]> namedClasses, Map<String, String> relocation, Set<String> namedJarClasses,
 			Set<String> libraryClasses, List<String> libraryRules) {
 	}
@@ -94,7 +87,6 @@ public final class LoomDataBuilder {
 		model.mixins().forEach(m -> mixinsByName.put(m.className(), m));
 	}
 
-	/** @return warnings, e.g. resource names without the project prefix */
 	public static List<String> build(LoomBuildInput input, Path outDir) {
 		return new LoomDataBuilder(input).run(outDir);
 	}
@@ -139,7 +131,6 @@ public final class LoomDataBuilder {
 		return warnings;
 	}
 
-	/** An {@code @IfOption} names a boolean option of the patch that owns its mixin. */
 	private void checkIfOptions(PatchPlan plan) {
 		for (PlannedPatch p : plan.patches()) {
 			for (String mixin : p.mixins()) {
@@ -155,7 +146,6 @@ public final class LoomDataBuilder {
 		}
 	}
 
-	/** The configured versions (in configured order) any inject of each mixin applies to. */
 	private Map<String, List<String>> versionsOfMixins() {
 		Map<String, List<String>> versionsOfMixin = new HashMap<>();
 		for (MixinDecl mixin : model.mixins()) {
@@ -168,7 +158,6 @@ public final class LoomDataBuilder {
 		return versionsOfMixin;
 	}
 
-	/** Checks the resource transforms and removes them and their nested classes from {@code projectClasses}. */
 	private Map<String, byte[]> splitOffTransforms(Map<String, byte[]> projectClasses) {
 		Map<String, byte[]> transformClasses = new TreeMap<>();
 		Set<String> optionOwners = new TreeSet<>();
@@ -189,10 +178,6 @@ public final class LoomDataBuilder {
 		return transformClasses;
 	}
 
-	/**
-	 * Transforms run in the patcher, without the extension, so they read options from copies of the option classes
-	 * that hold only the option fields; the runtime sets them before running the transforms. None without transforms.
-	 */
 	private Map<String, byte[]> optionClassesForTransforms(Map<String, byte[]> projectClasses, Map<String, byte[]> transformClasses) {
 		Map<String, byte[]> copies = new TreeMap<>();
 		if (model.transforms().isEmpty()) return copies;
@@ -212,7 +197,6 @@ public final class LoomDataBuilder {
 		return copies;
 	}
 
-	/** Scans {@code src/main/res}; the resources must be new in every version, uniquely named and compile with aapt2. */
 	private ProjectResources checkResources() {
 		ProjectResources resources = input.resDir() == null ? new ProjectResources(List.of(), List.of())
 				: ResourceScanner.scan(input.resDir());
@@ -227,10 +211,6 @@ public final class LoomDataBuilder {
 		return resources;
 	}
 
-	/**
-	 * The classes every version ships: the project's (with mixin handlers opened for the bridges), yt-loom's api without
-	 * annotations and the resource API, and the runtime dependencies, all relocated under the project package.
-	 */
 	private Extension extension(Map<String, byte[]> projectClasses) {
 		Map<String, byte[]> named = new TreeMap<>(projectClasses);
 		named.replaceAll((name, bytes) -> mixinsByName.containsKey(name) ? HandlerAccess.open(bytes) : bytes);
@@ -258,7 +238,6 @@ public final class LoomDataBuilder {
 		warnings.addAll(LibraryCheck.checkTransforms(transformClasses, extension.libraryClasses()));
 	}
 
-	/** {@code ytloom/api/} and every runtime-dependency package move under the project package. */
 	private Map<String, String> relocation(Set<String> libClasses) {
 		Map<String, String> map = new LinkedHashMap<>();
 		map.put(ApiNames.PACKAGE, prefix.api());
@@ -280,7 +259,6 @@ public final class LoomDataBuilder {
 		}
 	}
 
-	/** @return null when the version has problems */
 	private VersionOutput buildVersion(String v, ApkIndex apk, List<String> fingerprint, Extension extension,
 			Map<String, String> patchOfMixin, Problems problems) {
 		VersionMappings mappings = VersionMappings.load(v, input.namedV2(), input.snapshots().get(v));
@@ -336,7 +314,6 @@ public final class LoomDataBuilder {
 		return new VersionOutput(new VersionData(v, fingerprint, new ArrayList<>(access), new ArrayList<>(fields), injects, interfaces), dex);
 	}
 
-	/** An {@code @Add} that overrides a final or non-public YouTube method needs that method widened, as subclass overrides do. */
 	private static Optional<AccessEntry> overriddenByAdd(ResolvedInject r, ApkIndex apk) {
 		if (r.kind() != InjectorKind.ADD) return Optional.empty();
 		List<String> ancestors = apk.ancestors(r.officialOwner());
@@ -349,7 +326,6 @@ public final class LoomDataBuilder {
 		return Optional.empty();
 	}
 
-	/** The inject in dex form; the bridge's descriptor in official names with the relocated callback types. */
 	private InjectEntry injectEntry(String patchId, BridgeMethod bridge, VersionMappings mappings) {
 		ResolvedInject r = bridge.inject();
 		String bridgeDesc = mappings.officialDesc(bridge.namedDesc().replace("L" + ApiNames.PACKAGE, "L" + prefix.api()));
@@ -362,7 +338,6 @@ public final class LoomDataBuilder {
 				r.expectedMatches(), r.shares().stream().map(name -> MethodFrame.SHARE_PREFIX + prefix.id() + "$" + name).toList());
 	}
 
-	/** Fails with the general problems first, then each version's under an "In V:" heading. */
 	private void throwIfProblems(Map<String, Problems> problemsByVersion) {
 		List<String> report = new ArrayList<>(general.list());
 		problemsByVersion.forEach((v, problems) -> {
@@ -373,10 +348,6 @@ public final class LoomDataBuilder {
 		if (!report.isEmpty()) throw new LoomBuildException(report);
 	}
 
-	/**
-	 * A patch lists the versions its injects apply to; a patch without injects (only transforms or nothing) lists every
-	 * configured version.
-	 */
 	private List<PatchEntry> patchEntries(PatchPlan plan, Map<String, List<String>> versionsOfMixin, Set<String> optionCopies) {
 		List<PatchEntry> patches = new ArrayList<>();
 		for (PlannedPatch p : plan.patches()) {

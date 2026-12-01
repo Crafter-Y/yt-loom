@@ -23,7 +23,7 @@ class MavenMappingsSourceTest {
 	void fetchesBuildFromRepository() throws Exception {
 		Path repo = tmp.resolve("repo");
 		publish(repo, FixtureRelease.BUILD);
-		Project project = ProjectBuilder.builder().build(); // own dir: Gradle keeps files locked on Windows
+		Project project = ProjectBuilder.builder().build();
 
 		ReleaseFiles files = new MavenMappingsSource(project, repo.toUri())
 				.fetch(MappingsBuild.parse(FixtureRelease.BUILD), "1.0.0", List.of("1.0.0", "0.9.0"));

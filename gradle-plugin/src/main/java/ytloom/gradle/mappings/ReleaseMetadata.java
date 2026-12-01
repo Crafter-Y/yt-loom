@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** The {@code yt-mappings-<build>.json} asset of a mappings release (schema 2: one release for every version). */
 public record ReleaseMetadata(MappingsBuild mappings, Map<String, String> apkMd5ByVersion) {
 	public static final int SCHEMA = 2;
 

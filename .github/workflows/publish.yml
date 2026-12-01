@@ -1,6 +1,5 @@
 name: Publish
 
-# Manual only: nothing is published until someone runs this.
 on:
   workflow_dispatch:
 
@@ -19,8 +18,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # PACKAGES_TOKEN: a token with read:packages (yt-re's and the patchers' packages; GITHUB_TOKEN cannot read other
-      # owners' packages) and write:packages (this repository's).
       - name: Build and publish
         run: ./gradlew build publish
         env:

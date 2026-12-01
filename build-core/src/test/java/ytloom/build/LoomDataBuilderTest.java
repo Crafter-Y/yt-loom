@@ -63,7 +63,6 @@ class LoomDataBuilderTest {
 				runtimeJars, Compiled.apiClasses(), w.namedJar(), null, w.namedV2(), w.snapshots(), w.apks(), w.apkMd5(), null, "test_", null, null);
 	}
 
-	/** An input with resources and transforms; skips the test without an SDK that has aapt2. */
 	static LoomBuildInput resInput(Map<String, String> sources, Path resDir) {
 		FixtureWorld w = World.get();
 		assumeTrue(w.androidJar() != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");
@@ -79,7 +78,6 @@ class LoomDataBuilderTest {
 		return out;
 	}
 
-	/** The output for {@link #MIXIN} alone, built once for the tests that only read it. */
 	static synchronized Path defaultBuild() throws Exception {
 		if (defaultOut == null) defaultOut = build(input(MIXIN));
 		return defaultOut;
@@ -350,7 +348,6 @@ class LoomDataBuilderTest {
 	void transformNotInExtension() throws Exception {
 		Path out = build(resInput(Map.of("com.example.test.HideAdsMixin", MIXIN, "com.example.test.Rename", TRANSFORM), null));
 
-		// Relocated under the project package, so two bundles with the same transform class never clash.
 		String relocated = PREFIX.pkg() + "/t/com/example/test/Rename";
 		assertEquals(List.of(relocated), catalog(out).patches().get(0).transforms());
 		assertEquals(relocated, new ClassReader(Files.readAllBytes(out.resolve("transforms/" + relocated + ".class"))).getClassName());

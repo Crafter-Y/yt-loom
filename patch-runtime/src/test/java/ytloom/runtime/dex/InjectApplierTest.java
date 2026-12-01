@@ -107,7 +107,6 @@ class InjectApplierTest {
 
 	@Test
 	void countIsTakenBeforeTailAndOrdinal() {
-		// the build saw one return; another patch added a second, so TAIL would silently pick a different one
 		InjectEntry tail = entry("two", "(Z)I", "plusTen", "(ILjava/lang/Object;Z)I", at(AtEntry.Point.TAIL), 1);
 		assertThrows(LoomPatchException.class, () -> apply("two", tail));
 		AtEntry first = new AtEntry(AtEntry.Point.RETURN, null, 0, null, 0, AtEntry.Shift.BEFORE, null, null);

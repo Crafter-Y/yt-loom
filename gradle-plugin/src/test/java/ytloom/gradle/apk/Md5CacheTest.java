@@ -27,7 +27,6 @@ class Md5CacheTest {
 		Path file = Files.write(tmp.resolve("x.apk"), new byte[]{1, 2, 3});
 		FileTime time = Files.getLastModifiedTime(file);
 		String first = new Md5Cache(tmp.resolve("cache")).md5(file);
-		// Same size and time, other content: the stored sum wins, proving no recomputation.
 		Files.write(file, new byte[]{9, 9, 9});
 		Files.setLastModifiedTime(file, time);
 		assertEquals(first, new Md5Cache(tmp.resolve("cache")).md5(file));
@@ -36,7 +35,6 @@ class Md5CacheTest {
 	@Test
 	void cacheThatCannotBeWrittenStillHashes() throws Exception {
 		Path file = Files.write(tmp.resolve("x.apk"), new byte[]{1, 2, 3});
-		// A non-empty directory where the cache file belongs: storing fails, as when another build holds the file.
 		Path blocked = Files.createDirectories(tmp.resolve("cache").resolve("apk-md5.properties"));
 		Files.createFile(blocked.resolve("x"));
 		assertEquals(Md5Cache.compute(file), new Md5Cache(tmp.resolve("cache")).md5(file));

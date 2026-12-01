@@ -54,7 +54,6 @@ class BridgeGeneratorTest {
 				"create", "()Lcom/example/Player;", "a", "c", "()La;", true, false, CtorKind.NO_ARG, InjectorKind.INJECT, HEAD, false, 1, null, -1, List.of());
 	}
 
-	/** Named fixture classes, the mixin and its bridge, with the mixin field added to Player. */
 	static ClassLoader load(boolean privateHandler, boolean open, List<ResolvedInject> injects, List<BridgeMethod> out) throws IOException {
 		return load(MIXIN.replace("HANDLER_ACCESS", privateHandler ? "private" : ""), open, injects, out);
 	}
@@ -86,7 +85,6 @@ class BridgeGeneratorTest {
 		};
 	}
 
-	/** Adds the mixin fields as the patch would (public; static and/or instance). */
 	static byte[] addField(byte[] cls, boolean asStatic, boolean asInstance) {
 		ClassWriter writer = new ClassWriter(0);
 		new ClassReader(cls).accept(new ClassVisitor(Opcodes.ASM9, writer) {
@@ -198,7 +196,6 @@ class BridgeGeneratorTest {
 
 	@Test
 	void reentrantConstructionKeepsOneInstance() throws Exception {
-		// The mixin's constructor runs a target of the same mixin on the same object (the monitor is reentrant).
 		ClassLoader loader = load(REENTRANT, true, List.of(play(CtorKind.TARGET)), new ArrayList<>());
 		Object player = loader.loadClass("com.example.Player").getConstructor().newInstance();
 		call(loader, "inject$0", player, null);

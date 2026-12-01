@@ -13,7 +13,6 @@ import ytloom.runtime.sites.SiteMatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Applies one {@link InjectEntry} to its target method. */
 public final class InjectApplier {
 	private InjectApplier() {
 	}
@@ -21,7 +20,6 @@ public final class InjectApplier {
 	public static Method apply(Method target, InjectEntry inject) {
 		AtEntry.Point point = inject.at().point();
 		if (inject.kind().equals("INJECT") && point == AtEntry.Point.HEAD && inject.shares().isEmpty()) {
-			// plain HEAD injects run before the parameter copies, in the order they were applied, as Mixin's do
 			MethodFrame head = MethodFrame.open(target);
 			head.addHeadBlock(new HeadBlock(bridge(inject), inject.cancellable(), inject.callbackType()));
 			return head.finish();
@@ -46,7 +44,6 @@ public final class InjectApplier {
 			int site = sites.get(i);
 			switch (inject.kind() + " " + point) {
 				case "INJECT HEAD":
-					// With shares: right after the frame header, which creates them.
 					SiteEdits.callAfter(frame, site - 1, bridge, inject.callbackType(), inject.cancellable(), ret);
 					break;
 				case "INJECT RETURN":
@@ -114,12 +111,10 @@ public final class InjectApplier {
 		return ((OneRegisterInstruction) frame.code().getInstructions().get(site)).getRegisterA();
 	}
 
-	/** The type value bridges take first and return. */
 	private static String valueType(MethodReference bridge) {
 		return bridge.getParameterTypes().get(0).toString();
 	}
 
-	/** A call's {@code move-result} belongs to it: "after the call" means after that. */
 	private static int withResult(MethodFrame frame, int site) {
 		List<? extends Instruction> insns = frame.code().getInstructions();
 		boolean result = site + 1 < insns.size() && insns.get(site + 1).getOpcode().name().startsWith("MOVE_RESULT");
@@ -135,7 +130,6 @@ public final class InjectApplier {
 		return desc.substring(desc.indexOf(')') + 1);
 	}
 
-	/** Parameter types of a dex method descriptor {@code (Lcom/a;IJ)V}. */
 	static List<String> parameterTypes(String desc) {
 		List<String> types = new ArrayList<>();
 		int i = 1;

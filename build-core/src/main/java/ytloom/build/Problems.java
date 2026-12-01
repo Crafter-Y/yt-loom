@@ -5,7 +5,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Collects build problems so a run reports all of them at once. */
 public final class Problems {
 	private final Set<String> problems = new LinkedHashSet<>();
 

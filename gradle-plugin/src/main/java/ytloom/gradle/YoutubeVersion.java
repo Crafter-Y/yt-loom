@@ -3,7 +3,6 @@ package ytloom.gradle;
 import java.util.Arrays;
 import java.util.Collection;
 
-/** A YouTube version such as {@code 20.21.37}, compared numerically part by part. */
 public record YoutubeVersion(int[] parts) implements Comparable<YoutubeVersion> {
 	public static YoutubeVersion parse(String version) {
 		if (version == null || !version.matches("\\d+(\\.\\d+)*")) {
@@ -12,7 +11,6 @@ public record YoutubeVersion(int[] parts) implements Comparable<YoutubeVersion> 
 		return new YoutubeVersion(Arrays.stream(version.split("\\.")).mapToInt(Integer::parseInt).toArray());
 	}
 
-	/** The highest of the given versions, returned in its original spelling. */
 	public static String newest(Collection<String> versions) {
 		String newest = null;
 		for (String version : versions) {

@@ -12,10 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Writes {@code <pkg>/LoomPatches}: one {@code public static final} patch field per named patch, which is how the
- * patchers discover patches in a bundle. Each field comes from the relocated backend factory.
- */
 public final class PatchClassGenerator {
 	static final String RUNTIME_PACKAGE = "ytloom/runtime/";
 
@@ -26,7 +22,6 @@ public final class PatchClassGenerator {
 		return prefix.pkg() + "/LoomPatches";
 	}
 
-	/** The factory's name after relocating {@code ytloom/runtime/} to {@link ProjectPrefix#patchRuntime()}. */
 	public static String relocatedFactory(ProjectPrefix prefix, BackendSpec backend) {
 		return prefix.patchRuntime() + backend.factory().substring(RUNTIME_PACKAGE.length());
 	}
@@ -34,7 +29,7 @@ public final class PatchClassGenerator {
 	public static byte[] generate(ProjectPrefix prefix, Catalog catalog, BackendSpec backend) {
 		String owner = className(prefix);
 		String patchDesc = "L" + backend.patchType() + ";";
-		Map<String, String> fields = new LinkedHashMap<>(); // field → patch id
+		Map<String, String> fields = new LinkedHashMap<>();
 		Set<String> used = new HashSet<>();
 		for (PatchEntry patch : catalog.patches()) {
 			if (patch.name() == null) continue;
@@ -63,7 +58,6 @@ public final class PatchClassGenerator {
 		return cw.toByteArray();
 	}
 
-	/** camelCase of the words of {@code name}, Java identifier characters only. */
 	static String fieldName(String name) {
 		StringBuilder out = new StringBuilder();
 		boolean upper = false;

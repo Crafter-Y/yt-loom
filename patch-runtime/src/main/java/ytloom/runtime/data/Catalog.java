@@ -3,7 +3,6 @@ package ytloom.runtime.data;
 import java.util.List;
 import java.util.Objects;
 
-/** A bundle's patches and configured versions. */
 public final class Catalog {
 	private final String prefixId;
 	private final String name;
@@ -11,10 +10,6 @@ public final class Catalog {
 	private final List<PatchEntry> patches;
 	private final boolean hasResources;
 
-	/**
-	 * @param name         the project name, shown in messages
-	 * @param hasResources whether the bundle adds resources ({@link LoomDataCodec#resourceIndexPath})
-	 */
 	public Catalog(String prefixId, String name, List<String> versions, List<PatchEntry> patches, boolean hasResources) {
 		this.prefixId = prefixId;
 		this.name = name;

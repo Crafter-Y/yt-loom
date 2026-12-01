@@ -10,7 +10,6 @@ import ytloom.build.ApiNames;
 
 import java.util.Arrays;
 
-/** Makes private injector handlers package-private in the shipped copy, so the bridge can call them. */
 public final class HandlerAccess {
 	private HandlerAccess() {
 	}

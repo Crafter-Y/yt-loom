@@ -4,10 +4,8 @@ import ytloom.build.model.InjectorKind;
 
 import java.util.Map;
 
-/** Names of yt-loom's api types as the build sees them in class files, before relocation. */
 public final class ApiNames {
 	public static final String PACKAGE = "ytloom/api/";
-	/** The resource API; patch code, so it is not shipped in the extension. */
 	public static final String RES_PACKAGE = "ytloom/api/res/";
 
 	public static final String CALLBACK_INFO = "ytloom/api/CallbackInfo";
@@ -25,7 +23,6 @@ public final class ApiNames {
 	public static final String TRANSFORM_DESC = "Lytloom/api/res/ResourceTransform;";
 	public static final String OPTION_DESC = "Lytloom/api/Option;";
 
-	/** Injector annotation descriptors and their kinds. */
 	public static final Map<String, InjectorKind> INJECTORS = Map.ofEntries(Map.entry(INJECT_DESC, InjectorKind.INJECT),
 			Map.entry("Lytloom/api/ModifyReturnValue;", InjectorKind.MODIFY_RETURN_VALUE),
 			Map.entry("Lytloom/api/ModifyExpressionValue;", InjectorKind.MODIFY_EXPRESSION_VALUE),
@@ -42,7 +39,6 @@ public final class ApiNames {
 	private ApiNames() {
 	}
 
-	/** The callback a handler of a target gets: {@code CallbackInfo} for void targets, else {@code CallbackInfoReturnable}. */
 	public static String callback(boolean voidTarget) {
 		return voidTarget ? CALLBACK_INFO : CALLBACK_RETURNABLE;
 	}

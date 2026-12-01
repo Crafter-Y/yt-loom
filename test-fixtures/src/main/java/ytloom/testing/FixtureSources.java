@@ -2,10 +2,6 @@ package ytloom.testing;
 
 import java.util.Map;
 
-/**
- * Java sources of the fixture world: YouTube "1.0.0" and "1.1.0" in official (obfuscated) names, and the named jar
- * of 1.0.0 (already public, as part 1's publicizer leaves it). Names follow the table in {@link FixtureWorld}.
- */
 public final class FixtureSources {
 	private FixtureSources() {
 	}

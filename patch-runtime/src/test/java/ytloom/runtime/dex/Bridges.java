@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Stand-ins for generated bridges: record their arguments and cancel, set a value or throw as configured. */
 public final class Bridges {
 	public static final String TYPE = "Lytloom/runtime/dex/Bridges;";
 	public static final String CI = "Lytloom/api/CallbackInfo;";
@@ -44,7 +43,6 @@ public final class Bridges {
 		return handle(new CallbackInfo("withString", true), self, s);
 	}
 
-	/** Recorded as {@code ("second", s)}; never cancels. */
 	public static CallbackInfo second(Object self, String s) {
 		calls.add(Arrays.asList("second", s));
 		return new CallbackInfo("second", false);

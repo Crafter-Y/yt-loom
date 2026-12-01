@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/** A temp folder standing in for the decoded APK. */
 final class FakeResourceAdapter implements ResourceAdapter {
 	static final String LAYOUT = "<FrameLayout xmlns:android=\"http://schemas.android.com/apk/res/android\""
 			+ " android:id=\"@+id/player\" android:layout_height=\"100dp\">"
@@ -24,7 +23,6 @@ final class FakeResourceAdapter implements ResourceAdapter {
 		this.root = root;
 	}
 
-	/** A decoded YouTube with {@code string/app_name}, {@code string/greeting}, {@code drawable/existing} and a layout. */
 	static FakeResourceAdapter youtube(Path root) throws IOException {
 		FakeResourceAdapter a = new FakeResourceAdapter(root);
 		a.write("res/values/strings.xml", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n"
@@ -45,7 +43,6 @@ final class FakeResourceAdapter implements ResourceAdapter {
 		return Files.readString(root.resolve(path));
 	}
 
-	/** Every file and its content, to compare before and after. */
 	Map<String, String> snapshot() throws IOException {
 		Map<String, String> files = new TreeMap<>();
 		try (Stream<Path> walk = Files.walk(root)) {

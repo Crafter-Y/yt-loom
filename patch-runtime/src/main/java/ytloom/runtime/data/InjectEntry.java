@@ -5,7 +5,6 @@ import ytloom.runtime.sites.AtEntry;
 import java.util.List;
 import java.util.Objects;
 
-/** One injector applied to a target method. Types are dex types, descriptors dex form. */
 public final class InjectEntry {
 	private final String patchId;
 	private final String owner;
@@ -24,14 +23,12 @@ public final class InjectEntry {
 	private final int expectedMatches;
 	private final List<String> shares;
 
-	/** An {@code @Inject} at method entry. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType) {
 		this(patchId, owner, name, desc, isStatic, cancellable, bridgeOwner, bridgeName, bridgeDesc, callbackType, "INJECT",
 				new AtEntry(AtEntry.Point.HEAD, null, 0, null, -1, AtEntry.Shift.BEFORE, null, null), -1, null, 1, List.of());
 	}
 
-	/** {@code kind}: the injector annotation in upper snake case; {@code shares}: keys of the {@code @Share}d values the bridge takes. */
 	public InjectEntry(String patchId, String owner, String name, String desc, boolean isStatic, boolean cancellable,
 			String bridgeOwner, String bridgeName, String bridgeDesc, String callbackType, String kind, AtEntry at, int argIndex,
 			String ifOption, int expectedMatches, List<String> shares) {
@@ -57,17 +54,14 @@ public final class InjectEntry {
 		return patchId;
 	}
 
-	/** Target class. */
 	public String owner() {
 		return owner;
 	}
 
-	/** Target method name. */
 	public String name() {
 		return name;
 	}
 
-	/** Target method descriptor, with return type. */
 	public String desc() {
 		return desc;
 	}
@@ -92,7 +86,6 @@ public final class InjectEntry {
 		return bridgeDesc;
 	}
 
-	/** {@code CallbackInfo} or {@code CallbackInfoReturnable}, relocated, as a dex type. */
 	public String callbackType() {
 		return callbackType;
 	}
@@ -105,17 +98,14 @@ public final class InjectEntry {
 		return at;
 	}
 
-	/** {@code @ModifyArg}'s argument index; for {@code @Add} 1 when the handler calls super; -1 otherwise. */
 	public int argIndex() {
 		return argIndex;
 	}
 
-	/** The boolean option that must be on for this inject, or null. */
 	public String ifOption() {
 		return ifOption;
 	}
 
-	/** How many sites the build matched in the unpatched method. */
 	public int expectedMatches() {
 		return expectedMatches;
 	}

@@ -25,7 +25,6 @@ class ConstantUseTest {
 			+ "\tpublic long wide() { long x = 7L; return x; }\n"
 			+ "}\n");
 
-	/** The type ConstantUse proves for the first constant instruction of {@code method}. */
 	static Optional<Character> firstConstant(String method) {
 		Method m = METHODS.get(method);
 		List<Instruction> insns = new ArrayList<>();

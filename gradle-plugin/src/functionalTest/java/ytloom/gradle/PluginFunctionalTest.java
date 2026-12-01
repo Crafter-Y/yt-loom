@@ -19,7 +19,6 @@ class PluginFunctionalTest {
 				+ "\tmappingsSource = file('releases/" + build + "')";
 	}
 
-	/** Mappings from the project's Maven repository {@code maven/}, which {@link FunctionalProject#publishRelease} fills. */
 	private static String remoteBlock(FunctionalProject p) {
 		return "\tapkDir = file('apks')\n\tversions = ['0.9.0', '1.0.0']\n\tmappingsRepository = '" + p.maven.toUri() + "'";
 	}
@@ -29,7 +28,6 @@ class PluginFunctionalTest {
 		FunctionalProject p = FunctionalProject.create("compiles");
 		p.writeRelease("1.0.0+build.3", "");
 		p.buildFile(localBlock("1.0.0+build.3"));
-		// play() is private in the APK, so this compiles only against the publicized named jar.
 		p.javaSource("Uses", "public class Uses {\n\tvoid run() {\n\t\tandroid.util.Log.i(\"a\", \"b\");\n\t\tnew com.example.Player().play();\n\t}\n}\n");
 
 		BuildResult result = p.runner("compileJava").build();
@@ -39,7 +37,6 @@ class PluginFunctionalTest {
 	@Test
 	void secondRunHitsCache() {
 		FunctionalProject p = FunctionalProject.create("cache");
-		// A mapping unique to this run gives a cache entry no earlier run has built.
 		String unique = "u" + System.nanoTime();
 		p.writeRelease("1.0.0+build.3", "c\t" + unique + "\tcom/example/" + unique + "\n");
 		p.buildFile(localBlock("1.0.0+build.3"));

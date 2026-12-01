@@ -51,7 +51,6 @@ class LoadBundleTest {
             "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n" +
             "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n"
 
-        /** Builds a Morphe bundle of the fixture mixin (plus [extra] sources and [res] files) for the given prefix. */
         fun bundle(prefix: ProjectPrefix, extra: Map<String, String> = mapOf(), res: Map<String, String> = mapOf()): File {
             val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
             val api = location(CallbackInfo::class.java)
@@ -119,7 +118,6 @@ class LoadBundleTest {
 
     @Test
     fun entryInjectionWithMorpheDexlib() {
-        // Only Morphe's dexlib2 fork is on this test classpath (see build.gradle).
         assertTrue(
             DexBackedDexFile::class.java.protectionDomain.codeSource.location.toString().contains("MorpheApp"),
             DexBackedDexFile::class.java.protectionDomain.codeSource.location.toString(),

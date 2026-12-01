@@ -2,8 +2,6 @@ rootProject.name = 'yt-loom'
 
 dependencyResolutionManagement {
 	repositories {
-		// GitHub Packages needs a token even for public packages: gpr.user and gpr.key in ~/.gradle/gradle.properties, or
-		// GITHUB_ACTOR and GITHUB_TOKEN.
 		[
 				'https://maven.pkg.github.com/Crafter-Y/yt-re'          : 'com.github.Crafter-Y.yt-re',
 				'https://maven.pkg.github.com/revanced/revanced-patcher': 'app.revanced',
@@ -24,7 +22,6 @@ dependencyResolutionManagement {
 			name = 'FabricMC'
 			url = 'https://maven.fabricmc.net/'
 		}
-		// Morphe's dependencies (its dexlib2 fork, arsclib).
 		maven {
 			name = 'JitPack'
 			url = 'https://jitpack.io'

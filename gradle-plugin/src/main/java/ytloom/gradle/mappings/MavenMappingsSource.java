@@ -11,11 +11,6 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Mappings releases published by yt-re as the Maven module {@code com.github.Crafter-Y.yt-re:yt-mappings:<build>}: the
- * metadata is the main artifact ({@code .json}), the gzipped Tiny files are classifiers {@code named-<version>} and
- * {@code intermediary-<version>} ({@code .tiny.gz}). GitHub Packages needs a token even for public packages.
- */
 public final class MavenMappingsSource implements MappingsSource {
 	public static final String GROUP = "com.github.Crafter-Y.yt-re";
 	public static final String MODULE = "yt-mappings";
@@ -42,7 +37,6 @@ public final class MavenMappingsSource implements MappingsSource {
 		return resolve(build.toString(), classifier, "tiny.gz");
 	}
 
-	/** The newest numbered release, else a local one; {@code fresh} skips Gradle's cache of version listings. */
 	public MappingsBuild latest(boolean fresh) {
 		ensureRepository();
 		try {
@@ -93,7 +87,6 @@ public final class MavenMappingsSource implements MappingsSource {
 		return property("ytLoom.githubToken", "gpr.key", "GITHUB_TOKEN");
 	}
 
-	/** The first of two Gradle properties and an environment variable that is set. */
 	private String property(String gradleProperty, String fallbackProperty, String environment) {
 		String value = project.getProviders().gradleProperty(gradleProperty)
 				.orElse(project.getProviders().gradleProperty(fallbackProperty))

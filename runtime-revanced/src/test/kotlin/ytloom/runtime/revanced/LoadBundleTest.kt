@@ -36,7 +36,6 @@ class LoadBundleTest {
             "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n" +
             "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n"
 
-        /** Builds a ReVanced bundle of the fixture mixin (plus [extra] sources and [res] files) for the given prefix. */
         fun bundle(prefix: ProjectPrefix, extra: Map<String, String> = mapOf(), res: Map<String, String> = mapOf()): File {
             val dir = Files.createTempDirectory(Files.createDirectories(Path.of("build/load-bundle-test")), prefix.id())
             val api = location(CallbackInfo::class.java)
@@ -98,7 +97,6 @@ class LoadBundleTest {
 
     private fun closure(patch: Patch): Set<Patch> = setOf(patch) + patch.dependencies.flatMap { closure(it) }
 
-    /** The patcher's internal patch type (BYTECODE, RESOURCE, RAW_RESOURCE). */
     private fun type(patch: Patch): String =
         Patch::class.java.getDeclaredField("type").apply { isAccessible = true }.get(patch).toString()
 
@@ -141,7 +139,6 @@ class LoadBundleTest {
             "\t@ytloom.api.Option public static int count = 3;\n}\n"
         val bundle = bundle(ProjectPrefix.of("com.example", "options"), mapOf("com.example.test.Opts" to options))
         val patch = loadPatches(bundle) { file, e -> throw AssertionError(file.toString(), e) }.single()
-        // ReVanced keys options by name, which is the title.
         val pkg = patch.options["Package name"]!!
         assertEquals("app.loom", pkg.default)
         assertEquals("d", pkg.description)

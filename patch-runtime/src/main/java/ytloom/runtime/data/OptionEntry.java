@@ -2,12 +2,6 @@ package ytloom.runtime.data;
 
 import java.util.Objects;
 
-/**
- * A patch option: a static field of an extension class, set when patching.
- *
- * <p>Values are {@code String}, {@code Boolean}, {@code Integer} or {@code Long} by {@link #type()}; in the bundle data
- * they are written as text ({@link #format}, {@link #parse}).
- */
 public final class OptionEntry {
 	public static final String STRING = "Ljava/lang/String;";
 	public static final String BOOLEAN = "Z";
@@ -24,12 +18,6 @@ public final class OptionEntry {
 	private final boolean required;
 	private final String transformOwner;
 
-	/**
-	 * @param owner          internal name of the extension class that declares the field
-	 * @param title          shown by the patchers; empty for the key
-	 * @param transformOwner internal name of the field's class among the transform classes, or null if no transform
-	 *                       reads the option
-	 */
 	public OptionEntry(String key, String type, String owner, String field, Object defaultValue, String title,
 			String description, boolean required, String transformOwner) {
 		this.key = key;
@@ -47,7 +35,6 @@ public final class OptionEntry {
 		return key;
 	}
 
-	/** The field's type descriptor, one of {@link #STRING}, {@link #BOOLEAN}, {@link #INT}, {@link #LONG}. */
 	public String type() {
 		return type;
 	}
@@ -80,10 +67,6 @@ public final class OptionEntry {
 		return transformOwner;
 	}
 
-	/**
-	 * A value from a patcher as this option's type; null stays null for a {@code String} and becomes the default
-	 * otherwise.
-	 */
 	public Object coerce(Object value) {
 		if (value == null) return type.equals(STRING) ? null : defaultValue;
 		switch (type) {

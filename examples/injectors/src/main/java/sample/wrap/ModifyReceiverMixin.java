@@ -7,7 +7,6 @@ import ytloom.api.At;
 import ytloom.api.Mixin;
 import ytloom.api.ModifyReceiver;
 
-/** @ModifyReceiver chooses the object a call is made on. */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class ModifyReceiverMixin {
 	@ModifyReceiver(method = "buildProtoRequestUri", at = @At(value = "INVOKE", target = "Landroid/net/Uri$Builder;build()Landroid/net/Uri;"))

@@ -1,6 +1,5 @@
 package ytloom.build.apk;
 
-/** Where a member reference lands: in the APK, possibly in the Android platform, or nowhere. */
 public record Resolution(Kind kind, MemberInfo member) {
 	public enum Kind { FOUND, PLATFORM, MISSING }
 

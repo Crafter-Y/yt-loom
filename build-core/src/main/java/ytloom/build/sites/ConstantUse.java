@@ -17,15 +17,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** Proves the type of a numeric constant from the first instruction that reads it; dex constants carry no type. */
 public final class ConstantUse {
-	/** Read, but the reader accepts several types (int or float, int or reference, …). */
 	private static final char AMBIGUOUS = '?';
 
 	private ConstantUse() {
 	}
 
-	/** {@code I}, {@code J}, {@code F}, {@code D}, {@code Z}, {@code B}, {@code S}, {@code C} or {@code L}; empty when not provable. */
 	public static Optional<Character> provenType(Method method, int constIndex) {
 		List<Instruction> insns = new ArrayList<>();
 		method.getImplementation().getInstructions().forEach(insns::add);
@@ -40,7 +37,6 @@ public final class ConstantUse {
 		return Optional.empty();
 	}
 
-	/** The type {@code insn} reads {@code register} as, {@link #AMBIGUOUS}, or null when it does not read it. */
 	private static Character readType(Method method, Instruction insn, int register) {
 		Opcode op = insn.getOpcode();
 		String n = op.name();
@@ -93,7 +89,6 @@ public final class ConstantUse {
 		return null;
 	}
 
-	/** Typed arithmetic, comparisons and conversions name their operand type: {@code ADD_INT}, {@code CMPL_FLOAT}, {@code LONG_TO_INT}. */
 	private static Character arithmetic(Instruction insn, String n, int register) {
 		Character type = n.startsWith("INT_TO") ? Character.valueOf('I') : n.startsWith("LONG_TO") ? Character.valueOf('J')
 				: n.startsWith("FLOAT_TO") ? Character.valueOf('F') : n.startsWith("DOUBLE_TO") ? Character.valueOf('D')

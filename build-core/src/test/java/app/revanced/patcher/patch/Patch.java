@@ -1,6 +1,5 @@
 package app.revanced.patcher.patch;
 
-/** Test stub of ReVanced's Patch: records what the factory was asked for. */
 public class Patch {
 	public final String prefixId;
 	public final String patchId;

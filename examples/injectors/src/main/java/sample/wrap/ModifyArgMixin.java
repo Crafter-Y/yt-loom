@@ -6,7 +6,6 @@ import ytloom.api.At;
 import ytloom.api.Mixin;
 import ytloom.api.ModifyArg;
 
-/** @ModifyArg replaces one argument of a call, here picked by its constant argument "youtubei/v1". */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class ModifyArgMixin {
 	@ModifyArg(method = "buildProtoRequestUri", at = @At(value = "INVOKE",

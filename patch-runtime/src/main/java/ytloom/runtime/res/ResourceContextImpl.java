@@ -12,10 +12,6 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * One transform's view of the decoded APK. XML files it opens are parsed here and written by {@link #saveAll} only
- * after {@code apply} returns, so a failing transform changes no XML file.
- */
 final class ResourceContextImpl implements ResourceContext {
 	private final ResourceAdapter adapter;
 	private final String version;
@@ -62,7 +58,6 @@ final class ResourceContextImpl implements ResourceContext {
 		return file;
 	}
 
-	/** Like {@link #xml}, starting from an empty {@code <resources>} if the file does not exist; written by {@link #saveAll}. */
 	XmlFileImpl xmlOrCreate(String path) {
 		if (!opened.containsKey(path) && !adapter.file(path).exists()) {
 			try {

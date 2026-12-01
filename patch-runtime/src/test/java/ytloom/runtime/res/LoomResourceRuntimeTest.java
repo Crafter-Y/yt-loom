@@ -31,7 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LoomResourceRuntimeTest {
 	static final String ANDROID = "http://schemas.android.com/apk/res/android";
 
-	/** Bundle data for prefix "p" adding the given {@code res/...} files; values files are those under values*. */
 	static LoomResourceRuntime runtime(Path dir, Map<String, String> res) throws Exception {
 		return runtime(dir, res, "sample");
 	}
@@ -278,7 +277,6 @@ class LoomResourceRuntimeTest {
 		assertThrows(LoomPatchException.class, () -> runtime.runTransforms(app, "1.0.0", List.of(internal(EditThenFail.class))));
 
 		assertEquals(before, app.snapshot(), "no partial edits");
-		// A later patch editing the same file must not trip over a document left open.
 		runtime.runTransforms(app, "1.0.0", List.of(internal(SetGreeting.class)));
 		assertTrue(app.read("res/values/strings.xml").contains("It\\'s"));
 	}

@@ -25,20 +25,12 @@ import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
-/**
- * Writes a patch bundle: the patch code (backend runtime and yt-loom's resource API relocated under the project
- * package, resource transforms under their own names), the generated {@code LoomPatches}, the data, a
- * {@code classes.dex} of all classes (what the Android managers load) and a manifest. Entries are sorted and carry a
- * fixed time, so only the {@code Timestamp} attribute varies.
- */
 public final class BundleWriter {
-	/** 1980-02-01, the earliest time a zip entry stores exactly. */
 	private static final long FIXED_TIME = 315_532_800_000L + 31L * 24 * 3600 * 1000;
 
 	private BundleWriter() {
 	}
 
-	/** @param apiJar yt-loom's api (folder or jar); its {@code ytloom/api/res/} classes are shipped for transforms */
 	public static void write(BackendSpec backend, ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar,
 			BundleInfo info, Path outFile) {
 		try {
@@ -54,7 +46,6 @@ public final class BundleWriter {
 		}
 	}
 
-	/** Backend runtime and resource API relocated under the project package, transforms as the data dir holds them. */
 	private static Map<String, byte[]> patchCode(ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar) {
 		Map<String, byte[]> patchCode = new TreeMap<>(ClassFiles.read(runtimeJars));
 		ClassFiles.read(List.of(apiJar), name -> name.startsWith(ApiNames.RES_PACKAGE)).forEach(patchCode::putIfAbsent);
@@ -70,7 +61,6 @@ public final class BundleWriter {
 		}
 	}
 
-	/** Every data file by its path in the data dir, except the transforms, which ship as classes. */
 	private static Map<String, byte[]> dataEntries(Path dataDir) throws IOException {
 		Path transforms = dataDir.resolve(LoomDataWriter.TRANSFORMS_DIR);
 		Map<String, byte[]> entries = new TreeMap<>();
@@ -82,7 +72,6 @@ public final class BundleWriter {
 		return entries;
 	}
 
-	/** The manifest first, then the entries in their (sorted) order, all with {@link #FIXED_TIME}. */
 	private static void writeJar(Path outFile, Manifest manifest, Map<String, byte[]> entries) throws IOException {
 		Files.createDirectories(outFile.toAbsolutePath().getParent());
 		try (OutputStream out = Files.newOutputStream(outFile); JarOutputStream jar = new JarOutputStream(out)) {

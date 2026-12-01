@@ -26,7 +26,6 @@ class TargetResolverTest {
 
 	private static int counter;
 
-	/** Compiles one mixin {@code t.M} with the given header annotation and body. */
 	private static MixinDecl mixin(String annotation, String body) {
 		Path dir = Compiled.toDir(Path.of("build/resolve-test/" + counter++), Map.of("t.M",
 				"package t;\nimport ytloom.api.*;\nimport com.example.*;\n" + annotation + "\npublic class M {\n" + body + "\n}\n"),
@@ -204,7 +203,7 @@ class TargetResolverTest {
 		String problems = problemsOf(m, "1.0.0");
 		assertTrue(problems.contains("ordinal 2") && problems.contains("2 matches"), problems);
 		Problems newer = new Problems();
-		assertEquals(3, resolve(m, "1.1.0", newer).get(0).expectedMatches()); // counted before the ordinal picks one
+		assertEquals(3, resolve(m, "1.1.0", newer).get(0).expectedMatches());
 		newer.throwIfAny();
 	}
 

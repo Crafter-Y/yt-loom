@@ -1,17 +1,9 @@
 package ytloom.runtime.res;
 
-/**
- * Escaping of string resource text as aapt2 reads it. XML escaping ({@code &}, {@code <}) is the DOM serializer's
- * job; this covers the backslash escapes and quoting on top of it.
- */
 public final class AndroidStrings {
 	private AndroidStrings() {
 	}
 
-	/**
-	 * Text → resource value: backslash, quotes, newline and tab escaped, and a leading {@code @} or {@code ?}. Text whose
-	 * whitespace aapt2 would collapse or trim (leading, trailing or repeated) is wrapped in double quotes.
-	 */
 	public static String escape(String text) {
 		boolean quote = needsQuotes(text);
 		StringBuilder out = new StringBuilder(text.length() + 8);
@@ -53,10 +45,6 @@ public final class AndroidStrings {
 		return text.contains("  ");
 	}
 
-	/**
-	 * Resource value → text, as aapt2 reads it: resolves backslash escapes (including {@code \\uXXXX}), drops unescaped
-	 * quotes, and outside quotes collapses whitespace runs to one space and trims the ends.
-	 */
 	public static String unescape(String value) {
 		StringBuilder out = new StringBuilder(value.length());
 		boolean quoted = false;

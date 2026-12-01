@@ -4,12 +4,10 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
-/** Tiny class files generated with ASM, for fixture APKs. */
 public final class TestClasses {
 	private TestClasses() {
 	}
 
-	/** A public class {@code name} with a default constructor and a void method {@code method()} of the given access. */
 	public static byte[] simpleClass(String name, String method, int methodAccess) {
 		ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
 		cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);

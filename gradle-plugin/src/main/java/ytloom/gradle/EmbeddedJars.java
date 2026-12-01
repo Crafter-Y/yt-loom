@@ -12,10 +12,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/**
- * The jars the plugin carries inside itself ({@code ytloom/embedded/<module>.jar}): the api consumers compile
- * against and the patch-time runtimes that go into bundles. Extracted once per content into the global cache.
- */
 public final class EmbeddedJars {
 	public static final String API = "api";
 	public static final String PATCH_RUNTIME = "patch-runtime";
@@ -25,7 +21,6 @@ public final class EmbeddedJars {
 	private EmbeddedJars() {
 	}
 
-	/** @return {@code <cacheRoot>/embedded/<module>-<hash>.jar}, written if absent */
 	public static Path extract(Path cacheRoot, String module) {
 		byte[] bytes = resource("ytloom/embedded/" + module + ".jar");
 		Path target = cacheRoot.resolve("embedded").resolve(module + "-" + hash(bytes) + ".jar");
@@ -40,7 +35,7 @@ public final class EmbeddedJars {
 				} catch (AtomicMoveNotSupportedException e) {
 					Files.move(tmp, target);
 				} catch (IOException e) {
-					if (!Files.isRegularFile(target)) throw e; // a concurrent build wrote the same content
+					if (!Files.isRegularFile(target)) throw e;
 				}
 			} finally {
 				Files.deleteIfExists(tmp);
@@ -51,7 +46,6 @@ public final class EmbeddedJars {
 		}
 	}
 
-	/** The plugin's own version, which is also the version of the api module it installs. */
 	public static String pluginVersion() {
 		return new String(resource("ytloom/embedded/version.txt"), StandardCharsets.UTF_8).trim();
 	}

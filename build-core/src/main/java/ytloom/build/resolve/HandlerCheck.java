@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
-/** Checks a handler's signature against its injector kind, target and site. */
 final class HandlerCheck {
 	private final InjectorDecl inject;
 	private final String where;
@@ -33,7 +32,6 @@ final class HandlerCheck {
 		this.problems = problems;
 	}
 
-	/** Whether the handler fits; adds a problem otherwise. */
 	boolean check(String targetNamedDesc, AtEntry at, SiteCall site) {
 		if (site != null && site.isSuper() && inject.kind() != InjectorKind.INJECT) {
 			return fail(inject.kind() + " cannot replace a super call; only the class itself can make it");
@@ -58,7 +56,6 @@ final class HandlerCheck {
 		};
 	}
 
-	/** {@code R handler(target parameters…)}, plus a last {@code Operation<R>} for {@code @WrapMethod}. */
 	private boolean wholeMethod(Type target, Type handler) {
 		List<Type> args = new ArrayList<>(List.of(target.getArgumentTypes()));
 		if (inject.kind() == InjectorKind.WRAP_METHOD) args.add(Type.getObjectType(ApiNames.OPERATION));
@@ -69,7 +66,6 @@ final class HandlerCheck {
 				+ describe(handler));
 	}
 
-	/** {@code A arg(A)}, {@code void args(Args)} or {@code R receiver(R, arguments…)}, each optionally with the target's parameters. */
 	private boolean callArguments(Type target, Type handler, AtEntry at, SiteCall site) {
 		if (at.point() != AtEntry.Point.INVOKE) return fail(inject.kind() + " needs @At(\"INVOKE\")");
 		Type[] args = Type.getArgumentTypes(site.desc());
@@ -105,7 +101,6 @@ final class HandlerCheck {
 				+ "[, " + describeArgs(target) + "]), but is " + describe(handler));
 	}
 
-	/** {@code R handler(site values…[, Operation<R>][, target parameters…])}; a condition returns boolean around a void site. */
 	private boolean wrap(Type target, Type handler, AtEntry at, SiteCall site) {
 		boolean construction = at.point() == AtEntry.Point.NEW && inject.kind() != InjectorKind.WRAP_WITH_CONDITION;
 		if (at.point() != AtEntry.Point.INVOKE && at.point() != AtEntry.Point.FIELD && !construction) {
@@ -167,7 +162,6 @@ final class HandlerCheck {
 		return valueHandler(target, handler, value);
 	}
 
-	/** {@code T handler(T value)} or {@code T handler(T value, target parameters…)}. */
 	private boolean valueHandler(Type target, Type handler, Type value) {
 		List<Type> withParams = new ArrayList<>(List.of(value));
 		withParams.addAll(List.of(target.getArgumentTypes()));
@@ -178,7 +172,6 @@ final class HandlerCheck {
 				+ describeArgs(target) + "]), but is " + describe(handler));
 	}
 
-	/** The handler's type without its trailing {@code @Share} parameters, or null when they are not last or not LocalRef. */
 	private Type withoutShares() {
 		Type handler = Type.getMethodType(inject.handlerDesc());
 		Type[] args = handler.getArgumentTypes();
@@ -191,7 +184,6 @@ final class HandlerCheck {
 		return Type.getMethodType(handler.getReturnType(), Arrays.copyOf(args, args.length - shares));
 	}
 
-	/** Each numeric constant site must be used as the handler's type; strings need a String handler. */
 	boolean checkConstants(Method method, List<Integer> sites) {
 		Type value = Type.getMethodType(inject.handlerDesc()).getArgumentTypes()[0];
 		List<Instruction> insns = new ArrayList<>();

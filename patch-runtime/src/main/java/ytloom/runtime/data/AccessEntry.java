@@ -2,9 +2,7 @@ package ytloom.runtime.data;
 
 import java.util.Objects;
 
-/** A YouTube class or member the extension uses that must become public (and maybe non-final). */
 public final class AccessEntry implements Comparable<AccessEntry> {
-	/** METHOD and FIELD are widened in place; CALL gets a public static accessor on its owner instead. */
 	public enum Kind { CLASS, FIELD, METHOD, CALL }
 
 	private final Kind kind;
@@ -13,11 +11,6 @@ public final class AccessEntry implements Comparable<AccessEntry> {
 	private final String desc;
 	private final boolean nonFinal;
 
-	/**
-	 * @param owner the class (dex type); for {@code CLASS} the class itself
-	 * @param name  member name; null for {@code CLASS}
-	 * @param desc  field type, or method descriptor with return type; null for {@code CLASS}
-	 */
 	public AccessEntry(Kind kind, String owner, String name, String desc, boolean nonFinal) {
 		this.kind = kind;
 		this.owner = owner;

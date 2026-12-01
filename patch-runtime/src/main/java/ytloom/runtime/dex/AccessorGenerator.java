@@ -16,19 +16,6 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Builds a public static accessor for a non-public method, so the extension can call it without the method being
- * made public. Widening a private method would break YouTube's own {@code invoke-direct} calls to it, and widening
- * any non-public method could let an unrelated subclass method override it.
- *
- * <pre>
- * public static synthetic R accessor(Owner self, params…) {   // no self for static targets
- *     invoke-{direct|virtual|interface|static}/range {self, params…}, Owner->name(params…)R
- *     move-result* v0
- *     return* v0
- * }
- * </pre>
- */
 public final class AccessorGenerator {
 	private AccessorGenerator() {
 	}

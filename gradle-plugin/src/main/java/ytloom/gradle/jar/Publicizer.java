@@ -21,12 +21,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** Makes a jar's classes and members public and class fields non-final, deterministically; the patch widens to match. */
 public final class Publicizer {
-	/** Changes whenever the output changes, so cached jars of an older publicizer are rebuilt. */
 	static final int FORMAT = 2;
 
-	/** Same constant time Gradle (and yt-re's named-jar library) use for reproducible archives. */
 	static final LocalDateTime FIXED_TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
 
 	private Publicizer() {

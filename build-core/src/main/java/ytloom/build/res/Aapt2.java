@@ -14,12 +14,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** The SDK's {@code aapt2}: reads APK resource tables and checks that project resources compile. */
 public final class Aapt2 {
 	private Aapt2() {
 	}
 
-	/** @param androidJar {@code <sdk>/platforms/android-<N>/android.jar} */
 	public static Path locate(Path androidJar) {
 		Path sdk = androidJar.toAbsolutePath().getParent().getParent().getParent();
 		Path buildTools = sdk.resolve("build-tools");
@@ -38,13 +36,6 @@ public final class Aapt2 {
 				+ " (Android SDK " + sdk + "). Install build tools with: sdkmanager \"build-tools;35.0.0\"")));
 	}
 
-	/**
-	 * Compiles the project's resources as the patcher will when it rebuilds the APK, so mistakes such as an unescaped
-	 * apostrophe fail the build instead of every patching run.
-	 *
-	 * @param resDir the project's {@code src/main/res}; only the scanned files are compiled
-	 * @return aapt2's complaints, empty when the resources compile
-	 */
 	public static List<String> check(Path aapt2, Path resDir, ProjectResources resources) {
 		try {
 			Path work = Files.createTempDirectory("yt-loom-aapt2");
@@ -80,7 +71,6 @@ public final class Aapt2 {
 		return Optional.empty();
 	}
 
-	/** Numeric parts first; a release ranks above its previews ({@code 35.0.0 > 35.0.0-rc3}). */
 	static int compareVersions(String a, String b) {
 		String[] pa = a.split("-", 2);
 		String[] pb = b.split("-", 2);

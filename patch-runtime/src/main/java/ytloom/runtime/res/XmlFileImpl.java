@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 final class XmlFileImpl implements XmlFile {
-	/** {@code @android:id} → {@code @*[name()='android:id']}: attributes match by name, with or without namespaces. */
 	private static final Pattern PREFIXED_ATTRIBUTE = Pattern.compile("@([A-Za-z_][A-Za-z0-9_.-]*):([A-Za-z_][A-Za-z0-9_.-]*)");
 
 	private final String path;
@@ -63,7 +62,6 @@ final class XmlFileImpl implements XmlFile {
 		return new XmlSelectionImpl(this, elements);
 	}
 
-	/** Applies {@link #PREFIXED_ATTRIBUTE} outside string literals, so values like {@code '@android:string/ok'} stay. */
 	static String rewritePrefixedAttributes(String xpath) {
 		StringBuilder out = new StringBuilder(xpath.length() + 16);
 		int start = 0;

@@ -9,11 +9,6 @@ import java.io.Writer;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Plain-text form of the bundle data: one record per line, tab-separated fields, the first field naming the record.
- * {@code \\}, {@code \t}, {@code \n} and {@code \r} are escaped; {@code \0} stands for null. Lists are written as a
- * count followed by the elements.
- */
 public final class LoomDataCodec {
 	private LoomDataCodec() {
 	}
@@ -30,7 +25,6 @@ public final class LoomDataCodec {
 		return "loom/" + prefixId + "/" + version + "/extension.dex";
 	}
 
-	/** Where a bundle's resources live, under their {@code res/...} path: {@code loom/<prefixId>/res/res/drawable/x.png}. */
 	public static String resRoot(String prefixId) {
 		return "loom/" + prefixId + "/res/";
 	}
@@ -38,10 +32,6 @@ public final class LoomDataCodec {
 	public static String resourceIndexPath(String prefixId) {
 		return "loom/" + prefixId + "/res.txt";
 	}
-
-	// Catalog: "catalog prefixId", "name projectName", "resources" (only when the bundle adds resources), "versions n v…",
-	// "patch id name description n deps… m versions… k transforms…",
-	// "option patchId key type owner field default title description required transformOwner" after its patch
 
 	public static void writeCatalog(Catalog catalog, Writer out) throws IOException {
 		List<String> versions = new ArrayList<>(List.of("versions"));
@@ -112,8 +102,6 @@ public final class LoomDataCodec {
 		return new Catalog(prefixId, name != null ? name : prefixId, versions, patches, hasResources);
 	}
 
-	// Resource index: "file path" and "values path", paths starting with res/
-
 	public static void writeResourceIndex(ResourceIndex index, Writer out) throws IOException {
 		for (String file : index.files()) line(out, List.of("file", file));
 		for (String values : index.values()) line(out, List.of("values", values));
@@ -137,11 +125,6 @@ public final class LoomDataCodec {
 		}
 		return new ResourceIndex(files, values);
 	}
-
-	// Version: "version v", "fingerprint sig", "access KIND owner name desc nonFinal", "field patchId owner name type static",
-	// "inject patchId owner name desc static cancellable bridgeOwner bridgeName bridgeDesc callbackType kind at… argIndex ifOption expectedMatches n shares…",
-	// at = "point target opcode constant ordinal shift" followed by sliceFrom and sliceTo, each an at or a single null;
-	// "interface patchId owner iface"
 
 	public static void writeVersion(VersionData data, Writer out) throws IOException {
 		line(out, List.of("version", data.version()));

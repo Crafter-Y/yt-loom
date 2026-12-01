@@ -22,14 +22,7 @@ import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * The Android platform classes and aapt2. Both come from the local Android SDK when there is one, found the way
- * Android builds look for it; without an SDK they come from Maven: Robolectric's {@code android-all} (the platform
- * built from source, Maven Central) and Google's {@code aapt2} artifact (Google's Maven, as the Android Gradle plugin
- * uses it). So developers need no Android SDK.
- */
 public final class AndroidSdk {
-	/** android-all builds per API level. */
 	static final Map<Integer, String> ANDROID_ALL = Map.of(
 			33, "13-robolectric-9030017",
 			34, "14-robolectric-10818077",
@@ -40,12 +33,10 @@ public final class AndroidSdk {
 	private AndroidSdk() {
 	}
 
-	/** Registers the two Maven repositories, each only for its one module. Call before anything resolves. */
 	static void registerRepositories(Project project) {
 		project.getRepositories().exclusiveContent(content -> {
 			MavenArtifactRepository maven = project.getRepositories().maven(repo -> {
 				repo.setName("ytLoomAndroidAll");
-				// Only the jar matters; android-all's POM names a parent POM this exclusive repository cannot serve.
 				repo.metadataSources(sources -> sources.artifact());
 				repo.setUrl("https://repo.maven.apache.org/maven2/");
 			});
@@ -63,7 +54,6 @@ public final class AndroidSdk {
 		});
 	}
 
-	/** {@code android.jar} of the SDK, or {@code android-all} from Maven Central when no SDK has the platform. */
 	public static Path androidJar(Project project, int compileSdk) {
 		Optional<Path> sdk = sdkAndroidJar(project, compileSdk);
 		if (sdk.isPresent()) return sdk.get();
@@ -77,11 +67,6 @@ public final class AndroidSdk {
 		return resolve(project, "org.robolectric:android-all:" + version);
 	}
 
-	/**
-	 * The SDK's {@code platforms/android-<N>/android.jar}. An explicit {@code ytLoom.androidSdk} must have it; the other
-	 * places ({@code local.properties} {@code sdk.dir}, {@code ANDROID_HOME}, {@code ANDROID_SDK_ROOT}) are only used
-	 * when they do.
-	 */
 	static Optional<Path> sdkAndroidJar(Project project, int compileSdk) {
 		String relative = "platforms/android-" + compileSdk + "/android.jar";
 		String property = project.getProviders().gradleProperty("ytLoom.androidSdk").getOrNull();
@@ -104,17 +89,12 @@ public final class AndroidSdk {
 		return Optional.empty();
 	}
 
-	/**
-	 * aapt2 of the SDK that {@code androidJar} belongs to, or Google's aapt2 artifact, unpacked under
-	 * {@code cacheRoot}.
-	 */
 	static Path aapt2(Project project, Path androidJar, Path cacheRoot) {
 		Path buildTools = androidJar.toAbsolutePath().getParent().getParent().getParent().resolve("build-tools");
 		if (androidJar.getFileName().toString().equals("android.jar") && Files.isDirectory(buildTools)) {
 			try {
 				return Aapt2.locate(androidJar);
 			} catch (RuntimeException e) {
-				// An SDK without build tools: fall back to Maven.
 			}
 		}
 		String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);

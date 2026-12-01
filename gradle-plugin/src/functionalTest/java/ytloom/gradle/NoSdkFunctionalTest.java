@@ -11,10 +11,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * A project on a machine without an Android SDK: the Android classes and aapt2 come from Maven repositories. The
- * first run downloads android-all (about 185 MB) into the TestKit Gradle home.
- */
 class NoSdkFunctionalTest {
 	@Test
 	void buildsWithoutSdk() throws Exception {

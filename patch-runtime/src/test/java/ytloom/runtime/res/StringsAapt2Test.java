@@ -21,7 +21,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** What {@code Strings.set} writes must compile with aapt2 and hold the exact text that was set. */
 class StringsAapt2Test {
 	static final Map<String, String> VALUES = new LinkedHashMap<>();
 
@@ -59,7 +58,6 @@ class StringsAapt2Test {
 		VALUES.forEach((name, value) -> assertEquals(value, compiled.get(name), name));
 	}
 
-	/** Compiles one strings.xml into an APK and reads the stored strings back with {@code aapt2 dump resources}. */
 	static Map<String, String> compile(Path sdk, Path strings, Path work) throws Exception {
 		Path res = Files.createDirectories(work.resolve("res/values"));
 		Files.copy(strings, res.resolve("strings.xml"));
@@ -73,7 +71,6 @@ class StringsAapt2Test {
 		Map<String, String> values = new LinkedHashMap<>();
 		Matcher m = Pattern.compile("string/(\\S+)\\s*\\n\\s*\\(\\) \"(.*?)\"\\n(?=\\s+(resource|type|$))", Pattern.DOTALL)
 				.matcher(dump.replace("\r\n", "\n") + "\n type");
-		// The dump indents the continuation lines of multi-line values.
 		while (m.find()) values.put(m.group(1), m.group(2).replaceAll("\n\\s+", "\n"));
 		return values;
 	}

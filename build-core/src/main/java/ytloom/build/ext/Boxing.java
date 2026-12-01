@@ -4,12 +4,10 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
-/** Bytecode for moving values between primitive and {@code Object} form. */
 public final class Boxing {
 	private Boxing() {
 	}
 
-	/** Boxes the primitive on the stack ({@code Integer.valueOf}, …); references stay as they are. */
 	static void box(MethodVisitor mv, Type type) {
 		if (type.getSort() == Type.OBJECT || type.getSort() == Type.ARRAY) return;
 		Type boxed = boxed(type);
@@ -17,7 +15,6 @@ public final class Boxing {
 				Type.getMethodDescriptor(boxed, type), false);
 	}
 
-	/** Turns the {@code Object} on the stack into {@code type}: a cast, or a cast plus {@code xValue()}. */
 	static void unbox(MethodVisitor mv, Type type) {
 		switch (type.getSort()) {
 			case Type.OBJECT, Type.ARRAY -> {
@@ -37,7 +34,6 @@ public final class Boxing {
 		}
 	}
 
-	/** With a {@code CallbackInfoReturnable} on the stack, leaves its return value in the target's return type. */
 	static void returnValue(MethodVisitor mv, String callback, Type ret) {
 		if (ret.getSort() == Type.OBJECT || ret.getSort() == Type.ARRAY) {
 			mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, callback, "getReturnValue", "()Ljava/lang/Object;", false);

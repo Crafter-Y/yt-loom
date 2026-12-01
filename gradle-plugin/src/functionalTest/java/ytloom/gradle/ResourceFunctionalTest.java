@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** Projects with {@code src/main/res} and resource transforms, against the fixture world. */
 class ResourceFunctionalTest {
 	static final String TRANSFORM = "package com.example.test;\nimport ytloom.api.res.*;\n"
 			+ "@ResourceTransform\npublic class Rename implements ResourceTransformer {\n"
 			+ "\tpublic void apply(ResourceContext res) { res.strings(\"values\").set(\"app_name\", \"Loom\"); }\n}\n";
 
-	/** A mixin project on the real SDK (aapt2 reads the fixture APKs' resources), plus the given files. */
 	static FunctionalProject withSdk(String name, Map<String, String> files) {
 		Path androidJar = MixinFunctionalTest.WORLD.androidJar();
 		assumeTrue(androidJar != null, "No Android SDK with platform 35 and build-tools found (ANDROID_HOME)");

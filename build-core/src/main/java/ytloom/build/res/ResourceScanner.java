@@ -21,22 +21,16 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Reads a project's {@code src/main/res} in the standard Android layout. */
 public final class ResourceScanner {
 	private static final Set<String> TYPES = Set.of("anim", "animator", "color", "drawable", "font", "interpolator",
 			"layout", "menu", "mipmap", "raw", "transition", "values", "xml");
 	private static final Set<String> SYSTEM_FILES = Set.of("thumbs.db", "desktop.ini");
-	/** aapt2 needs lowercase file names; value names may use capitals and dots ({@code Theme.Loom}, {@code loomColor}). */
 	private static final Pattern FILE_NAME = Pattern.compile("[a-z0-9_]+");
 	private static final Pattern VALUE_NAME = Pattern.compile("[A-Za-z0-9_.]+");
 
 	private ResourceScanner() {
 	}
 
-	/**
-	 * @return the resources, empty if {@code resDir} does not exist
-	 * @throws ytloom.build.LoomBuildException listing every unknown directory, malformed values file and invalid name
-	 */
 	public static ProjectResources scan(Path resDir) {
 		List<Resource> files = new ArrayList<>();
 		List<Resource> values = new ArrayList<>();
@@ -105,7 +99,6 @@ public final class ResourceScanner {
 		}
 	}
 
-	/** Entries of {@code dir}, without hidden files and the files Windows Explorer leaves behind. */
 	private static List<Path> sorted(Path dir) {
 		try (Stream<Path> entries = Files.list(dir)) {
 			return entries.filter(p -> !isSystemFile(p.getFileName().toString())).sorted().toList();

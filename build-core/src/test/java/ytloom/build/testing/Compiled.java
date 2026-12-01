@@ -13,7 +13,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Compiles test sources against the api (and optionally the fixture named jar) into a class folder. */
 public final class Compiled {
 	private Compiled() {
 	}
@@ -32,7 +31,6 @@ public final class Compiled {
 		return InMemoryCompiler.compile(sources, classpath);
 	}
 
-	/** Compiles into {@code dir} (created fresh) and returns it. */
 	public static Path toDir(Path dir, Map<String, String> sources, Path... extraClasspath) {
 		try {
 			if (Files.exists(dir)) {

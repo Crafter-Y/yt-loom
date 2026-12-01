@@ -20,12 +20,6 @@ import ytloom.runtime.res.LoomResourceRuntime
 import java.io.InputStream
 import java.util.function.Supplier
 
-/**
- * Builds the Morphe patches of a yt-loom bundle from its catalog, as `LoomRevanced` does for ReVanced. Morphe tells
- * patches the app version, so detection uses it as a hint; the extension is added through `extendWithAll`, whose
- * provider runs right after the detect patch in the same patching run. Resource patches exist only when needed, as
- * in `LoomRevanced`.
- */
 object LoomMorphe {
     private const val PACKAGE = "com.google.android.youtube"
     private const val DETECT = "\u0000detect"
@@ -35,7 +29,6 @@ object LoomMorphe {
 
     private val patches = HashMap<Pair<String, String>, Patch>()
     private val runtimes = HashMap<String, LoomPatchRuntime>()
-    /** The patcher options of each named patch, by key. */
     private val options = HashMap<Pair<String, String>, Map<String, Option<*>>>()
 
     @JvmStatic
@@ -65,7 +58,6 @@ object LoomMorphe {
         targets = versions.map { AppTarget(version = it, versionCodes = null) },
     )
 
-    /** Hidden: detects and verifies the version, checks for clashing bundles, widens access. */
     private fun detect(prefixId: String): Patch {
         val runtime = runtime(prefixId)
         return bytecodePatch {
@@ -80,7 +72,6 @@ object LoomMorphe {
         }
     }
 
-    /** Hidden: adds the detected version's extension classes. */
     private fun core(prefixId: String): Patch {
         val runtime = runtime(prefixId)
         val detect = patch(prefixId, DETECT)
@@ -91,7 +82,6 @@ object LoomMorphe {
         }
     }
 
-    /** The version the detect patch found, which must be the one Morphe patches. */
     private fun detectedVersion(context: ResourcePatchContext): String {
         val version = DetectedVersions.lastDetected()
         val reported = context.packageMetadata.versionName
@@ -101,7 +91,6 @@ object LoomMorphe {
         return version
     }
 
-    /** Hidden: adds the bundle's resources, shared by all its patches. */
     private fun resourceCore(prefixId: String): Patch {
         val versions = runtime(prefixId).catalog().versions()
         val detect = patch(prefixId, DETECT)
@@ -114,7 +103,6 @@ object LoomMorphe {
         }
     }
 
-    /** Hidden: runs the resource transforms of one patch. */
     private fun companion(prefixId: String, patchId: String): Patch {
         val entry = entry(prefixId, patchId)
         val dependencies = listOf(patch(prefixId, DETECT)) + resourceCoreIfAny(prefixId)
@@ -161,7 +149,6 @@ object LoomMorphe {
         }
     }
 
-    /** Patch id → key → the value the patcher holds; an option whose value is missing (required, unset) is left out. */
     @Synchronized
     private fun optionValues(prefixId: String): Map<String, Map<String, Any?>> =
         options.filterKeys { it.first == prefixId }.entries.associate { (key, byKey) ->

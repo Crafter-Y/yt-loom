@@ -23,10 +23,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
-/**
- * Reads {@code @Mixin}, {@code @Inject}, {@code @Patch}, {@code @ResourceTransform} and {@code @Option} from compiled
- * classes (folders or jars) with ASM.
- */
 public final class ModelReader {
 	private ModelReader() {
 	}
@@ -127,7 +123,6 @@ public final class ModelReader {
 		}
 	}
 
-	/** One {@code @At}; unset attributes keep the annotation's defaults. */
 	private static final class AtValues extends AnnotationVisitor {
 		final Consumer<AtDecl> done;
 		String point;
@@ -166,12 +161,10 @@ public final class ModelReader {
 		}
 	}
 
-	/** An {@code @Option} field while its class is read. */
 	private static final class OptionField {
 		final int access;
 		final String desc;
 		final Values values = new Values();
-		/** The ConstantValue attribute, which only {@code static final} constants have. */
 		final Object constantValue;
 		Object assigned;
 		boolean constantInit = true;
@@ -182,7 +175,6 @@ public final class ModelReader {
 			this.constantValue = constantValue;
 		}
 
-		/** javac pushes booleans as ints; a field nothing assigns has its type's zero. */
 		Object defaultValue() {
 			Object value = assigned != null ? assigned : constantValue;
 			return switch (desc) {
@@ -282,7 +274,6 @@ public final class ModelReader {
 			};
 		}
 
-		/** The handlers' own {@code @IfOption} wins over the class's. */
 		List<InjectorDecl> injectsWithClassOption() {
 			List<InjectorDecl> out = new ArrayList<>();
 			for (InjectorDecl i : injects) {
@@ -293,7 +284,6 @@ public final class ModelReader {
 			return List.copyOf(out);
 		}
 
-		/** An annotation visitor that hands its {@code value} string to {@code done}. */
 		private static AnnotationVisitor valueOf(Consumer<String> done) {
 			return new AnnotationVisitor(Opcodes.ASM9) {
 				@Override
@@ -303,7 +293,6 @@ public final class ModelReader {
 			};
 		}
 
-		/** The {@code @Share} parameters in order, each with its {@code LocalRef} type argument from the generic signature. */
 		private static List<ShareDecl> shares(Map<Integer, String> names, String signature) {
 			List<String> params = signature == null ? List.of() : parameterSignatures(signature);
 			List<ShareDecl> shares = new ArrayList<>();
@@ -315,7 +304,6 @@ public final class ModelReader {
 			return List.copyOf(shares);
 		}
 
-		/** The parameter parts of a generic method signature, nesting kept: {@code (La<Lb;>;I)V} → {@code La<Lb;>;}, {@code I}. */
 		private static List<String> parameterSignatures(String signature) {
 			List<String> params = new ArrayList<>();
 			int i = signature.indexOf('(') + 1;
@@ -366,10 +354,6 @@ public final class ModelReader {
 			return decls;
 		}
 
-		/**
-		 * Reads the option defaults from {@code <clinit>}: javac assigns a constant initializer with one instruction that
-		 * pushes the constant, then {@code putstatic}. Any other value marks the option as not constantly initialized.
-		 */
 		private final class InitializerReader extends MethodVisitor {
 			private static final Object NONE = new Object();
 			private Object pending = NONE;

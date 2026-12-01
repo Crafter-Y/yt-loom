@@ -6,10 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/**
- * A file-based Maven repository in the project ({@code .gradle/yt-loom/repo}) that exposes the named jar as an
- * ordinary module, so IDEs show it as a library.
- */
 public final class LocalModuleRepository {
 	public static final String GROUP = "yt-loom";
 	public static final String NAMED_MODULE = "youtube-named";
@@ -21,7 +17,6 @@ public final class LocalModuleRepository {
 		this(repoRoot, () -> { });
 	}
 
-	/** Tests only: {@code beforeMove} runs between copying the jar and moving it into place, to stage a race. */
 	LocalModuleRepository(Path repoRoot, Runnable beforeMove) {
 		this.repoRoot = repoRoot;
 		this.beforeMove = beforeMove;
@@ -31,12 +26,10 @@ public final class LocalModuleRepository {
 		return repoRoot;
 	}
 
-	/** Installs the named jar; returns its dependency notation {@code yt-loom:youtube-named:<version>+<hash>}. */
 	public String install(Path jar, String version, String mappingsHash) {
 		return installModule(GROUP, NAMED_MODULE, version + "+" + mappingsHash, jar);
 	}
 
-	/** Installs {@code jar} as module {@code group:name:version} in Maven layout; returns its dependency notation. */
 	public String installModule(String group, String name, String moduleVersion, Path jar) {
 		Path dir = repoRoot.resolve(group.replace('.', '/')).resolve(name).resolve(moduleVersion);
 		String base = name + "-" + moduleVersion;
@@ -45,8 +38,6 @@ public final class LocalModuleRepository {
 			Path target = dir.resolve(base + ".jar");
 			long size = Files.size(jar);
 			if (!sameSize(target, size)) {
-				// A leftover of another size (an interrupted copy) goes first; a jar of the right size is never replaced,
-				// because the IDE or javac of a concurrent build may hold it open, and Windows refuses to replace it then.
 				Files.deleteIfExists(target);
 				Path tmp = Files.createTempFile(dir, base, ".tmp");
 				try {
@@ -87,7 +78,6 @@ public final class LocalModuleRepository {
 		boolean test(Path path) throws IOException;
 	}
 
-	/** Renames {@code tmp} to {@code target}; a concurrent install that got there first, with a good file, counts as done. */
 	private static void placeUnlessPresent(Path tmp, Path target, Check good) throws IOException {
 		try {
 			Files.move(tmp, target);

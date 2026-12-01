@@ -8,7 +8,6 @@ import ytloom.api.Inject;
 import ytloom.api.Mixin;
 import ytloom.api.Slice;
 
-/** @Inject after a call (shift AFTER): the first TextUtils.isEmpty (ordinal 0) before the first Set.iterator() (@Slice). */
 @Mixin(InnerTubeEndpointNetworkRequest.class)
 public class InjectAtInvokeMixin {
 	@Inject(method = "buildProtoRequestUri",

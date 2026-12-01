@@ -8,7 +8,6 @@ import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.work.DisableCachingByDefault;
 
-/** Reports the newest mappings release, which setup looked up past Gradle's cache because this task was requested. */
 @DisableCachingByDefault(because = "Only reports what setup resolved")
 public abstract class RefreshMappingsTask extends DefaultTask {
 	@Input

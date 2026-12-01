@@ -9,14 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Where a mappings release comes from. */
 public interface MappingsSource {
 	ReleaseMetadata metadata(MappingsBuild build);
 
-	/** The release file with this classifier, e.g. {@code named-20.21.37}. */
 	Path asset(MappingsBuild build, String classifier);
 
-	/** The named mappings of {@code compileVersion} and a snapshot for each of {@code versions}. */
 	default ReleaseFiles fetch(MappingsBuild build, String compileVersion, Collection<String> versions) {
 		ReleaseMetadata metadata = metadata(build);
 		checkVersions(metadata, versions);
@@ -33,7 +30,6 @@ public interface MappingsSource {
 		return "yt-mappings-" + build + "-" + classifier + ".tiny.gz";
 	}
 
-	/** Fails when a requested version has no snapshot in the release. */
 	static void checkVersions(ReleaseMetadata metadata, Collection<String> versions) {
 		List<String> missing = versions.stream().filter(v -> !metadata.apkMd5ByVersion().containsKey(v)).toList();
 		if (!missing.isEmpty()) {

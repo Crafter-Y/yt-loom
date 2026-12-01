@@ -41,7 +41,6 @@ class OptionWriterTest {
 
 	@Test
 	void runsAfterTheInitializersOwnCodeOnEveryPath() throws Exception {
-		// Both branches end in the initializer's return; the other static field keeps what the initializer computed.
 		Class<?> cls = patched("package t;\npublic class Target {\n"
 				+ "\tpublic static String name;\n"
 				+ "\tpublic static String other;\n"

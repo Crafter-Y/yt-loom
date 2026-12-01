@@ -21,22 +21,18 @@ import ytloom.build.ext.ProjectPrefix;
 
 import java.io.File;
 
-/** Packs the data of {@code buildLoomData} with one patcher's runtime into a bundle ({@code .rvp} or {@code .mpp}). */
 @DisableCachingByDefault(because = "The bundle manifest carries a build timestamp")
 public abstract class GenerateBundleTask extends DefaultTask {
 	@InputDirectory
 	@PathSensitive(PathSensitivity.RELATIVE)
 	public abstract DirectoryProperty getDataDir();
 
-	/** patch-runtime and the patcher's backend runtime. */
 	@Classpath
 	public abstract ConfigurableFileCollection getRuntimeJars();
 
-	/** yt-loom's api; its resource API ships as patch code for resource transforms. */
 	@Classpath
 	public abstract ConfigurableFileCollection getApiJar();
 
-	/** {@link BackendSpec} name. */
 	@Input
 	public abstract Property<String> getBackend();
 

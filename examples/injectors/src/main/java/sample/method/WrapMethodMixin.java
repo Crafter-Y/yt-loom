@@ -6,7 +6,6 @@ import ytloom.api.Mixin;
 import ytloom.api.Operation;
 import ytloom.api.WrapMethod;
 
-/** @WrapMethod wraps a whole method; original.call(…) runs its body. */
 @Mixin(WatchNextRequest.class)
 public class WrapMethodMixin {
 	@WrapMethod(method = "setParams")

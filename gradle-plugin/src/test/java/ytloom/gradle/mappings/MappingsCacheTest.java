@@ -30,7 +30,6 @@ class MappingsCacheTest {
 	void mergedIsOfficialFirstAndNamesKeptMembersByTheirIntermediaryName() throws Exception {
 		MappingsCache cache = new MappingsCache(tmp.resolve("cache"));
 		Path snapshot = asset("snapshot", Files.readString(FixtureRelease.resource("intermediary-1.0.0.tiny")));
-		// Class a keeps its member k: the snapshot leaves it out, the named file still names it.
 		Path named = asset("named", Files.readString(FixtureRelease.resource("named-1.0.0.tiny")) + "\tf\tI\tk\tcount\n");
 
 		String merged = Files.readString(cache.merged(cache.unpack(named), cache.unpack(snapshot)));

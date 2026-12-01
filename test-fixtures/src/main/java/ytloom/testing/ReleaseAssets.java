@@ -11,12 +11,10 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPOutputStream;
 
-/** Writes a yt-re mappings release as its assets folder: {@code yt-mappings-<build>.json} and gzipped Tiny files. */
 public final class ReleaseAssets {
 	private ReleaseAssets() {
 	}
 
-	/** Writes the metadata and, per classifier ({@code named-<v>}, {@code intermediary-<v>}), its Tiny text gzipped. */
 	public static Path write(Path dir, String build, Map<String, String> apkMd5ByVersion, Map<String, String> tinyByClassifier) {
 		try {
 			Files.createDirectories(dir);

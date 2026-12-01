@@ -16,7 +16,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.zip.GZIPInputStream;
 
-/** Unpacked release files in {@code <cacheRoot>/mappings}, keyed by content hash: local rebuilds keep their name. */
 public final class MappingsCache {
 	private final Path dir;
 
@@ -24,7 +23,6 @@ public final class MappingsCache {
 		this.dir = cacheRoot.resolve("mappings");
 	}
 
-	/** {@code gz} unpacked to {@code <hash>.tiny}. */
 	public Path unpack(Path gz) {
 		return create(dir.resolve(hash(gz) + ".tiny"), tmp -> {
 			try (InputStream in = new GZIPInputStream(Files.newInputStream(gz))) {
@@ -33,7 +31,6 @@ public final class MappingsCache {
 		});
 	}
 
-	/** Tiny v2 {@code official intermediary named} of one version, from files {@link #unpack} returned. */
 	public Path merged(Path named, Path snapshot) {
 		String name = "merged-" + stem(named) + "-" + stem(snapshot) + ".tiny";
 		return create(dir.resolve(name), tmp -> VersionMappings.writeMerged(named, snapshot, tmp));
@@ -43,7 +40,6 @@ public final class MappingsCache {
 		void write(Path tmp) throws IOException;
 	}
 
-	/** Writes {@code target} through a temp file moved in atomically, so concurrent builds never see half a file. */
 	private static Path create(Path target, Writer writer) {
 		if (Files.isRegularFile(target)) return target;
 		try {
@@ -56,7 +52,7 @@ public final class MappingsCache {
 				} catch (AtomicMoveNotSupportedException e) {
 					Files.move(tmp, target);
 				} catch (IOException e) {
-					if (!Files.isRegularFile(target)) throw e; // a concurrent build wrote the same content
+					if (!Files.isRegularFile(target)) throw e;
 				}
 			} finally {
 				Files.deleteIfExists(tmp);
@@ -72,7 +68,6 @@ public final class MappingsCache {
 		return name.substring(0, name.lastIndexOf('.'));
 	}
 
-	/** First 16 hex digits of the file's SHA-256. */
 	private static String hash(Path file) {
 		try (DigestInputStream in = new DigestInputStream(Files.newInputStream(file), MessageDigest.getInstance("SHA-256"))) {
 			in.transferTo(OutputStream.nullOutputStream());

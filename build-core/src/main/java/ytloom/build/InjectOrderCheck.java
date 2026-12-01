@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Applies each patch's injects to their methods in patch order, so injects of one patch that break each other fail the build. */
 final class InjectOrderCheck {
 	record Labeled(InjectEntry inject, String handler) {
 	}

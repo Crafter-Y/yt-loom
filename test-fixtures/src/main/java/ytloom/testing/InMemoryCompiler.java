@@ -20,16 +20,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-/** Compiles Java source strings in memory, for tests. */
 public final class InMemoryCompiler {
 	private InMemoryCompiler() {
 	}
 
-	/**
-	 * @param sources binary class name ({@code com.example.Player}, or {@code a} in the default package) → source text
-	 * @param classpath jars or folders the sources compile against
-	 * @return internal name ({@code com/example/Player}) → class file, including nested classes
-	 */
 	public static Map<String, byte[]> compile(Map<String, String> sources, List<Path> classpath) {
 		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
 		DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -57,7 +51,6 @@ public final class InMemoryCompiler {
 				return text;
 			}
 		}));
-		// Java 17, as the yt-loom plugin compiles projects: patchers load no newer patch code.
 		List<String> options = new ArrayList<>(List.of("-g", "-proc:none", "-nowarn", "--release", "17"));
 		if (!classpath.isEmpty()) {
 			options.add("-classpath");

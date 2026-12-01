@@ -9,7 +9,6 @@ repositories {
 	mavenCentral()
 }
 
-// Runtime dependencies are relocated into the extension and shrunk with R8.
 dependencies {
 	implementation 'com.google.code.gson:gson:2.11.0'
 	implementation 'com.squareup.okhttp3:okhttp:4.12.0'

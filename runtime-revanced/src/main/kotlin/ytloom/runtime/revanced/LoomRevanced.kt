@@ -14,14 +14,6 @@ import ytloom.runtime.LoomPatchRuntime
 import ytloom.runtime.data.OptionEntry
 import ytloom.runtime.res.LoomResourceRuntime
 
-/**
- * Builds the ReVanced patches of a yt-loom bundle from its catalog. The generated `LoomPatches` class calls [patch]
- * for each named patch; dependencies are created on the way and cached, so every patch of a bundle shares one core
- * patch by identity. In a bundle this class is relocated under the project package, so bundles never share it.
- *
- * Resource patches exist only when needed, since any resource patch makes the patcher decode all resources: a
- * resource core when the bundle adds resources, and a `$res` companion per patch that runs resource transforms.
- */
 object LoomRevanced {
     private const val PACKAGE = "com.google.android.youtube"
     private const val CORE = "\u0000core"
@@ -30,7 +22,6 @@ object LoomRevanced {
 
     private val patches = HashMap<Pair<String, String>, Patch>()
     private val runtimes = HashMap<String, LoomPatchRuntime>()
-    /** The patcher options of each named patch, by key. */
     private val options = HashMap<Pair<String, String>, Map<String, Option<*>>>()
 
     @JvmStatic
@@ -53,7 +44,6 @@ object LoomRevanced {
     private fun resourceRuntime(prefixId: String) =
         LoomResourceRuntime(LoomRevanced::class.java.classLoader, prefixId, runtime(prefixId).catalog().name())
 
-    /** Hidden: detects the version, adds that version's extension classes and widens access. */
     private fun core(prefixId: String): Patch {
         val runtime = runtime(prefixId)
         return bytecodePatch {
@@ -69,7 +59,6 @@ object LoomRevanced {
         }
     }
 
-    /** Hidden: adds the bundle's resources, shared by all its patches. */
     private fun resourceCore(prefixId: String): Patch {
         val versions = runtime(prefixId).catalog().versions()
         val core = patch(prefixId, CORE)
@@ -82,7 +71,6 @@ object LoomRevanced {
         }
     }
 
-    /** Hidden: runs the resource transforms of one patch. */
     private fun companion(prefixId: String, patchId: String): Patch {
         val entry = entry(prefixId, patchId)
         val dependencies = listOf(patch(prefixId, CORE)) + resourceCoreIfAny(prefixId)
@@ -119,7 +107,6 @@ object LoomRevanced {
         }
     }
 
-    /** ReVanced keys options by their name, so the title is what `-O` sets. */
     private fun PatchBuilder<*>.register(o: OptionEntry): Option<*> {
         val description = o.description().ifEmpty { null }
         return when (o.type()) {
@@ -130,7 +117,6 @@ object LoomRevanced {
         }
     }
 
-    /** Patch id → key → the value the patcher holds; an option whose value is missing (required, unset) is left out. */
     @Synchronized
     private fun optionValues(prefixId: String): Map<String, Map<String, Any?>> =
         options.filterKeys { it.first == prefixId }.entries.associate { (key, byKey) ->

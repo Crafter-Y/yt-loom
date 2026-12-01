@@ -30,7 +30,6 @@ class LocalModuleRepositoryTest {
 		Path jar = Files.write(tmp.resolve("named.jar"), new byte[]{1, 2, 3});
 		Path repo = tmp.resolve("repo");
 		AtomicReference<Closeable> held = new AtomicReference<>();
-		// Another build (IDE sync) installs first, and its javac keeps the jar open (ZipFile opens it like this, without delete sharing).
 		LocalModuleRepository racing = new LocalModuleRepository(repo, () -> {
 			new LocalModuleRepository(repo).install(jar, "1.0.0", "abc");
 			try {

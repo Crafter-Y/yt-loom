@@ -15,11 +15,9 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** The libraries' own R8/ProGuard keep rules, with class names relocated. */
 public final class LibraryRules {
 	private static final String R8_DIR = "META-INF/com.android.tools/r8/";
 	private static final String PROGUARD_DIR = "META-INF/proguard/";
-	/** A dotted name, possibly with wildcards: {@code okhttp3.internal.**}. */
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_$*][\\w$*]*(?:\\.[\\w$*]+)+");
 
 	private LibraryRules() {
@@ -53,7 +51,6 @@ public final class LibraryRules {
 			if (name.startsWith(pkg) && (longest == null || pkg.length() > longest.length())) longest = pkg;
 		}
 		if (longest != null) return (relocation.get(longest) + name.substring(longest.length())).replace('/', '.');
-		// "okhttp3.**" when only okhttp3/internal/ has classes
 		int star = name.indexOf('*');
 		if (star > 0) {
 			String stem = name.substring(0, star);
@@ -64,7 +61,6 @@ public final class LibraryRules {
 		return dotted;
 	}
 
-	/** The {@code .pro} files directly in {@code dir} of a folder or jar. */
 	private static List<String> ruleFiles(Path root, String dir) {
 		List<String> texts = new ArrayList<>();
 		try {

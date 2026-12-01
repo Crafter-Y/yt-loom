@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The fixture release {@code 1.0.0+build.3} (versions 1.0.0 and 0.9.0) from the Tiny files in test resources. */
 final class FixtureRelease {
 	static final String BUILD = "1.0.0+build.3";
 	static final List<String> VERSIONS = List.of("1.0.0", "0.9.0");
@@ -27,12 +26,10 @@ final class FixtureRelease {
 		}
 	}
 
-	/** Writes the assets of {@link #BUILD} into {@code target}. */
 	static Path copyTo(Path target) {
 		return write(target, BUILD);
 	}
 
-	/** Writes the fixture's assets under the name {@code build} into {@code target}. */
 	static Path write(Path target, String build) {
 		try {
 			String named = Files.readString(resource("named-1.0.0.tiny"));

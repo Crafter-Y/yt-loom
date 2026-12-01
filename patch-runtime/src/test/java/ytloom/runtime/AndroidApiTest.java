@@ -16,12 +16,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * The patch runtime also runs inside the Android managers, down to Android 8 (API 26). JDK methods added after that
- * which D8 does not backport would fail there with NoSuchMethodError, though every JVM test passes.
- */
 class AndroidApiTest {
-	/** Methods missing on API 26 and not backported by D8 (checked with r8's BackportedMethodList --min-api 26). */
 	private static final Set<String> MISSING_ON_API_26 = Set.of(
 			"java/io/InputStream.readAllBytes", "java/io/InputStream.readNBytes", "java/io/InputStream.transferTo",
 			"java/io/InputStream.nullInputStream", "java/io/OutputStream.nullOutputStream", "java/io/Reader.transferTo",

@@ -16,12 +16,10 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
 import java.util.ArrayList;
 import java.util.List;
 
-/** Method bodies that are a bridge call: {@code @Overwrite}, {@code @WrapMethod} and {@code @Add}. */
 public final class MethodWrapper {
 	private MethodWrapper() {
 	}
 
-	/** The method with a body that returns {@code bridge(this?, params…)}. */
 	public static Method overwrite(Method target, MethodReference bridge) {
 		int params = MethodFrame.parameterRegisters(target);
 		String ret = target.getReturnType();
@@ -33,7 +31,6 @@ public final class MethodWrapper {
 				target.getAccessFlags(), target.getAnnotations(), target.getHiddenApiRestrictions(), impl);
 	}
 
-	/** A new public method {@code name(desc)} on {@code owner} that returns {@code bridge(this, params…)}. */
 	public static Method added(String owner, String name, String desc, MethodReference bridge) {
 		List<ImmutableMethodParameter> params = new ArrayList<>();
 		for (String p : InjectApplier.parameterTypes(desc)) params.add(new ImmutableMethodParameter(p, null, null));
@@ -41,7 +38,6 @@ public final class MethodWrapper {
 		return overwrite(shape, bridge);
 	}
 
-	/** {@code superName(desc)}: a public method that makes the {@code invoke-super} call {@code name} on the superclass. */
 	public static Method superCall(ClassDef owner, String name, String desc, String superName) {
 		List<String> types = InjectApplier.parameterTypes(desc);
 		String ret = InjectApplier.returnType(desc);
@@ -58,7 +54,6 @@ public final class MethodWrapper {
 		return new ImmutableMethod(owner.getType(), superName, params, ret, flags, null, null, impl);
 	}
 
-	/** {@code move-result v0; return v0}, or {@code return-void}. */
 	private static void addReturn(MutableMethodImplementation impl, String ret, int result) {
 		if (result == 0) {
 			impl.addInstruction(new BuilderInstruction10x(Opcode.RETURN_VOID));
@@ -70,7 +65,6 @@ public final class MethodWrapper {
 		impl.addInstruction(new BuilderInstruction11x(result == 2 ? Opcode.RETURN_WIDE : object ? Opcode.RETURN_OBJECT : Opcode.RETURN, 0));
 	}
 
-	/** The overwritten method and, under {@code originalName}, the original body as a public method the bridge's operation calls. */
 	public static List<Method> wrap(Method target, MethodReference bridge, String originalName) {
 		int flags = (target.getAccessFlags() & ~(AccessFlags.PRIVATE.getValue() | AccessFlags.PROTECTED.getValue()))
 				| AccessFlags.PUBLIC.getValue() | AccessFlags.SYNTHETIC.getValue();

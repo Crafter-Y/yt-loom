@@ -10,7 +10,6 @@ import com.android.tools.smali.dexlib2.iface.Method
 import ytloom.runtime.LoomPatchException
 import ytloom.runtime.PatcherAdapter
 
-/** [PatcherAdapter] on ReVanced patcher v22's [BytecodePatchContext]. */
 class RevancedAdapter(private val context: BytecodePatchContext) : PatcherAdapter {
     override fun findClass(type: String): ClassDef? = context.classDefs[type]
 

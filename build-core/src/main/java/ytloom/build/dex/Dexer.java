@@ -24,18 +24,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-/** D8 and R8 for yt-loom: release mode, min API 26, Android platform classes as library. */
 public final class Dexer {
 	public static final int MIN_API = 26;
 
-	/** Names must stay (patch data and reflection) and YouTube's classes are missing, so R8 only removes. */
 	private static final List<String> SHRINK_ONLY = List.of(
 			"-dontobfuscate",
 			"-dontoptimize",
 			"-keepattributes *",
 			"-dontwarn **");
 
-	/** Drops infos such as library rules that match nothing. */
 	private static final DiagnosticsHandler QUIET = new DiagnosticsHandler() {
 		@Override
 		public void info(Diagnostic info) {
@@ -49,12 +46,10 @@ public final class Dexer {
 	private Dexer() {
 	}
 
-	/** @param androidJar null uses the running JDK (tests without an Android SDK) */
 	public static byte[] dex(Map<String, byte[]> classes, Path androidJar) {
 		return compile(D8Command.builder(QUIET), classes, androidJar, builder -> D8.run(builder.build()));
 	}
 
-	/** Like {@link #dex}, but removes unused code from the classes below {@code shrinkable}. */
 	public static byte[] shrink(Map<String, byte[]> classes, Path androidJar, String shrinkable, List<String> rules) {
 		List<String> config = new ArrayList<>(SHRINK_ONLY);
 		for (String name : classes.keySet()) {
@@ -102,7 +97,6 @@ public final class Dexer {
 		try {
 			Dirs.deleteRecursively(dir);
 		} catch (IOException ignored) {
-			// temp folder
 		}
 	}
 }

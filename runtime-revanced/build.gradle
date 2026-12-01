@@ -4,13 +4,11 @@ plugins {
 	id 'org.jetbrains.kotlin.jvm' version '2.3.10'
 }
 
-// Runs inside ReVanced (CLI and manager), which provides the patcher, Kotlin and dexlib2.
 tasks.named('compileKotlin') {
 	compilerOptions.jvmTarget = JvmTarget.JVM_11
 }
 kotlin {
 	compilerOptions {
-		// As revanced-patches compiles against the patcher.
 		freeCompilerArgs.addAll('-Xexplicit-backing-fields', '-Xcontext-parameters')
 	}
 }
@@ -19,7 +17,6 @@ tasks.named('compileJava') {
 }
 
 dependencies {
-	// Non-transitive: the patcher's apktool and multidexlib2 live on GitHub Packages; bytecode patches don't need them.
 	compileOnly("app.revanced:patcher-jvm:${revanced_patcher_version}") { transitive = false }
 	compileOnly "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
 	compileOnly project(':patch-runtime')

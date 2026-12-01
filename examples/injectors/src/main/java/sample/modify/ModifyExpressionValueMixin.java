@@ -6,7 +6,6 @@ import ytloom.api.At;
 import ytloom.api.Mixin;
 import ytloom.api.ModifyExpressionValue;
 
-/** @ModifyExpressionValue on a call's result; a handler may also take the target's parameters, here videoId. */
 @Mixin(WatchNextRequest.class)
 public class ModifyExpressionValueMixin {
 	@ModifyExpressionValue(method = "setVideoId", at = @At(value = "INVOKE", target = "Ljava/lang/Object;getClass()Ljava/lang/Class;"))

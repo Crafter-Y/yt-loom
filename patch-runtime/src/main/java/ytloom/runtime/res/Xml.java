@@ -24,11 +24,6 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/**
- * Reads and writes the decoded APK's XML without namespace awareness, as the patchers do; external DTDs are never
- * loaded. yt-loom does not use the patchers' documents: they write on close and fail later patches when one is left
- * open, so a failed transform would leave partial edits or break unrelated patches.
- */
 final class Xml {
 	static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
 	static final String EMPTY_RESOURCES = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n</resources>\n";
@@ -41,7 +36,6 @@ final class Xml {
 		try {
 			factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
 		} catch (ParserConfigurationException ignored) {
-			// Not every platform parser (e.g. Android's) knows the feature; none of them loads DTDs here anyway.
 		}
 		try {
 			return factory.newDocumentBuilder();

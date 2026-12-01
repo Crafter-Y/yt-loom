@@ -13,12 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-/**
- * Writes the data dir that {@code buildLoomData} produces and the bundle writer packs: the patch-time data at the
- * paths of {@link LoomDataCodec}, plus the resource transforms' class files under {@link #TRANSFORMS_DIR}.
- */
 public final class LoomDataWriter {
-	/** Folder of the data dir holding transform class files; the bundle ships them as classes, not as data. */
 	public static final String TRANSFORMS_DIR = "transforms/";
 
 	private final Path outDir;
@@ -48,7 +43,6 @@ public final class LoomDataWriter {
 		}
 	}
 
-	/** Copies the project's resources under {@link LoomDataCodec#resRoot} and writes their index; nothing if there are none. */
 	public void writeResources(ProjectResources resources, Path resDir) {
 		if (resources.isEmpty()) return;
 		try {
@@ -66,7 +60,6 @@ public final class LoomDataWriter {
 		}
 	}
 
-	/** @param transformClasses internal name → class file, already relocated */
 	public void writeTransforms(Map<String, byte[]> transformClasses) {
 		try {
 			for (Map.Entry<String, byte[]> e : transformClasses.entrySet()) {

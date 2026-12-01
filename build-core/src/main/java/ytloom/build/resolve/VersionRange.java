@@ -2,7 +2,6 @@ package ytloom.build.resolve;
 
 import java.util.List;
 
-/** An entry of {@code versions}: {@code 20.21.37}, {@code 20.26.46..}, {@code ..20.31.42} or {@code 20.26.46..20.37.48}, both ends included. */
 public record VersionRange(int[] lower, int[] upper) {
 	public static VersionRange parse(String text) {
 		int dots = text.indexOf("..");
@@ -21,14 +20,12 @@ public record VersionRange(int[] lower, int[] upper) {
 		return (lower == null || compare(v, lower) >= 0) && (upper == null || compare(v, upper) <= 0);
 	}
 
-	/** Whether any of {@code entries} contains {@code version}; no entries means every version. */
 	public static boolean matches(List<String> entries, String version) {
 		if (entries.isEmpty()) return true;
 		for (String entry : entries) {
 			try {
 				if (parse(entry).contains(version)) return true;
 			} catch (IllegalArgumentException e) {
-				// Malformed entries are reported once, by TargetResolver.effectiveVersions.
 			}
 		}
 		return false;

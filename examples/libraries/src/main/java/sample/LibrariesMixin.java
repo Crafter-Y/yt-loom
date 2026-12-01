@@ -11,7 +11,6 @@ import ytloom.api.Mixin;
 
 import java.util.Collections;
 
-/** Logs every opened video as JSON (Gson) with its watch URL (OkHttp). */
 @Mixin(WatchNextRequest.class)
 public class LibrariesMixin {
 	private static final Gson GSON = new Gson();

@@ -6,10 +6,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The YouTube version the core patch detected, per patching run, for the patches that run after it. A run is keyed by
- * the patcher's context object, held weakly and compared by identity.
- */
 public final class DetectedVersions {
 	private static final List<Map.Entry<WeakReference<Object>, String>> DETECTED = new ArrayList<>();
 	private static volatile String lastDetected;
@@ -37,7 +33,6 @@ public final class DetectedVersions {
 		throw new LoomPatchException("The yt-loom core patch has not run in this patching run; it detects the YouTube version");
 	}
 
-	/** The version the last core patch detected; for patcher hooks that get no context. */
 	public static String lastDetected() {
 		String version = lastDetected;
 		if (version == null) throw new LoomPatchException("The yt-loom core patch has not detected a YouTube version yet");

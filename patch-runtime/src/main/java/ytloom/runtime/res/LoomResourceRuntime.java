@@ -30,19 +30,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Patcher-independent resource patching of one bundle: adds the bundle's resources (add only) and runs resource
- * transforms, on a {@link ResourceAdapter} per patcher.
- */
 public final class LoomResourceRuntime {
-	/** Comment before each merged value, naming the bundle that added it, for conflict messages. */
 	private static final String MARKER = " added by yt-loom bundle ";
 
 	private final ClassLoader resources;
 	private final String prefixId;
 	private final String bundleName;
 
-	/** @param resources serves the bundle's data and its transform classes */
 	public LoomResourceRuntime(ClassLoader resources, String prefixId, String bundleName) {
 		this.resources = resources;
 		this.prefixId = prefixId;
@@ -61,10 +55,6 @@ public final class LoomResourceRuntime {
 		}
 	}
 
-	/**
-	 * Copies the bundle's files and merges its values. Everything is checked first, so nothing is written when a
-	 * resource already exists in the app.
-	 */
 	public void addResources(ResourceAdapter adapter, String version) {
 		ResourceIndex index = index();
 		List<Declared> declared = new ArrayList<>();
@@ -83,7 +73,6 @@ public final class LoomResourceRuntime {
 		for (int i = 0; i < index.values().size(); i++) mergeValues(adapter, index.values().get(i), valueDocs.get(i));
 	}
 
-	/** Fails on the first declared resource the app already has, naming the bundle that added it if one did. */
 	private void checkNotPresent(ResourceAdapter adapter, String version, List<Declared> declared) {
 		Set<String> existing = existingResources(adapter);
 		for (Declared d : declared) {
@@ -98,7 +87,6 @@ public final class LoomResourceRuntime {
 		}
 	}
 
-	/** Appends the elements of one bundle values file to the app's file at the same path, each after a marker comment. */
 	private void mergeValues(ResourceAdapter adapter, String path, Document values) {
 		File target = adapter.file(path);
 		try {
@@ -115,17 +103,6 @@ public final class LoomResourceRuntime {
 		}
 	}
 
-	/**
-	 * Runs each transform with a fresh context and saves the XML files it opened.
-	 *
-	 * @param transformClasses internal names
-	 */
-	/**
-	 * Sets the option fields transforms read (copies of the option classes among the transform classes). Every option
-	 * of the bundle is set, so a value from an earlier patching run in this process never remains.
-	 *
-	 * @param values patch id → key → value as the patcher holds it; a missing entry is the default
-	 */
 	public void setOptions(List<PatchEntry> patches, Map<String, Map<String, Object>> values) {
 		for (PatchEntry patch : patches) {
 			Map<String, Object> patchValues = values.getOrDefault(patch.id(), Map.of());
@@ -184,7 +161,6 @@ public final class LoomResourceRuntime {
 
 	private byte[] bundleBytes(String path) {
 		try (InputStream in = open(LoomDataCodec.resRoot(prefixId) + path)) {
-			// Not InputStream.readAllBytes: Android has it only from API 33.
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 			byte[] buffer = new byte[8192];
 			for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
@@ -200,10 +176,6 @@ public final class LoomResourceRuntime {
 		return in;
 	}
 
-	/**
-	 * The yt-loom bundle that added a value, from the marker comment before it; null when no yt-loom bundle did (or it
-	 * is a file resource, which carries no marker).
-	 */
 	private static String addedBy(ResourceAdapter adapter, String type, String name) {
 		File[] dirs = adapter.file("res").listFiles(d -> d.isDirectory() && d.getName().split("-", 2)[0].equals("values"));
 		if (dirs == null) return null;
@@ -232,7 +204,6 @@ public final class LoomResourceRuntime {
 		return null;
 	}
 
-	/** Prefixes such as {@code xliff:} used by merged elements must stay bound in the app's file. */
 	private static void copyNamespaceDeclarations(Element from, Element to) {
 		NamedNodeMap attributes = from.getAttributes();
 		for (int i = 0; i < attributes.getLength(); i++) {
@@ -250,7 +221,6 @@ public final class LoomResourceRuntime {
 		return elements;
 	}
 
-	/** {@code type/name} of every resource in the decoded app: files by folder type, values by element. */
 	private static Set<String> existingResources(ResourceAdapter adapter) {
 		Set<String> names = new HashSet<>();
 		File[] dirs = adapter.file("res").listFiles(File::isDirectory);
@@ -292,7 +262,6 @@ public final class LoomResourceRuntime {
 		}
 	}
 
-	/** {@code res/drawable-hdpi/x.9.png} → {@code drawable}. */
 	private static String fileType(String path) {
 		return path.split("/")[1].split("-", 2)[0];
 	}

@@ -21,12 +21,10 @@ import ytloom.runtime.sites.SiteMatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Mid-method edits on a {@link MethodFrame}; every bridge gets {@code (site values…, [this], parameters…)}. */
 public final class SiteEdits {
 	private SiteEdits() {
 	}
 
-	/** Replaces a call with a bridge call taking the call's receiver and arguments; its {@code move-result} stays valid. */
 	public static void replaceInvoke(MethodFrame f, int index, MethodReference bridge) {
 		BuilderInstruction site = f.code().getInstructions().get(index);
 		MethodReference called = (MethodReference) ((ReferenceInstruction) site).getReference();
@@ -47,7 +45,6 @@ public final class SiteEdits {
 		replace(f.code(), index, code);
 	}
 
-	/** Lets the bridge build the object: {@code new-instance} becomes a nop, {@code <init>} a bridge call whose result takes its register. */
 	public static void replaceConstruction(MethodFrame f, int newIndex, int initIndex, MethodReference bridge) {
 		BuilderInstruction init = f.code().getInstructions().get(initIndex);
 		MethodReference constructor = (MethodReference) ((ReferenceInstruction) init).getReference();
@@ -68,7 +65,6 @@ public final class SiteEdits {
 		f.code().replaceInstruction(newIndex + shift, new BuilderInstruction10x(Opcode.NOP));
 	}
 
-	/** Replaces a field access with a bridge call taking the object (instance fields) and, for puts, the value. */
 	public static void replaceFieldAccess(MethodFrame f, int index, MethodReference bridge) {
 		BuilderInstruction site = f.code().getInstructions().get(index);
 		String type = ((FieldReference) ((ReferenceInstruction) site).getReference()).getType();
@@ -87,7 +83,6 @@ public final class SiteEdits {
 		replace(f.code(), index, code);
 	}
 
-	/** After {@code index}, passes {@code register} (of {@code type}) through {@code bridge(value, …) → value}. */
 	public static void passValueAfter(MethodFrame f, int index, int register, String type, MethodReference bridge) {
 		int start = f.bodyStart();
 		int s = scratch(f, width(type));
@@ -96,7 +91,6 @@ public final class SiteEdits {
 		for (int i = 0; i < code.size(); i++) f.code().addInstruction(at + i, code.get(i));
 	}
 
-	/** Before a return, passes the returned value through {@code bridge(value, …) → value}. */
 	public static void passReturnValue(MethodFrame f, int returnIndex, MethodReference bridge) {
 		String type = f.returnType();
 		int register = ((OneRegisterInstruction) f.code().getInstructions().get(returnIndex)).getRegisterA();
@@ -106,13 +100,11 @@ public final class SiteEdits {
 				valueThrough(f, bridge, type, s, register));
 	}
 
-	/** Calls {@code bridge(…)} before {@code index}; when cancellable, returns from the method if the callback was cancelled. */
 	public static void callAt(MethodFrame f, int index, MethodReference bridge, String callbackType, boolean cancellable,
 			String returnType) {
 		call(f, index, false, bridge, callbackType, cancellable, returnType);
 	}
 
-	/** As {@link #callAt}, right after {@code index}; jumps to the next instruction skip the call. */
 	public static void callAfter(MethodFrame f, int index, MethodReference bridge, String callbackType, boolean cancellable,
 			String returnType) {
 		call(f, index, true, bridge, callbackType, cancellable, returnType);
@@ -147,12 +139,10 @@ public final class SiteEdits {
 		}
 	}
 
-	/** {@code count} scratch registers for site values, plus room for the passed shares right below the parameters. */
 	private static int scratch(MethodFrame f, int count) {
 		return f.scratchBelowParams(count + f.passed().length);
 	}
 
-	/** Copies the passed shares right below the parameters, then {@code invoke-static/range {from .. last parameter}}. */
 	private static List<BuilderInstruction> callBridge(MethodFrame f, MethodReference bridge, int from) {
 		List<BuilderInstruction> code = new ArrayList<>();
 		int[] shares = f.passed();
@@ -164,7 +154,6 @@ public final class SiteEdits {
 		return code;
 	}
 
-	/** {@code register} through {@code bridge(value, …) → value}. */
 	private static List<BuilderInstruction> valueThrough(MethodFrame f, MethodReference bridge, String type, int s, int register) {
 		List<BuilderInstruction> code = new ArrayList<>();
 		code.add(move(type, s, register));
@@ -173,13 +162,11 @@ public final class SiteEdits {
 		return code;
 	}
 
-	/** Puts {@code code} in place of the instruction at {@code index}, keeping its labels on the first new one. */
 	private static void replace(MutableMethodImplementation impl, int index, List<BuilderInstruction> code) {
 		impl.replaceInstruction(index, code.get(0));
 		for (int i = 1; i < code.size(); i++) impl.addInstruction(index + i, code.get(i));
 	}
 
-	/** Puts {@code code} before the instruction at {@code index}; jumps to that instruction now run {@code code} first. */
 	private static void insertBefore(MutableMethodImplementation impl, int index, List<BuilderInstruction> code) {
 		BuilderInstruction original = impl.getInstructions().get(index);
 		replace(impl, index, code);

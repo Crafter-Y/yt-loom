@@ -10,7 +10,6 @@ import com.android.tools.smali.dexlib2.iface.Method
 import ytloom.runtime.LoomPatchException
 import ytloom.runtime.PatcherAdapter
 
-/** [PatcherAdapter] on Morphe patcher 1.14's [BytecodePatchContext]. */
 class MorpheAdapter(private val context: BytecodePatchContext) : PatcherAdapter {
     override fun findClass(type: String): ClassDef? = context.classDefByOrNull(type)
 

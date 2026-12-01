@@ -1,6 +1,5 @@
 package ytloom.runtime.sites;
 
-/** A constant written as a Java literal: {@code 5}, {@code 45368273L}, {@code 1.5f}, {@code 2.0d}, {@code true}, {@code "text"}. */
 public final class Literal {
 	private final char type;
 	private final long bits;
@@ -35,12 +34,10 @@ public final class Literal {
 		return v.startsWith("0x") || v.startsWith("0X") || v.startsWith("-0x") || v.startsWith("-0X");
 	}
 
-	/** {@code I}, {@code J}, {@code F}, {@code D}, {@code Z}, or {@code S} for a string. */
 	public char type() {
 		return type;
 	}
 
-	/** The value as dex stores it: the number, or the raw bits of a float or double. */
 	public long bits() {
 		return bits;
 	}

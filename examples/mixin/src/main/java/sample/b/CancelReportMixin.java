@@ -8,7 +8,6 @@ import ytloom.api.IfOption;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
-/** Cancels setVideoId, so the call StateHolderMixin hooks is never made; only applied while the option is on. */
 @IfOption("cancelReports")
 @Mixin(AdSignalsPlaybackStateReporter.class)
 public class CancelReportMixin {

@@ -8,7 +8,6 @@ import ytloom.api.CallbackInfoReturnable;
 import ytloom.api.Inject;
 import ytloom.api.Mixin;
 
-/** @Inject at RETURN sees the value being returned; TAIL runs before the last return. */
 @Mixin(WatchNextRequest.class)
 public class InjectAtReturnMixin {
 	@Inject(method = "getRequestKey", at = @At("RETURN"))

@@ -3,7 +3,6 @@ package ytloom.runtime.data;
 import java.util.List;
 import java.util.Objects;
 
-/** Everything the patch-time runtime needs for one version. Types are in dex form ({@code Lcom/a;}). */
 public final class VersionData {
 	private final String version;
 	private final List<String> fingerprint;
@@ -31,7 +30,6 @@ public final class VersionData {
 		return version;
 	}
 
-	/** Method signatures {@code Lcls;->name(desc)ret} that exist only in this version. */
 	public List<String> fingerprint() {
 		return fingerprint;
 	}

@@ -3,7 +3,6 @@ package ytloom.runtime.data;
 import java.util.List;
 import java.util.Objects;
 
-/** One patch of a bundle; a {@code null} name marks a hidden patch. */
 public final class PatchEntry {
 	private final String id;
 	private final String name;
@@ -41,17 +40,14 @@ public final class PatchEntry {
 		return description;
 	}
 
-	/** Ids of the patches this one depends on. */
 	public List<String> dependsOn() {
 		return dependsOn;
 	}
 
-	/** Versions the patch lists as compatible. */
 	public List<String> versions() {
 		return versions;
 	}
 
-	/** Internal names of the resource transforms this patch runs. */
 	public List<String> transforms() {
 		return transforms;
 	}

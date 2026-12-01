@@ -3,10 +3,6 @@ package ytloom.gradle.mappings;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * One yt-re mappings build, {@code <version>+build.<N>}. {@code N} is a CI build number, or {@code local} for assets
- * built in a checkout without {@code BUILD_NUMBER}.
- */
 public record MappingsBuild(String version, String build) {
 	private static final Pattern FORMAT = Pattern.compile("(\\d+(?:\\.\\d+)*)\\+build\\.(\\d+|local)");
 

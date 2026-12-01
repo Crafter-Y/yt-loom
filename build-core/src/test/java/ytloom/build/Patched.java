@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** A project built with {@link LoomDataBuilder}, every patch applied to a fixture APK, loaded on the JVM. */
 final class Patched {
 	final ClassLoader loader;
 
@@ -25,12 +24,10 @@ final class Patched {
 		return of(input, version, Map.of());
 	}
 
-	/** @param options patch id (or {@code *} for all) → option values, as a patcher passes them */
 	static Patched of(LoomBuildInput input, String version, Map<String, Map<String, Object>> options) throws Exception {
 		return of(List.of(input), version, options);
 	}
 
-	/** Several bundles applied one after the other to the same APK, as in one patching run. */
 	static Patched of(List<LoomBuildInput> inputs, String version, Map<String, Map<String, Object>> options) throws Exception {
 		FakeAdapter adapter = new FakeAdapter(inputs.get(0).apks().get(version));
 		for (LoomBuildInput input : inputs) {
@@ -55,7 +52,6 @@ final class Patched {
 		throw new NoSuchMethodException(cls + ".<init>");
 	}
 
-	/** Calls the method named {@code name} with {@code args.length} parameters on {@code target} (a class name for statics). */
 	Object call(Object target, String name, Object... args) throws Exception {
 		Class<?> cls = target instanceof String s ? loader.loadClass(s) : target.getClass();
 		for (Method m : cls.getMethods()) {

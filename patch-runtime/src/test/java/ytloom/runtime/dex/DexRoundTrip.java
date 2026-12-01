@@ -26,9 +26,6 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.zip.ZipFile;
 
-/**
- * Compiles a target class with D8, edits its dex methods, writes them with dexlib2 and loads them back through dex2jar.
- */
 final class DexRoundTrip {
 	final Map<String, Method> injected = new HashMap<>();
 	final Map<String, Method> original = new HashMap<>();
@@ -37,12 +34,10 @@ final class DexRoundTrip {
 	private DexRoundTrip() {
 	}
 
-	/** @param injects target method name → inject (names are unique in the test targets) */
 	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects) throws Exception {
 		return run(source, injects, cls -> List.of());
 	}
 
-	/** @param extra methods to add to the target class, made from its (unpatched) class def; each replaces a method of the same signature */
 	static DexRoundTrip run(String source, Map<String, List<InjectEntry>> injects, Function<ClassDef, List<Method>> extra)
 			throws Exception {
 		return run(source, (name, m) -> {
@@ -52,7 +47,6 @@ final class DexRoundTrip {
 		}, extra);
 	}
 
-	/** @param edits target method name → edit of its dex method */
 	static DexRoundTrip edit(String source, Map<String, UnaryOperator<Method>> edits) throws Exception {
 		return run(source, (name, m) -> edits.getOrDefault(name, UnaryOperator.identity()).apply(m), cls -> List.of());
 	}

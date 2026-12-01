@@ -4,7 +4,6 @@ plugins {
 
 sourceSets {
 	functionalTest {
-		// Shares the fixture helpers (FixtureApk, TestClasses) of the unit tests.
 		compileClasspath += sourceSets.main.output + sourceSets.test.output
 		runtimeClasspath += sourceSets.main.output + sourceSets.test.output
 	}
@@ -13,7 +12,6 @@ sourceSets {
 configurations {
 	functionalTestImplementation.extendsFrom testImplementation
 	functionalTestRuntimeOnly.extendsFrom testRuntimeOnly
-	// Jars the plugin ships inside itself: the api for consumers' compileOnly, the patch-time runtimes for bundles.
 	embedded {
 		canBeConsumed = false
 		canBeResolved = true
@@ -39,8 +37,6 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// ytloom/embedded/<module>.jar plus ytloom/embedded/version.txt (the plugin version, used as the api module version) and
-// ytloom/embedded/patchers.properties (the patcher versions the runtimes are built for, and the pinned patcher CLIs).
 def embeddedVersion = project.version.toString()
 def patcherInfo = ['revanced_patcher_version', 'morphe_patcher_version', 'revanced_cli_version', 'revanced_cli_sha256',
 				   'morphe_cli_version', 'morphe_cli_sha256'].collectEntries { [(it): project.property(it).toString()] }

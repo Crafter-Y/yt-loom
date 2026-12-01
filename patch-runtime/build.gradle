@@ -2,14 +2,12 @@ plugins {
 	id 'java-library'
 }
 
-// Runs inside the patchers (CLI and Android manager); they provide dexlib2.
 tasks.named("compileJava") {
 	options.release = 11
 }
 
 dependencies {
 	compileOnly "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"
-	// The resource API the transforms implement; the bundle ships its relocated copy.
 	compileOnly project(":api")
 
 	testImplementation "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"

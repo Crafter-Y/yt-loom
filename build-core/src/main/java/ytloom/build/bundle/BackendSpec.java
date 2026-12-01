@@ -1,6 +1,5 @@
 package ytloom.build.bundle;
 
-/** What differs between patcher backends at build time. Names are internal. */
 public enum BackendSpec {
 	REVANCED("rvp", "app/revanced/patcher/patch/Patch", "ytloom/runtime/revanced/LoomRevanced"),
 	MORPHE("mpp", "app/morphe/patcher/patch/Patch", "ytloom/runtime/morphe/LoomMorphe");
@@ -19,12 +18,10 @@ public enum BackendSpec {
 		return extension;
 	}
 
-	/** The patcher's patch class; generated fields have this type. */
 	public String patchType() {
 		return patchType;
 	}
 
-	/** The backend runtime's factory with {@code patch(String prefixId, String patchId)}, before relocation. */
 	public String factory() {
 		return factory;
 	}

@@ -2,7 +2,6 @@ plugins {
 	id 'java-library'
 }
 
-// Repositories come from settings.gradle (google, mavenCentral, FabricMC).
 dependencies {
 	api "com.android.tools:r8:${r8_version}"
 	api "com.android.tools.smali:smali-dexlib2:${dexlib2_version}"

@@ -10,12 +10,10 @@ import ytloom.build.resolve.SiteCall;
 
 import java.util.List;
 
-/** Writes {@code <mixin>$LoomOp$<n>}: an {@code Operation} whose {@code call(args…)} performs one inject's original call or field access. */
 public final class OperationGenerator {
 	private OperationGenerator() {
 	}
 
-	/** A generated class in named space. */
 	public record GeneratedClass(String name, byte[] bytes) {
 	}
 
@@ -23,7 +21,6 @@ public final class OperationGenerator {
 		return mixin + "$LoomOp$" + index;
 	}
 
-	/** For {@code @WrapMethod}: holds the target object (unless static) and calls the moved body {@code original} on it. */
 	public static GeneratedClass generateWrapped(String mixin, int index, ResolvedInject inject, String original) {
 		String name = name(mixin, index);
 		String ownerDesc = "L" + inject.namedOwner() + ";";

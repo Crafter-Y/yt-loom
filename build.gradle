@@ -19,8 +19,6 @@ subprojects {
 	}
 }
 
-// Published to GitHub Packages by the manual publish workflow; ./gradlew publishToMavenLocal works without credentials.
-// The plugin's POM names build-core, whose api is patch-runtime; the other modules are embedded in the plugin jar.
 def published = ['gradle-plugin', 'build-core', 'patch-runtime']
 configure(subprojects.findAll { it.name in published }) {
 	apply plugin: 'maven-publish'
@@ -29,7 +27,6 @@ configure(subprojects.findAll { it.name in published }) {
 		java {
 			withSourcesJar()
 		}
-		// java-gradle-plugin creates the plugin's own publications.
 		if (project.name != 'gradle-plugin') {
 			publishing.publications.create('maven', MavenPublication) { from components.java }
 		}
@@ -48,7 +45,6 @@ configure(subprojects.findAll { it.name in published }) {
 		}
 	}
 
-	// Only yt-loom's own code may be published: no YouTube classes, APKs or dex files.
 	def verifyPublishedJars = tasks.register('verifyPublishedJars') {
 		def jars = tasks.withType(Jar)
 		dependsOn jars

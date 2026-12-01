@@ -2,7 +2,6 @@ package ytloom.runtime.data;
 
 import java.util.Objects;
 
-/** An interface a patch adds to a YouTube class ({@code @Mixin(implement = …)}). Types in dex form. */
 public final class InterfaceEntry {
 	private final String patchId;
 	private final String owner;

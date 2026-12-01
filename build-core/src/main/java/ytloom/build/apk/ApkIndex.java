@@ -26,7 +26,6 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Every class of an APK's {@code classes*.dex}, in internal names, with member lookup through the hierarchy. */
 public final class ApkIndex {
 	private static final String OBJECT = "java/lang/Object";
 	private static final Set<String> OBJECT_METHODS = objectMethods();
@@ -46,7 +45,6 @@ public final class ApkIndex {
 			for (ZipEntry entry : Collections.list(zip.entries())) {
 				if (!entry.getName().matches("classes\\d*\\.dex")) continue;
 				DexBackedDexFile dex;
-				// fromInputStream exists in both dexlib2 3.0.9 and Morphe's fork; the byte[] constructor does not.
 				try (var in = new BufferedInputStream(zip.getInputStream(entry))) {
 					dex = DexBackedDexFile.fromInputStream(Opcodes.getDefault(), in);
 				}
@@ -65,7 +63,6 @@ public final class ApkIndex {
 		return Optional.ofNullable(classes.get(internalName));
 	}
 
-	/** The dex method {@code owner} declares, with its code. */
 	public Optional<Method> dexMethod(String owner, String name, String desc) {
 		DexBackedClassDef def = defs.get(owner);
 		if (def == null) return Optional.empty();
@@ -89,10 +86,6 @@ public final class ApkIndex {
 		return resolve(owner, name + ":" + desc, false);
 	}
 
-	/**
-	 * {@code owner} first, then its superclasses and interfaces breadth-first. Classes outside the APK (the Android
-	 * platform, or missing) are listed but not expanded.
-	 */
 	public List<String> ancestors(String owner) {
 		List<String> order = new ArrayList<>();
 		Deque<String> queue = new ArrayDeque<>(List.of(owner));
@@ -109,10 +102,6 @@ public final class ApkIndex {
 		return order;
 	}
 
-	/**
-	 * The first of {@link #ancestors} declaring the member. A class outside the APK may hold it (Android platform),
-	 * except {@code java/lang/Object}, whose members are known.
-	 */
 	private Resolution resolve(String owner, String key, boolean method) {
 		boolean platform = false;
 		for (String current : ancestors(owner)) {

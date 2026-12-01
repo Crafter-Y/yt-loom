@@ -3,10 +3,6 @@ package ytloom.runtime.data;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The resources a bundle adds, as {@code res/...} paths under {@link LoomDataCodec#resRoot}: files to copy and
- * {@code values*} files whose elements are merged.
- */
 public final class ResourceIndex {
 	private final List<String> files;
 	private final List<String> values;

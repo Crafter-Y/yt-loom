@@ -1,25 +1,18 @@
-# Gradle
 .gradle/
-# Kotlin compiler daemon sessions
 .kotlin/
 build/
-# ...but not source packages named build (ytloom/build)
 !**/src/**/build/
 out/
 
-# IntelliJ Idea
 .idea/
 *.iml
 *.ipr
 *.iws
 
-# Local tooling
 .superpowers/
 local.properties
 
-# APKs and signing keys never go into the repository
 *.apk
 *.keystore
 
-# JVM heap dumps
 *.hprof

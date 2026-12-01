@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipFile;
 
-/** Compiles one Java class with D8 and returns its dex methods by name (names must be unique). */
 public final class FixtureDex {
 	private FixtureDex() {
 	}

@@ -9,7 +9,6 @@ import ytloom.api.Mixin;
 
 import java.util.Map;
 
-/** @Inject before a construction (NEW): the map a request creates on first use. */
 @Mixin(InnerTubeRequest.class)
 public class InjectAtNewMixin {
 	@Inject(method = "method_58045", at = @At(value = "NEW", target = "java/util/HashMap"))

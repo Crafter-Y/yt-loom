@@ -18,7 +18,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** Based on yt-re named-jar's test helper. Builds minimal APKs from JVM class files, for tests. */
 public final class FixtureApk {
 	private FixtureApk() {
 	}
@@ -36,11 +35,6 @@ public final class FixtureApk {
 		}
 	}
 
-	/**
-	 * Builds an APK of package {@code com.google.android.youtube} with a resource table, linked by {@code aapt2}.
-	 *
-	 * @param resFiles path ({@code res/values/strings.xml}) → file text
-	 */
 	public static Path createWithResources(Path outputApk, Map<String, byte[]> classesByInternalName,
 			Map<String, String> resFiles, Path androidJar, Path aapt2) {
 		try {

@@ -9,7 +9,6 @@ import ytloom.api.LocalRef;
 import ytloom.api.Mixin;
 import ytloom.api.Share;
 
-/** @Share hands a value from one handler to another within the same call: here the start time. */
 @Mixin(WatchNextRequest.class)
 public class ShareMixin {
 	@Inject(method = "getRequestKey", at = @At("HEAD"))

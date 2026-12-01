@@ -16,7 +16,6 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The resource names ({@code type/name}) of an APK, read with {@code aapt2 dump resources}. */
 public final class ApkResources {
 	private static final Pattern RESOURCE = Pattern.compile("^\\s+resource 0x[0-9a-f]{8} ([^/\\s]+)/(\\S+)");
 
@@ -26,7 +25,6 @@ public final class ApkResources {
 		this.all = Set.copyOf(all);
 	}
 
-	/** @param cacheFile holds the sorted names; reused when present, so callers name it after the APK's MD5 */
 	public static ApkResources read(Path aapt2, Path apk, Path cacheFile) {
 		try {
 			if (Files.isRegularFile(cacheFile)) return new ApkResources(new TreeSet<>(Files.readAllLines(cacheFile)));

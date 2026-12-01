@@ -14,10 +14,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 
-/**
- * Prints the warnings {@code buildLoomData} found. It has no outputs, so it runs on every build and the warnings show
- * even when {@code buildLoomData} is up to date or comes from the build cache.
- */
 @DisableCachingByDefault(because = "Only prints")
 public abstract class ReportLoomWarningsTask extends DefaultTask {
 	@InputFile

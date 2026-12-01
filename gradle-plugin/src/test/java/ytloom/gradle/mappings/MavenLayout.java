@@ -6,12 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
-/** Lays out a folder of release assets as yt-re publishes them: a {@code yt-mappings} Maven module version. */
 public final class MavenLayout {
 	private MavenLayout() {
 	}
 
-	/** Copies {@code build}'s assets, already named as in Maven, from {@code assets} into the repository {@code root}. */
 	public static void publish(Path assets, Path root, String build) {
 		String module = MavenMappingsSource.MODULE;
 		Path dir = root.resolve(MavenMappingsSource.GROUP.replace('.', '/')).resolve(module).resolve(build);
@@ -35,7 +33,6 @@ public final class MavenLayout {
 		}
 	}
 
-	/** Lists every version folder, as maven-publish does; Gradle needs it to resolve {@code <version>+build.+}. */
 	private static void writeMetadata(Path moduleDir) throws IOException {
 		StringBuilder versions = new StringBuilder();
 		try (Stream<Path> dirs = Files.list(moduleDir)) {

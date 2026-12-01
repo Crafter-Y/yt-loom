@@ -18,11 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Configuration-time setup, as Loom does it: resolve the mappings release, verify every APK, build (or reuse) the
- * named jar of the compile version, and put it and {@code android.jar} on {@code compileOnly}. The expensive step is
- * cached globally, so later runs and IDE syncs only check files.
- */
 public final class YtLoomSetup {
 	private YtLoomSetup() {
 	}
@@ -31,7 +26,6 @@ public final class YtLoomSetup {
 		List<String> versions = extension.getVersions().get();
 		String compileVersion = extension.getCompileVersion().get();
 
-		// Repositories first: exclusive content may not change once any repository has resolved something.
 		LocalModuleRepository repository =
 				new LocalModuleRepository(project.getProjectDir().toPath().resolve(".gradle").resolve("yt-loom").resolve("repo"));
 		registerRepositories(project, repository);
@@ -64,7 +58,6 @@ public final class YtLoomSetup {
 			apks.put(version, ApkVerifier.verify(apkDir, version, files.metadata().apkMd5ByVersion().get(version), md5Cache));
 		}
 
-		// Only the compile version gets a named jar: several on the classpath would clash.
 		NamedJarCache cache = new NamedJarCache(cacheRoot, project.getLogger()::lifecycle);
 		Path namedJar = cache.get(compileVersion, files.metadata().apkMd5ByVersion().get(compileVersion).toLowerCase(),
 				apks.get(compileVersion), merged);
@@ -82,7 +75,6 @@ public final class YtLoomSetup {
 				files.metadata().apkMd5ByVersion(), namedJar, androidJar);
 	}
 
-	/** The repository serving the named jar and api modules from {@code repository}, and those of the Android SDK. */
 	private static void registerRepositories(Project project, LocalModuleRepository repository) {
 		project.getRepositories().exclusiveContent(content -> {
 			MavenArtifactRepository maven = project.getRepositories().maven(repo -> {
@@ -95,7 +87,6 @@ public final class YtLoomSetup {
 		AndroidSdk.registerRepositories(project);
 	}
 
-	/** The newest release, as Gradle's cache of version listings knows it; refreshMappings looks it up again. */
 	private static MappingsBuild latest(Project project, MavenMappingsSource maven) {
 		MappingsBuild latest = maven.latest(refreshRequested(project));
 		project.getLogger().info("yt-loom: newest mappings release is {}", latest);
