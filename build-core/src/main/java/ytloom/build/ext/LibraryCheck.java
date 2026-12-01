@@ -78,9 +78,6 @@ public final class LibraryCheck {
 	}
 
 	public static Predicate<String> platform(Path androidJar) {
-		if (androidJar == null) {
-			return name -> name.startsWith("android/") || ClassLoader.getSystemResource(name + ".class") != null;
-		}
 		Set<String> names = new HashSet<>();
 		for (String entry : entries(androidJar)) {
 			if (entry.endsWith(".class")) names.add(entry.substring(0, entry.length() - ".class".length()));

@@ -32,14 +32,14 @@ public final class BundleWriter {
 	}
 
 	public static void write(BackendSpec backend, ProjectPrefix prefix, Path dataDir, List<Path> runtimeJars, Path apiJar,
-			BundleInfo info, Path outFile) {
+			Path androidJar, BundleInfo info, Path outFile) {
 		try {
 			Map<String, byte[]> classes = patchCode(prefix, dataDir, runtimeJars, apiJar);
 			classes.put(PatchClassGenerator.className(prefix), PatchClassGenerator.generate(prefix, readCatalog(dataDir, prefix), backend));
 			Map<String, byte[]> entries = new TreeMap<>();
 			classes.forEach((name, bytes) -> entries.put(name + ".class", bytes));
 			entries.putAll(dataEntries(dataDir));
-			entries.put("classes.dex", Dexer.dex(classes, null));
+			entries.put("classes.dex", Dexer.dex(classes, androidJar));
 			writeJar(outFile, manifest(info), entries);
 		} catch (IOException e) {
 			throw new UncheckedIOException("Could not write the bundle " + outFile, e);

@@ -2,6 +2,7 @@ package ytloom.build.bundle;
 
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import ytloom.build.testing.World;
 import ytloom.build.ext.ProjectPrefix;
 import ytloom.build.testing.Compiled;
 import ytloom.runtime.LoomPatchRuntime;
@@ -50,7 +51,7 @@ class BundleWriterTest {
 			Files.write(file, t.getValue());
 		}
 		Path out = dir.resolve("bundle.rvp");
-		BundleWriter.write(BackendSpec.REVANCED, prefix, data, List.of(runtimeJar()), Compiled.apiClasses(), INFO, out);
+		BundleWriter.write(BackendSpec.REVANCED, prefix, data, List.of(runtimeJar()), Compiled.apiClasses(), World.get().platformJar(), INFO, out);
 		return out;
 	}
 

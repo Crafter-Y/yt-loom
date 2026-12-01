@@ -8,6 +8,7 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
@@ -32,6 +33,10 @@ public abstract class GenerateBundleTask extends DefaultTask {
 
 	@Classpath
 	public abstract ConfigurableFileCollection getApiJar();
+
+	@InputFile
+	@PathSensitive(PathSensitivity.NONE)
+	public abstract RegularFileProperty getAndroidJar();
 
 	@Input
 	public abstract Property<String> getBackend();
@@ -65,7 +70,7 @@ public abstract class GenerateBundleTask extends DefaultTask {
 				"", "", "", "", "GPL-3.0-only", getPatcherVersion().get());
 		BundleWriter.write(BackendSpec.valueOf(getBackend().get()), ProjectPrefix.ofId(getPrefixId().get()),
 				getDataDir().get().getAsFile().toPath(), getRuntimeJars().getFiles().stream().map(File::toPath).toList(),
-				getApiJar().getSingleFile().toPath(), info,
+				getApiJar().getSingleFile().toPath(), getAndroidJar().get().getAsFile().toPath(), info,
 				getOutputFile().get().getAsFile().toPath());
 		getLogger().lifecycle("yt-loom: wrote " + getOutputFile().get().getAsFile());
 	}

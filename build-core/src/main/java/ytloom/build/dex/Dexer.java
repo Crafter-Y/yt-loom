@@ -7,7 +7,6 @@ import com.android.tools.r8.D8;
 import com.android.tools.r8.D8Command;
 import com.android.tools.r8.Diagnostic;
 import com.android.tools.r8.DiagnosticsHandler;
-import com.android.tools.r8.JdkClassFileProvider;
 import com.android.tools.r8.OutputMode;
 import com.android.tools.r8.R8;
 import com.android.tools.r8.R8Command;
@@ -67,15 +66,8 @@ public final class Dexer {
 			out = Files.createTempDirectory("yt-loom-dex");
 			builder.setMinApiLevel(MIN_API).setMode(CompilationMode.RELEASE).setOutput(out, OutputMode.DexIndexed);
 			classes.values().forEach(bytes -> builder.addClassProgramData(bytes, Origin.unknown()));
-			if (androidJar != null) {
-				builder.addLibraryFiles(androidJar);
-				compiler.run(builder);
-			} else {
-				try (JdkClassFileProvider jdk = (JdkClassFileProvider) JdkClassFileProvider.fromSystemJdk()) {
-					builder.addLibraryResourceProvider(jdk);
-					compiler.run(builder);
-				}
-			}
+			builder.addLibraryFiles(androidJar);
+			compiler.run(builder);
 			List<Path> dexes;
 			try (Stream<Path> files = Files.list(out)) {
 				dexes = files.filter(p -> p.getFileName().toString().endsWith(".dex")).sorted().toList();

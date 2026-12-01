@@ -114,6 +114,10 @@ public final class FixtureWorld {
 		return androidJar;
 	}
 
+	public Path platformJar() {
+		return androidJar != null ? androidJar : FixturePlatform.jar(dir);
+	}
+
 	private static Path findAndroidJar() {
 		for (String variable : List.of("ANDROID_HOME", "ANDROID_SDK_ROOT")) {
 			String sdk = System.getenv(variable);

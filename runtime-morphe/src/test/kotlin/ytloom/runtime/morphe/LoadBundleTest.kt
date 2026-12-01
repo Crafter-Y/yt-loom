@@ -72,14 +72,14 @@ class LoadBundleTest {
             LoomDataBuilder.build(
                 LoomBuildInput(
                     prefix, "Hide ads", "Hides ads", world.versions(), FixtureWorld.COMPILE_VERSION, listOf(classes),
-                    listOf(), api, world.namedJar(), null, world.namedV2(), world.snapshots(), world.apks(), world.apkMd5(), resDir, "test_", aapt2, dir.resolve("res-cache"),
+                    listOf(), api, world.namedJar(), world.platformJar(), world.namedV2(), world.snapshots(), world.apks(), world.apkMd5(), resDir, "test_", aapt2, dir.resolve("res-cache"),
                 ),
                 data,
             )
             val out = dir.resolve("bundle.mpp")
             BundleWriter.write(
                 BackendSpec.MORPHE, prefix, data,
-                listOf(location(LoomPatchRuntime::class.java), location(LoomMorphe::class.java)), api,
+                listOf(location(LoomPatchRuntime::class.java), location(LoomMorphe::class.java)), api, world.platformJar(),
                 BundleInfo("test", "", "1.0", "", "", "", "", "GPL-3.0-only", "1.14.0"), out,
             )
             return out.toFile()

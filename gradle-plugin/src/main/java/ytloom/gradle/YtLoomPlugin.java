@@ -84,9 +84,9 @@ public class YtLoomPlugin implements Plugin<Project> {
 		data.configure(task -> task.finalizedBy(warnings));
 
 		TaskProvider<GenerateBundleTask> revanced = registerBundleTask(project, "generateRevancedPatch", BackendSpec.REVANCED,
-				PatcherCli.REVANCED.patcherVersion(), EmbeddedJars.RUNTIME_REVANCED, cacheRoot, data, prefixId);
+				PatcherCli.REVANCED.patcherVersion(), EmbeddedJars.RUNTIME_REVANCED, cacheRoot, data, prefixId, resolved);
 		TaskProvider<GenerateBundleTask> morphe = registerBundleTask(project, "generateMorphePatch", BackendSpec.MORPHE,
-				PatcherCli.MORPHE.patcherVersion(), EmbeddedJars.RUNTIME_MORPHE, cacheRoot, data, prefixId);
+				PatcherCli.MORPHE.patcherVersion(), EmbeddedJars.RUNTIME_MORPHE, cacheRoot, data, prefixId, resolved);
 		registerPatchTask(project, extension, "patchRevanced", PatcherCli.REVANCED, revanced, extension.getRevancedKeystore());
 		registerPatchTask(project, extension, "patchMorphe", PatcherCli.MORPHE, morphe, extension.getMorpheKeystore());
 	}
@@ -120,7 +120,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 
 	private static TaskProvider<GenerateBundleTask> registerBundleTask(Project project, String name, BackendSpec backend,
 			String patcherVersion, String runtimeModule, Path cacheRoot, TaskProvider<BuildLoomDataTask> data,
-			Provider<String> prefixId) {
+			Provider<String> prefixId, Provider<ResolvedMappings> resolved) {
 		return project.getTasks().register(name, GenerateBundleTask.class, task -> {
 			task.setDescription("Writes the ." + backend.extension() + " patch bundle for " + backend.name().charAt(0)
 					+ backend.name().substring(1).toLowerCase(Locale.ROOT) + ".");
@@ -129,6 +129,7 @@ public class YtLoomPlugin implements Plugin<Project> {
 					EmbeddedJars.extract(cacheRoot, EmbeddedJars.PATCH_RUNTIME).toFile(),
 					EmbeddedJars.extract(cacheRoot, runtimeModule).toFile())));
 			task.getApiJar().from(project.provider(() -> EmbeddedJars.extract(cacheRoot, EmbeddedJars.API).toFile()));
+			task.getAndroidJar().fileProvider(resolved.map(r -> r.androidJar().toFile()));
 			task.getBackend().set(backend.name());
 			task.getPrefixId().set(prefixId);
 			task.getBundleName().set(project.getName());

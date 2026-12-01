@@ -1,6 +1,7 @@
 package ytloom.build.ext;
 
 import org.junit.jupiter.api.Test;
+import ytloom.build.testing.World;
 import ytloom.build.testing.Compiled;
 
 import java.nio.file.Files;
@@ -63,7 +64,7 @@ class LibraryCheckTest {
 		shipped.remove("opt/Gone");
 		shipped.remove("you/Tube");
 
-		Predicate<String> platform = LibraryCheck.platform(null);
+		Predicate<String> platform = LibraryCheck.platform(World.get().platformJar());
 
 		List<String> warnings = LibraryCheck.checkMissing("x.jar", shipped,
 				name -> shipped.containsKey(name) || platform.test(name) || name.equals("you/Tube"));
