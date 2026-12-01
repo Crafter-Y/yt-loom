@@ -1,5 +1,6 @@
 package ytloom.runtime.dex;
 
+import com.android.tools.smali.dexlib2.AccessFlags;
 import com.android.tools.smali.dexlib2.iface.Method;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,7 @@ class HeadInjectTest {
 	}
 
 	static int locals(Method m) {
-		int params = (m.getAccessFlags() & 0x8) == 0 ? 1 : 0;
+		int params = (m.getAccessFlags() & AccessFlags.STATIC.getValue()) == 0 ? 1 : 0;
 		for (CharSequence p : m.getParameterTypes()) params += p.charAt(0) == 'J' || p.charAt(0) == 'D' ? 2 : 1;
 		return m.getImplementation().getRegisterCount() - params;
 	}

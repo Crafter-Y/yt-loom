@@ -1,6 +1,7 @@
 package ytloom.build.res;
 
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Opcodes;
 import ytloom.build.Problems;
 import ytloom.build.testing.Compiled;
 import ytloom.build.testing.World;
@@ -96,7 +97,7 @@ class TransformCheckerTest {
 				+ "\tpublic void apply(ResourceContext res) { new Inner(); }\n}\n"), World.get().namedJar()));
 		byte[] inner = classes.get("t/T$Inner").clone();
 		inner[6] = 0;
-		inner[7] = 65;
+		inner[7] = (byte) Opcodes.V21;
 		classes.put("t/T$Inner", inner);
 		Problems problems = new Problems();
 
