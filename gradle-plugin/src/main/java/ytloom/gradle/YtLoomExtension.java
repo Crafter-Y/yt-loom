@@ -34,8 +34,6 @@ public abstract class YtLoomExtension {
 
 	public abstract RegularFileProperty getMorpheKeystore();
 
-	public abstract Property<ResolvedMappings> getResolved();
-
 	public YtLoomExtension() {
 		getCompileVersion().convention(getVersions().map(versions -> versions.isEmpty() ? null : YoutubeVersion.newest(versions)));
 		getMappingsRepository().convention(MavenMappingsSource.GITHUB_PACKAGES);

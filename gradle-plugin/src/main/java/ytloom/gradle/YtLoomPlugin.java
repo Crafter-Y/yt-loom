@@ -6,6 +6,7 @@ import org.gradle.api.file.Directory;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
@@ -31,25 +32,25 @@ public class YtLoomPlugin implements Plugin<Project> {
 		project.getTasks().named(JavaPlugin.COMPILE_JAVA_TASK_NAME, JavaCompile.class,
 				task -> task.getOptions().getRelease().convention(17));
 		extension.getResourcePrefix().convention(YtLoomExtension.defaultResourcePrefix(project.getName()));
+		Property<ResolvedMappings> resolved = project.getObjects().property(ResolvedMappings.class);
 
 		project.getTasks().register("refreshMappings", RefreshMappingsTask.class, task -> {
 			task.getPinnedMappings().set(extension.getMappings());
 			task.getLocalSource().set(extension.getMappingsSource().map(dir -> true).orElse(false));
-			task.getResolvedBuild().set(extension.getResolved().map(resolved -> resolved.mappingsBuild().toString()));
+			task.getResolvedBuild().set(resolved.map(r -> r.mappingsBuild().toString()));
 		});
 
-		registerMixinTasks(project, extension);
+		registerMixinTasks(project, extension, resolved);
 
 		project.afterEvaluate(p -> {
 			YtLoomExtension.validate(extension);
-			extension.getResolved().set(YtLoomSetup.run(p, extension));
-			extension.getResolved().finalizeValue();
+			resolved.set(YtLoomSetup.run(p, extension));
+			resolved.finalizeValue();
 		});
 	}
 
-	private static void registerMixinTasks(Project project, YtLoomExtension extension) {
+	private static void registerMixinTasks(Project project, YtLoomExtension extension, Provider<ResolvedMappings> resolved) {
 		Path cacheRoot = cacheRoot(project);
-		Provider<ResolvedMappings> resolved = extension.getResolved();
 		SourceSet main = project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets()
 				.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
 		Provider<String> prefixId = project.provider(() -> ProjectPrefix.of(String.valueOf(project.getGroup()), project.getName()).id());
@@ -87,13 +88,12 @@ public class YtLoomPlugin implements Plugin<Project> {
 				PatcherCli.REVANCED.patcherVersion(), EmbeddedJars.RUNTIME_REVANCED, cacheRoot, data, prefixId, resolved);
 		TaskProvider<GenerateBundleTask> morphe = registerBundleTask(project, "generateMorphePatch", BackendSpec.MORPHE,
 				PatcherCli.MORPHE.patcherVersion(), EmbeddedJars.RUNTIME_MORPHE, cacheRoot, data, prefixId, resolved);
-		registerPatchTask(project, extension, "patchRevanced", PatcherCli.REVANCED, revanced, extension.getRevancedKeystore());
-		registerPatchTask(project, extension, "patchMorphe", PatcherCli.MORPHE, morphe, extension.getMorpheKeystore());
+		registerPatchTask(project, extension, resolved, "patchRevanced", PatcherCli.REVANCED, revanced, extension.getRevancedKeystore());
+		registerPatchTask(project, extension, resolved, "patchMorphe", PatcherCli.MORPHE, morphe, extension.getMorpheKeystore());
 	}
 
-	private static void registerPatchTask(Project project, YtLoomExtension extension, String name, PatcherCli cli,
-			TaskProvider<GenerateBundleTask> bundle, RegularFileProperty keystore) {
-		Provider<ResolvedMappings> resolved = extension.getResolved();
+	private static void registerPatchTask(Project project, YtLoomExtension extension, Provider<ResolvedMappings> resolved,
+			String name, PatcherCli cli, TaskProvider<GenerateBundleTask> bundle, RegularFileProperty keystore) {
 		project.getTasks().register(name, PatchApkTask.class, task -> {
 			task.setGroup("yt-loom");
 			task.setDescription("Patches a YouTube APK with this project's bundle using the " + cli.displayName() + " CLI "
