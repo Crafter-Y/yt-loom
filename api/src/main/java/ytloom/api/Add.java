@@ -5,13 +5,13 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Adds a method to each target, e.g. an override: {@code R handler(parameters…[, Operation<R> superCall])}; {@code superCall} runs the super implementation. */
+/** Adds a method to every target, or overrides an inherited one: {@code R handler(parameters…[, Operation<R> superCall])}. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.METHOD)
 public @interface Add {
 	/** The added method's name; its parameters and return type are the handler's. */
 	String method();
 
-	/** Narrows the mixin's versions: exact versions or ranges such as {@code 20.26.46..}; empty means all of them. */
+	/** The versions this applies to, within the mixin's: {@code 20.21.37}, {@code 20.26.46..}, {@code ..20.31.42} or {@code 20.26.46..20.37.48}; empty for all. */
 	String[] versions() default {};
 }

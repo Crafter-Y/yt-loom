@@ -66,7 +66,8 @@ public final class YtLoomSetup {
 		project.getDependencies().add("compileOnly", notation);
 
 		project.getDependencies().add("compileOnly", repository.installModule(LocalModuleRepository.GROUP, "api",
-				EmbeddedJars.pluginVersion(), EmbeddedJars.extract(cacheRoot, EmbeddedJars.API)));
+				EmbeddedJars.pluginVersion(), EmbeddedJars.extract(cacheRoot, EmbeddedJars.API),
+				EmbeddedJars.extract(cacheRoot, EmbeddedJars.API_SOURCES)));
 
 		Path androidJar = AndroidSdk.androidJar(project, extension.getCompileSdk().get());
 		project.getDependencies().add("compileOnly", project.files(androidJar.toFile()));

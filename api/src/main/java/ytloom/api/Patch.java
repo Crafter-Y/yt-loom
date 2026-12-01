@@ -5,20 +5,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Declares a patch. It owns every mixin in its package and subpackages plus {@link #include()}; a mixin owned by
- * several patches becomes a hidden patch they all depend on.
- */
+/** Declares a patch; it owns the mixins, transforms and options of its package, its subpackages and {@link #include()}. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
 public @interface Patch {
+	/** The name the patchers show. */
 	String name();
 
+	/** The description the patchers show. */
 	String description() default "";
 
-	/** Mixins this patch owns outside its package. */
+	/** Mixins and transforms outside the package this patch also owns; one owned by several patches is applied once. */
 	Class<?>[] include() default {};
 
-	/** Other {@code @Patch} classes this patch depends on. */
+	/** Other {@code @Patch} classes that are applied before this one. */
 	Class<?>[] dependsOn() default {};
 }

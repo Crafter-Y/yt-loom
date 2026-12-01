@@ -2,14 +2,19 @@ plugins {
 	id 'java-library'
 }
 
-// Shipped inside every extension dex; Android patchers' toolchains read Java 11 class files.
+java {
+	withSourcesJar()
+}
+
 tasks.withType(JavaCompile).configureEach {
 	options.release = 11
 }
 
+tasks.named('javadoc') {
+	options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+
 dependencies {
-	// LoomResources only needs Context and Resources; the stub jar from Maven Central has them, so building yt-loom
-	// needs no Android SDK. Extensions get the real classes from the device.
 	compileOnly("com.google.android:android:${android_stubs_version}") { transitive = false }
 
 	testImplementation platform("org.junit:junit-bom:${junit_version}")

@@ -26,6 +26,7 @@ dependencies {
 	implementation project(':build-core')
 
 	embedded project(':api')
+	embedded project(path: ':api', configuration: 'sourcesElements')
 	embedded project(':patch-runtime')
 	embedded project(':runtime-revanced')
 	embedded project(':runtime-morphe')
@@ -58,7 +59,7 @@ sourceSets.main.resources.srcDir(writeEmbeddedInfo)
 tasks.named('processResources') {
 	from(configurations.embedded) {
 		into 'ytloom/embedded'
-		rename { String name -> name.replace("-${embeddedVersion}.jar", '.jar') }
+		rename { String name -> name.replace("-${embeddedVersion}-sources.jar", '-sources.jar').replace("-${embeddedVersion}.jar", '.jar') }
 	}
 }
 

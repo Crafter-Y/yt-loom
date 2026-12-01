@@ -14,6 +14,7 @@ import java.util.HexFormat;
 
 public final class EmbeddedJars {
 	public static final String API = "api";
+	public static final String API_SOURCES = "api-sources";
 	public static final String PATCH_RUNTIME = "patch-runtime";
 	public static final String RUNTIME_REVANCED = "runtime-revanced";
 	public static final String RUNTIME_MORPHE = "runtime-morphe";

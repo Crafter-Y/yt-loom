@@ -5,17 +5,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Replaces the value the target returns: {@code R handler(R value[, target parameters…])}; at RETURN or TAIL. */
+/** Replaces the value the target method returns, at {@code RETURN} or {@code TAIL}: {@code R handler(R value[, target parameters…])}. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.METHOD)
 public @interface ModifyReturnValue {
-	/** Named method name, or name plus named descriptor for overloads. */
+	/** The target method: its name, or name plus descriptor for overloads, e.g. {@code play(Lcom/example/Video;)V}. */
 	String method();
 
+	/** The instructions in the target method this applies to. */
 	At at();
 
+	/** Limits the part of the target method {@link #at()} searches. */
 	Slice slice() default @Slice;
 
-	/** Narrows the mixin's versions: exact versions or ranges such as {@code 20.26.46..}; empty means all of them. */
+	/** The versions this applies to, within the mixin's: {@code 20.21.37}, {@code 20.26.46..}, {@code ..20.31.42} or {@code 20.26.46..20.37.48}; empty for all. */
 	String[] versions() default {};
 }

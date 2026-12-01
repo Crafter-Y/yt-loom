@@ -31,23 +31,16 @@ public final class LocalModuleRepository {
 	}
 
 	public String installModule(String group, String name, String moduleVersion, Path jar) {
+		return installModule(group, name, moduleVersion, jar, null);
+	}
+
+	public String installModule(String group, String name, String moduleVersion, Path jar, Path sourcesJar) {
 		Path dir = repoRoot.resolve(group.replace('.', '/')).resolve(name).resolve(moduleVersion);
 		String base = name + "-" + moduleVersion;
 		try {
 			Files.createDirectories(dir);
-			Path target = dir.resolve(base + ".jar");
-			long size = Files.size(jar);
-			if (!sameSize(target, size)) {
-				Files.deleteIfExists(target);
-				Path tmp = Files.createTempFile(dir, base, ".tmp");
-				try {
-					Files.copy(jar, tmp, StandardCopyOption.REPLACE_EXISTING);
-					beforeMove.run();
-					placeUnlessPresent(tmp, target, existing -> sameSize(existing, size));
-				} finally {
-					Files.deleteIfExists(tmp);
-				}
-			}
+			placeJar(jar, dir, base + ".jar");
+			if (sourcesJar != null) placeJar(sourcesJar, dir, base + "-sources.jar");
 			Path pom = dir.resolve(base + ".pom");
 			if (!Files.isRegularFile(pom)) {
 				Path tmp = Files.createTempFile(dir, base, ".pom.tmp");
@@ -68,6 +61,21 @@ public final class LocalModuleRepository {
 			throw new UncheckedIOException("Could not install " + name + " into " + repoRoot, e);
 		}
 		return group + ":" + name + ":" + moduleVersion;
+	}
+
+	private void placeJar(Path jar, Path dir, String fileName) throws IOException {
+		Path target = dir.resolve(fileName);
+		long size = Files.size(jar);
+		if (sameSize(target, size)) return;
+		Files.deleteIfExists(target);
+		Path tmp = Files.createTempFile(dir, fileName, ".tmp");
+		try {
+			Files.copy(jar, tmp, StandardCopyOption.REPLACE_EXISTING);
+			beforeMove.run();
+			placeUnlessPresent(tmp, target, existing -> sameSize(existing, size));
+		} finally {
+			Files.deleteIfExists(tmp);
+		}
 	}
 
 	private static boolean sameSize(Path file, long size) throws IOException {

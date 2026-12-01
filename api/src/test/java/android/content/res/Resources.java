@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Test stand-in for the Android class: looks names up in a map and records every lookup. */
 public class Resources {
 	private final Map<String, Integer> ids;
 	public final List<String> lookups = new ArrayList<>();

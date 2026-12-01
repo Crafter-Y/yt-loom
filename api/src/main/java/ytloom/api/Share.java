@@ -5,9 +5,10 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** A last handler parameter {@code LocalRef<T>} that every handler of the same target method with this name sees, per call. */
+/** Marks a trailing {@code LocalRef<T>} handler parameter whose value all handlers of the target method with this name share during one call. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.PARAMETER)
 public @interface Share {
+	/** The name of the shared value. */
 	String value();
 }

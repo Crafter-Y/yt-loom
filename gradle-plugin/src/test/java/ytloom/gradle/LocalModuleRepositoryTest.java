@@ -26,6 +26,17 @@ class LocalModuleRepositoryTest {
 	}
 
 	@Test
+	void installsSourcesJarBesideTheJar() throws Exception {
+		Path jar = Files.write(tmp.resolve("api.jar"), new byte[]{1, 2, 3});
+		Path sources = Files.write(tmp.resolve("api-sources.jar"), new byte[]{4, 5});
+		String notation = new LocalModuleRepository(tmp.resolve("repo")).installModule("yt-loom", "api", "0.1.0", jar, sources);
+		assertEquals("yt-loom:api:0.1.0", notation);
+		Path dir = tmp.resolve("repo/yt-loom/api/0.1.0");
+		assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(dir.resolve("api-0.1.0.jar")));
+		assertArrayEquals(new byte[]{4, 5}, Files.readAllBytes(dir.resolve("api-0.1.0-sources.jar")));
+	}
+
+	@Test
 	void losingAnInstallRaceToAnOpenJarSucceeds() throws Exception {
 		Path jar = Files.write(tmp.resolve("named.jar"), new byte[]{1, 2, 3});
 		Path repo = tmp.resolve("repo");

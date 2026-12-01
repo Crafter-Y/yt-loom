@@ -5,10 +5,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Marks a {@link ResourceTransformer} that changes existing YouTube resources at patch time. Owned by patches like a
- * mixin. It runs inside the patcher, so it may only use the JDK, the XML APIs and {@code ytloom.api.res}.
- */
+/** Marks a {@link ResourceTransformer} that changes YouTube's resources while patching; owned by patches like a mixin. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
 public @interface ResourceTransform {

@@ -5,19 +5,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Marks a class whose {@link Inject} handlers are injected into YouTube classes. */
+/** Marks a class whose injector methods change YouTube classes; its constructor may take the target object. */
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
 public @interface Mixin {
-	/** Target classes, checked against the compile version's named jar. */
+	/** The target classes, from the named jar. */
 	Class<?>[] value() default {};
 
-	/** Target classes by named name (dots or slashes) or raw intermediary ID, for classes the compile jar lacks. */
+	/** Target classes the named jar lacks: a named name (dots or slashes) or an intermediary ID such as {@code class_9}. */
 	String[] targets() default {};
 
-	/** Versions this mixin applies to: exact versions or ranges such as {@code 20.26.46..}; empty means every configured version. */
+	/** The versions this mixin applies to: {@code 20.21.37}, {@code 20.26.46..}, {@code ..20.31.42} or {@code 20.26.46..20.37.48}; empty for all configured. */
 	String[] versions() default {};
 
-	/** Interfaces every target gets; add their methods with {@link Add}. */
+	/** Interfaces every target gets; implement their methods with {@link Add}. */
 	Class<?>[] implement() default {};
 }
