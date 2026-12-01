@@ -19,6 +19,23 @@ jobs:
           java-version: '21'
 
       - name: Build and publish
-        run: ./gradlew build publish
+        run: ./gradlew build publish :api:javadoc
         env:
           GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: api/build/docs/javadoc
+
+  javadoc:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
